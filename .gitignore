@@ -22,3 +22,4 @@ __pycache__/
 *.bin
 *.elf
 *.map
+/SDF_Macross.exe

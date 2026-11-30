@@ -13,6 +13,21 @@ code, or a translated image. You must provide your own matching disc image.
 See [Current status](docs/status.md) for implemented features, measured
 renderer coverage, and the remaining compatibility limitations.
 
+## How to play
+
+1. Install [Python 3](https://www.python.org/downloads/) and
+   [Git](https://git-scm.com/download/win) (the first start builds the game
+   on your PC).
+2. Download `SDF_Macross-v<version>-Windows-x64.zip` from
+   [Releases](https://github.com/Tzeentchnet/SDF_Macross/releases) and unzip it.
+3. Drop your disc image of the Japanese release (`SLPM-65405`, see
+   [Supported disc](#supported-disc)) on `SDF_Macross.exe`. The first start
+   recompiles and builds the game, which takes about a minute; later starts
+   play straight away. Double-click `SDF_Macross.exe` from then on.
+
+Or install it from [RecompLauncher](https://recomplauncher.com), which does the
+same steps for you.
+
 ## Supported disc
 
 Only this image is currently supported:
@@ -63,6 +78,11 @@ From PowerShell in the repository root:
 `-ExactDisc` checks the complete image SHA-256. Without it, setup still
 validates disc size and structure, the boot target, and the executable's size,
 format, and SHA-1.
+
+After the disc is verified, setup skips the build when the last one was made
+from the same inputs: the framework pin and patch series, the recompiler
+configuration, `setup.ps1`, the port's sources, the disc image and any VU1
+capture (recorded in `.build\build.stamp`). Pass `-Force` to rebuild anyway.
 
 Generated and downloaded files are kept under ignored paths:
 
@@ -208,14 +228,31 @@ FSR 3, DLSS, and frame generation are not yet viable are documented in
 
 ## RecompLauncher
 
+`SDF_Macross.exe`, built from [app/main.odin](app/main.odin), is the one
+program players start. It runs `tools\setup.ps1` when the game is not built
+yet, then starts `port\macross-recomp.exe` with the same options:
+
+```powershell
+.\SDF_Macross.exe --game "F:\path\to\Macross.iso"     # build if needed, then play
+.\SDF_Macross.exe --prepare --game "F:\path\to\Macross.iso" [--data <dir>] [--force]
+```
+
+`--prepare` only builds (or reports `Already built`) and exits with setup's
+code. Everything setup and the game print is also written to
+`<data>\logs\setup-<time>.log` and `game-<time>.log`, keeping the newest five
+of each. `<data>` is `--data`, else `RECOMPLAUNCHER_DATA`, else the data
+directory in `local.tsv`, else `.local\runtime`.
+
 [RecompLauncher](https://recomplauncher.com) reads
 [recomplauncher.json](recomplauncher.json) from the release zip. The player
-picks their disc image, and the launcher checks it and runs
-`tools\recomplauncher-setup.bat`, which runs `tools\setup.ps1` without a
-window. It then starts `port\macross-recomp.exe --play` with the options set on
-the game's page. Setup has the same requirements as above (Python 3, Git and
-internet access for the first build). Settings and memory cards go in the
-launcher's `recompdata` folder inside the install.
+picks their disc image, the launcher checks it and runs
+`SDF_Macross.exe --prepare` as its setup step, then starts
+`SDF_Macross.exe --play`. Its settings page edits `<data>\settings.json`: when
+that file exists the game reads and saves its options there (as `software`,
+`scale`, `upscaler`, `loc`, `lang`, `system_english`, `subtitles`,
+`fullscreen` and `launcher`) instead of `settings.tsv`. In the launcher's Big
+Picture mode the game starts fullscreen. Settings, memory cards and logs go in
+the launcher's `recompdata` folder inside the install.
 
 Package a release from a committed tree, then attach the zip to the GitHub
 release tagged with the same version:
@@ -225,8 +262,8 @@ release tagged with the same version:
 # .build\release\SDF_Macross-v0.1.0-Windows-x64.zip
 ```
 
-The zip contains sources and scripts only, never game files or generated
-code.
+The zip contains `SDF_Macross.exe`, `recomplauncher.json` and the project's
+sources and scripts, never game files or generated code.
 
 ## Runtime localization
 

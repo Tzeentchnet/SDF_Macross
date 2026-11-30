@@ -15,84 +15,96 @@
     }
   ],
   "prepare": {
-    "program": ["tools/recomplauncher-setup.bat"],
-    "args": ["{input:game}", "{data}"],
+    "program": ["SDF_Macross.exe"],
+    "args": ["--prepare", "--game", "{input:game}", "--data", "{data}"],
     "label": "Recompiling and building the game from your disc",
-    "done": ["{install}/port/macross-recomp.exe"]
+    "done": ["{install}/.build/build.stamp"]
   },
   "start": {
-    "program": ["port/macross-recomp.exe"],
+    "program": ["SDF_Macross.exe"],
     "args": ["--play", "--game", "{input:game}"],
     "env": { "MACROSS_DATA": "{data}/ps-recomp" }
   },
   "system": {
     "windows": { "version": "10", "graphics": { "vulkan": "1.3" } }
   },
-  "saves": ["{data}/cards", "{data}/settings.tsv"],
+  "config": [
+    {
+      "id": "main",
+      "format": "json",
+      "file": [{ "path": "{data}/settings.json" }],
+      "new": { "launcher": "false" }
+    }
+  ],
+  "saves": ["{data}/cards", "{data}/settings.json"],
   "folders": {
-    "saves": [{ "path": "{data}/cards" }]
+    "saves": [{ "path": "{data}/cards" }],
+    "logs": [{ "path": "{data}/logs" }]
   },
   "settings": [
     {
-      "id": "renderer", "label": "Renderer", "in": "args", "group": "Video",
+      "id": "renderer", "label": "Renderer", "group": "Video",
       "help": "Vulkan is the full-speed renderer. Software is a slower compatibility fallback.",
       "choices": [
-        { "label": "Game's option", "args": [] },
-        { "label": "Vulkan", "args": ["--set", "SW=0"] },
-        { "label": "Software", "args": ["--set", "SW=1"] }
-      ]
+        { "label": "Vulkan", "set": { "software": "false" } },
+        { "label": "Software", "set": { "software": "true" } }
+      ],
+      "defaults": { "software": "false" }
     },
     {
-      "id": "scale", "label": "Internal resolution", "in": "args", "group": "Video",
+      "id": "scale", "label": "Internal resolution", "group": "Video",
       "help": "What Vulkan draws at. 1x is the console's own 640x448.",
       "choices": [
-        { "label": "Game's option", "args": [] },
-        { "label": "1x (640x448)", "args": ["--set", "SCALE=1"] },
-        { "label": "2x (1280x896)", "args": ["--set", "SCALE=2"] },
-        { "label": "3x (1920x1344)", "args": ["--set", "SCALE=3"] },
-        { "label": "4x (2560x1792)", "args": ["--set", "SCALE=4"] },
-        { "label": "6x (3840x2688)", "args": ["--set", "SCALE=6"] },
-        { "label": "8x (5120x3584)", "args": ["--set", "SCALE=8"] }
-      ]
+        { "label": "1x (640x448)", "set": { "scale": "1" } },
+        { "label": "2x (1280x896)", "set": { "scale": "2" } },
+        { "label": "3x (1920x1344)", "set": { "scale": "3" } },
+        { "label": "4x (2560x1792)", "set": { "scale": "4" } },
+        { "label": "5x (3200x2240)", "set": { "scale": "5" } },
+        { "label": "6x (3840x2688)", "set": { "scale": "6" } },
+        { "label": "7x (4480x3136)", "set": { "scale": "7" } },
+        { "label": "8x (5120x3584)", "set": { "scale": "8" } }
+      ],
+      "defaults": { "scale": "1" }
     },
     {
-      "id": "upscaler", "label": "Output upscaler", "in": "args", "group": "Video",
+      "id": "upscaler", "label": "Output upscaler", "group": "Video",
       "help": "How the picture is stretched to your window. FSR 1 is sharper when the window is bigger than the internal resolution.",
       "choices": [
-        { "label": "Game's option", "args": [] },
-        { "label": "FSR 1", "args": ["--set", "UPSCALER=fsr1"] },
-        { "label": "Linear", "args": ["--set", "UPSCALER=linear"] }
-      ]
+        { "label": "FSR 1", "set": { "upscaler": "\"fsr1\"" } },
+        { "label": "Linear", "set": { "upscaler": "\"linear\"" } }
+      ],
+      "defaults": { "upscaler": "\"fsr1\"" }
     },
     {
-      "id": "display", "label": "Display", "in": "args", "group": "Video",
-      "help": "F11 switches between the two while you play.",
+      "id": "display", "label": "Display", "group": "Video",
+      "help": "F11 switches between the two while you play. Big Picture mode starts fullscreen.",
       "choices": [
-        { "label": "Game's option", "args": [] },
-        { "label": "Windowed", "args": ["--set", "FULLSCREEN=0"] },
-        { "label": "Fullscreen", "args": ["--set", "FULLSCREEN=1"] }
-      ]
+        { "label": "Windowed", "set": { "fullscreen": "false" } },
+        { "label": "Fullscreen", "set": { "fullscreen": "true" } }
+      ],
+      "defaults": { "fullscreen": "false" }
     },
     {
-      "id": "system_en", "label": "English system messages", "in": "args", "group": "Text",
-      "help": "Memory card, install and dialog-button text in English. The story text stays as chosen.",
+      "id": "system_en", "label": "English system messages", "group": "Text",
+      "help": "Memory card, install and dialog-button text in English. The story text stays Japanese.",
       "choices": [
-        { "label": "Game's option", "args": [] },
-        { "label": "On", "args": ["--set", "SYSTEM_EN=1"] },
-        { "label": "Off", "args": ["--set", "SYSTEM_EN=0"] }
-      ]
+        { "label": "Off", "set": { "system_english": "false" } },
+        { "label": "On", "set": { "system_english": "true" } }
+      ],
+      "defaults": { "system_english": "false" }
     },
     {
-      "id": "subtitles", "label": "Radio subtitles", "in": "args", "group": "Text",
+      "id": "subtitles", "label": "Radio subtitles", "group": "Text",
       "help": "Captions radio lines that are voice-only on the disc.",
       "choices": [
-        { "label": "Game's option", "args": [] },
-        { "label": "On", "args": ["--set", "SUBTITLES=1"] },
-        { "label": "Off", "args": ["--set", "SUBTITLES=0"] }
-      ]
+        { "label": "Off", "set": { "subtitles": "false" } },
+        { "label": "On", "set": { "subtitles": "true" } }
+      ],
+      "defaults": { "subtitles": "false" }
     }
   ],
   "actions": [
-    { "id": "saves", "label": "Memory cards", "help": "The game's memory card saves.", "open": "saves" }
+    { "id": "saves", "label": "Memory cards", "help": "The game's memory card saves.", "open": "saves" },
+    { "id": "logs", "label": "Logs", "help": "The last few runs of the game and of its setup.", "open": "logs" }
   ]
 }
