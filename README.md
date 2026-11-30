@@ -211,7 +211,7 @@ FSR 3, DLSS, and frame generation are not yet viable are documented in
 [RecompLauncher](https://recomplauncher.com) reads
 [recomplauncher.json](recomplauncher.json) from the release zip. The player
 picks their disc image, and the launcher checks it and runs
-`tools\recomplauncher-setup.cmd`, which runs `tools\setup.ps1` without a
+`tools\recomplauncher-setup.bat`, which runs `tools\setup.ps1` without a
 window. It then starts `port\macross-recomp.exe --play` with the options set on
 the game's page. Setup has the same requirements as above (Python 3, Git and
 internet access for the first build). Settings and memory cards go in the

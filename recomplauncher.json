@@ -15,7 +15,7 @@
     }
   ],
   "prepare": {
-    "program": ["tools/recomplauncher-setup.cmd"],
+    "program": ["tools/recomplauncher-setup.bat"],
     "args": ["{input:game}", "{data}"],
     "label": "Recompiling and building the game from your disc",
     "done": ["{install}/port/macross-recomp.exe"]

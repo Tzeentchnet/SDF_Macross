@@ -43,7 +43,7 @@ try {
 finally {
     $archive.Dispose()
 }
-foreach ($required in "recomplauncher.json", "tools/recomplauncher-setup.cmd", "tools/setup.ps1") {
+foreach ($required in "recomplauncher.json", "tools/recomplauncher-setup.bat", "tools/setup.ps1") {
     if ($names -notcontains $required) {
         throw "The release zip is missing $required"
     }
