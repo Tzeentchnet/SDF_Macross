@@ -1,5 +1,7 @@
 # Chou Jikuu Yousai Macross PC Recomp
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 This repository is a research-stage static recompilation project for the
 Japanese PlayStation 2 release of **Chou Jikuu Yousai Macross**
 (`SLPM-65405`). It recompiles the Emotion Engine executable to native code and
@@ -147,6 +149,16 @@ directly or force the launcher back on:
 .\port\macross-recomp.exe --launcher
 ```
 
+For one run, `--game <image>` plays a disc image other than the one setup
+recorded, and `--set NAME=VALUE` overrides one saved option (`SW`, `SCALE`,
+`UPSCALER`, `LOC`, `LANG`, `SYSTEM_EN`, `SUBTITLES`, `FULLSCREEN` or
+`LAUNCHER`) the way its `MACROSS_` environment variable would. Neither changes
+the saved options:
+
+```powershell
+.\port\macross-recomp.exe --play --set SCALE=2 --set FULLSCREEN=1
+```
+
 String-table export is command-line only and exits after writing the CSV:
 
 ```powershell
@@ -193,6 +205,28 @@ fallback state, and fatal errors. For automated assertions, use the
 Measured performance, the Vulkan speckle fix, adaptive-audio behavior, and why
 FSR 3, DLSS, and frame generation are not yet viable are documented in
 [Rendering and presentation](docs/engine.md#rendering-and-presentation).
+
+## RecompLauncher
+
+[RecompLauncher](https://recomplauncher.com) reads
+[recomplauncher.json](recomplauncher.json) from the release zip. The player
+picks their disc image, and the launcher checks it and runs
+`tools\recomplauncher-setup.cmd`, which runs `tools\setup.ps1` without a
+window. It then starts `port\macross-recomp.exe --play` with the options set on
+the game's page. Setup has the same requirements as above (Python 3, Git and
+internet access for the first build). Settings and memory cards go in the
+launcher's `recompdata` folder inside the install.
+
+Package a release from a committed tree, then attach the zip to the GitHub
+release tagged with the same version:
+
+```powershell
+.\tools\package.ps1 -Version 0.1.0
+# .build\release\SDF_Macross-v0.1.0-Windows-x64.zip
+```
+
+The zip contains sources and scripts only, never game files or generated
+code.
 
 ## Runtime localization
 

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "Tzeentchnet/SDF_Macross",
+  "name": "Chou Jikuu Yousai Macross PC Recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your disc image (.iso) of the Japanese PlayStation 2 release, serial SLPM-65405. Other regions and revisions won't work.",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "iso9660": "SLPM_654.05" },
+      "dumps": [
+        { "name": "Japan", "size": 1230897152, "crc32": "f26325e2" }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": ["tools/recomplauncher-setup.cmd"],
+    "args": ["{input:game}", "{data}"],
+    "label": "Recompiling and building the game from your disc",
+    "done": ["{install}/port/macross-recomp.exe"]
+  },
+  "start": {
+    "program": ["port/macross-recomp.exe"],
+    "args": ["--play", "--game", "{input:game}"],
+    "env": { "MACROSS_DATA": "{data}/ps-recomp" }
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.3" } }
+  },
+  "saves": ["{data}/cards", "{data}/settings.tsv"],
+  "folders": {
+    "saves": [{ "path": "{data}/cards" }]
+  },
+  "settings": [
+    {
+      "id": "renderer", "label": "Renderer", "in": "args", "group": "Video",
+      "help": "Vulkan is the full-speed renderer. Software is a slower compatibility fallback.",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "Vulkan", "args": ["--set", "SW=0"] },
+        { "label": "Software", "args": ["--set", "SW=1"] }
+      ]
+    },
+    {
+      "id": "scale", "label": "Internal resolution", "in": "args", "group": "Video",
+      "help": "What Vulkan draws at. 1x is the console's own 640x448.",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "1x (640x448)", "args": ["--set", "SCALE=1"] },
+        { "label": "2x (1280x896)", "args": ["--set", "SCALE=2"] },
+        { "label": "3x (1920x1344)", "args": ["--set", "SCALE=3"] },
+        { "label": "4x (2560x1792)", "args": ["--set", "SCALE=4"] },
+        { "label": "6x (3840x2688)", "args": ["--set", "SCALE=6"] },
+        { "label": "8x (5120x3584)", "args": ["--set", "SCALE=8"] }
+      ]
+    },
+    {
+      "id": "upscaler", "label": "Output upscaler", "in": "args", "group": "Video",
+      "help": "How the picture is stretched to your window. FSR 1 is sharper when the window is bigger than the internal resolution.",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "FSR 1", "args": ["--set", "UPSCALER=fsr1"] },
+        { "label": "Linear", "args": ["--set", "UPSCALER=linear"] }
+      ]
+    },
+    {
+      "id": "display", "label": "Display", "in": "args", "group": "Video",
+      "help": "F11 switches between the two while you play.",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "Windowed", "args": ["--set", "FULLSCREEN=0"] },
+        { "label": "Fullscreen", "args": ["--set", "FULLSCREEN=1"] }
+      ]
+    },
+    {
+      "id": "system_en", "label": "English system messages", "in": "args", "group": "Text",
+      "help": "Memory card, install and dialog-button text in English. The story text stays as chosen.",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "On", "args": ["--set", "SYSTEM_EN=1"] },
+        { "label": "Off", "args": ["--set", "SYSTEM_EN=0"] }
+      ]
+    },
+    {
+      "id": "subtitles", "label": "Radio subtitles", "in": "args", "group": "Text",
+      "help": "Captions radio lines that are voice-only on the disc.",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "On", "args": ["--set", "SUBTITLES=1"] },
+        { "label": "Off", "args": ["--set", "SUBTITLES=0"] }
+      ]
+    }
+  ],
+  "actions": [
+    { "id": "saves", "label": "Memory cards", "help": "The game's memory card saves.", "open": "saves" }
+  ]
+}

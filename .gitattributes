@@ -1,0 +1,2 @@
+# cmd.exe scripts keep CRLF in checkouts and release archives.
+*.cmd text eol=crlf
