@@ -5,15 +5,17 @@
   "type": "recomp",
   "original": {
     "region": "Japan",
-    "serial": "SLPM-65405"
+    "revision": "1.02",
+    "serial": "SLPM-65405",
+    "sha1": "6b05ceb347cf16d687c3a247c7164dd9ce844227"
   },
   "project": "Chou Jikuu Yousai Macross PC Recomp",
-  "status": "in-progress",
+  "status": "released",
   "targets": [
     "Windows"
   ],
   "toolchain": "ps-recomp",
-  "approach": "Static recompilation of the PS2 Emotion Engine executable with ps-recomp and a Vulkan 1.3 renderer.",
+  "approach": "Static recompilation of the PS2 Emotion Engine executable with ps-recomp and a Vulkan 1.3 renderer, built on the player's PC from their own disc.",
   "maintainers": [
     {
       "name": "Tzeentchnet",
@@ -26,5 +28,11 @@
       "url": "https://github.com/Tzeentchnet/SDF_Macross/blob/main/docs/status.md"
     }
   ],
-  "notes": "Original and English-patched images reach bounded compatibility runs; full-game compatibility and release readiness are not established."
+  "launchers": [
+    {
+      "path": "recomplauncher.json",
+      "format": "RecompLauncher"
+    }
+  ],
+  "notes": "v0.1.0: SDF_Macross.exe recompiles and builds the game from the player's disc on first start, then plays it; RecompLauncher support, English text (an unreviewed translation), English system messages and radio subtitles. Original and English-patched images reach bounded compatibility runs; full-game compatibility is not established."
 }
