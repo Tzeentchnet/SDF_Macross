@@ -12,8 +12,14 @@
 //   SUBTITLES  1 captions radio lines that are voice-only on the disc
 //   FULLSCREEN 1 starts in borderless fullscreen (F11 toggles it)
 //   LAUNCHER   0 starts the game directly; --launcher shows it anyway
+//
+// When <data>/settings.json exists (RecompLauncher creates it), the player's
+// options are read from and saved to it instead, under the JSON names below
+// (software, scale, upscaler, ...), as booleans, integers and strings.
+// Framework runtime rows such as IRX and NATIVE stay in settings.tsv.
 package main
 
+import "core:encoding/json"
 import "core:fmt"
 import "core:os"
 import "core:path/filepath"
@@ -74,6 +80,22 @@ CONFIG_NAMES :: [Config_Option]string {
 	.Launcher  = "LAUNCHER",
 }
 
+CONFIG_JSON_NAMES :: [Config_Option]string {
+	.Sw        = "software",
+	.Scale     = "scale",
+	.Upscaler  = "upscaler",
+	.Loc       = "loc",
+	.Lang      = "lang",
+	.System_English = "system_english",
+	.Subtitles = "subtitles",
+	.Fullscreen = "fullscreen",
+	.Launcher  = "launcher",
+}
+
+// Options whose JSON value is a boolean; Scale is an integer, the rest strings.
+@(private = "file")
+CONFIG_JSON_BOOLS :: bit_set[Config_Option]{.Sw, .System_English, .Subtitles, .Fullscreen, .Launcher}
+
 Config_Source :: enum {
 	Default,
 	Global,
@@ -91,6 +113,71 @@ Config_Rows :: struct {
 config_path :: proc(l: Local) -> string {
 	p, _ := filepath.join({l.data, "settings.tsv"}, context.temp_allocator)
 	return p
+}
+
+config_json_path :: proc(l: Local) -> string {
+	p, _ := filepath.join({l.data, "settings.json"}, context.temp_allocator)
+	return p
+}
+
+// The options in a settings.json object, as the rows settings.tsv would
+// have. ok is false when the text is not a JSON object.
+config_parse_json :: proc(text: string, allocator := context.allocator) -> (rows: Config_Rows, ok: bool) {
+	value, err := json.parse_string(text, .JSON, true, context.temp_allocator)
+	if err != nil {return}
+	object := value.(json.Object) or_return
+	names := CONFIG_JSON_NAMES
+	for option in Config_Option {
+		v, found := object[names[option]]
+		if !found {continue}
+		s: string
+		switch x in v {
+		case json.Boolean: s = x ? "1" : "0"
+		case json.Integer: s = fmt.tprintf("%d", x)
+		case json.Float: s = fmt.tprintf("%d", int(x))
+		case json.String:
+			s = x
+			if option in CONFIG_JSON_BOOLS {s = config_bool(x) ? "1" : "0"}
+		case json.Null, json.Array, json.Object: continue
+		}
+		if len(s) > core.SETTING_MAX || strings.contains_any(s, "\t\r\n\x00") {continue}
+		rows.value[option] = strings.clone(s, allocator)
+		rows.set += {option}
+	}
+	return rows, true
+}
+
+// settings.json's text with c's changed options written over the original
+// object; keys it does not know are kept. ok is false when the original is
+// not a JSON object.
+config_serialize_json :: proc(original: string, c: Config, allocator := context.allocator) -> (text: string, ok: bool) {
+	object: json.Object
+	if strings.trim_space(original) != "" {
+		value, err := json.parse_string(original, .JSON, true, context.temp_allocator)
+		if err != nil {return}
+		object = value.(json.Object) or_return
+	} else {
+		object = make(json.Object, context.temp_allocator)
+	}
+	names := CONFIG_JSON_NAMES
+	for option in c.dirty {
+		v: json.Value
+		switch option {
+		case .Sw: v = json.Boolean(c.software)
+		case .Scale: v = json.Integer(c.scale)
+		case .Upscaler: v = json.String(c.upscaler == .Fsr1 ? "fsr1" : "linear")
+		case .Loc: v = json.String(c.loc)
+		case .Lang: v = json.String(c.lang)
+		case .System_English: v = json.Boolean(c.system_english)
+		case .Subtitles: v = json.Boolean(c.subtitles)
+		case .Fullscreen: v = json.Boolean(c.fullscreen)
+		case .Launcher: v = json.Boolean(c.launcher)
+		}
+		object[names[option]] = v
+	}
+	data, merr := json.marshal(object, {pretty = true, use_spaces = true, spaces = 2, sort_maps_by_key = true}, context.temp_allocator)
+	if merr != nil {return}
+	return strings.concatenate({string(data), "\n"}, allocator), true
 }
 
 @(private = "file")
@@ -164,7 +251,14 @@ config_resolve :: proc(local, repository, global, environment: Config_Rows, head
 config_load :: proc(l: Local, saved := true) -> Config {
 	local, repository, global: Config_Rows
 	if saved {
-		local = config_read(config_path(l))
+		if text, err := os.read_entire_file(config_json_path(l), context.temp_allocator); err == nil {
+			ok: bool
+			if local, ok = config_parse_json(string(text), context.temp_allocator); !ok {
+				fmt.eprintln("ignoring", config_json_path(l), "- it is not a JSON object")
+			}
+		} else {
+			local = config_read(config_path(l))
+		}
 		repository = config_read(core.disc_path(l.root, .Settings, context.temp_allocator))
 		if path, ok := core.settings_global_path(context.temp_allocator); ok {
 			global = config_read(path)
@@ -222,6 +316,8 @@ config_save :: proc(l: Local, c: Config) -> bool {
 		return false
 	}
 	path := config_path(l)
+	use_json := os.exists(config_json_path(l))
+	if use_json {path = config_json_path(l)}
 	original := ""
 	if text, err := os.read_entire_file(path, context.temp_allocator); err == nil {
 		original = string(text)
@@ -233,7 +329,16 @@ config_save :: proc(l: Local, c: Config) -> bool {
 		fmt.eprintln("cannot make", l.data, err)
 		return false
 	}
-	text := config_serialize(original, c, context.temp_allocator)
+	text: string
+	if use_json {
+		ok: bool
+		if text, ok = config_serialize_json(original, c, context.temp_allocator); !ok {
+			fmt.eprintln("cannot save to", path, "- it is not a JSON object")
+			return false
+		}
+	} else {
+		text = config_serialize(original, c, context.temp_allocator)
+	}
 	if err := core.write_file_atomic(path, transmute([]u8)text); err != nil {
 		fmt.eprintln("cannot write", path, err)
 		return false

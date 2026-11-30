@@ -106,6 +106,46 @@ settings_parser_and_non_destructive_save :: proc(t: ^testing.T) {
 }
 
 @(test)
+settings_json_parse_and_non_destructive_save :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	// As RecompLauncher writes it: typed values, plus keys the port ignores.
+	text := `{"software": true, "scale": 3, "upscaler": "linear", "subtitles": "yes", "fullscreen": false, "extra": {"a": [1, 2]}, "loc": null}`
+	rows, ok := port.config_parse_json(text, context.temp_allocator)
+	testing.expect(t, ok)
+	testing.expect(t, rows.value[.Sw] == "1")
+	testing.expect(t, rows.value[.Scale] == "3")
+	testing.expect(t, rows.value[.Upscaler] == "linear")
+	testing.expect(t, rows.value[.Subtitles] == "1")
+	testing.expect(t, rows.value[.Fullscreen] == "0")
+	testing.expect(t, .Loc not_in rows.set)
+	testing.expect(t, .Lang not_in rows.set)
+	c := port.config_resolve(rows, {}, {}, {}, false)
+	testing.expect(t, c.software && c.scale == 3 && c.upscaler == .Linear && c.subtitles && !c.fullscreen)
+
+	c.scale = 2
+	c.loc, c.lang = "multilingual-mt", "en"
+	c.dirty += {.Scale, .Loc, .Lang}
+	saved, saved_ok := port.config_serialize_json(text, c, context.temp_allocator)
+	testing.expect(t, saved_ok)
+	again, again_ok := port.config_parse_json(saved, context.temp_allocator)
+	testing.expect(t, again_ok)
+	testing.expect(t, again.value[.Scale] == "2")
+	testing.expect(t, again.value[.Loc] == "multilingual-mt")
+	testing.expect(t, again.value[.Lang] == "en")
+	testing.expect(t, again.value[.Sw] == "1")
+	testing.expect(t, strings.contains(saved, `"scale": 2`))
+	testing.expect(t, strings.contains(saved, `"software": true`))
+	testing.expect(t, strings.contains(saved, `"extra"`))
+
+	_, bad := port.config_parse_json("[1, 2]", context.temp_allocator)
+	testing.expect(t, !bad)
+	_, bad_save := port.config_serialize_json("not json", c, context.temp_allocator)
+	testing.expect(t, !bad_save)
+	fresh, fresh_ok := port.config_serialize_json("", c, context.temp_allocator)
+	testing.expect(t, fresh_ok && strings.contains(fresh, `"loc": "multilingual-mt"`))
+}
+
+@(test)
 include_order_missing_dependencies_and_cycles :: proc(t: ^testing.T) {
 	context.allocator = context.temp_allocator
 	mods := [4]port.Loc_Mod{

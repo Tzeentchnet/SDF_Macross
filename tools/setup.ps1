@@ -13,7 +13,10 @@ param(
 
     # Runtime data directory (settings, memory cards) written to local.tsv.
     # Defaults to .local\runtime.
-    [string]$Data
+    [string]$Data,
+
+    # Rebuild even when the last build is from the same inputs.
+    [switch]$Force
 )
 
 Set-StrictMode -Version Latest
@@ -173,6 +176,66 @@ $VerifyArguments = Get-SetupVerificationArguments `
     -AllowPatchedImage:$AllowPatchedImage
 Invoke-Checked $Python $VerifyArguments
 
+# Everything a full build is made from: the framework pin and patch series,
+# the recompiler configuration, this script, the port's own sources, the disc
+# image and the VU1 capture. The stamp is removed before a build starts and
+# written only after it finishes, so a build cut short never looks current.
+function Get-BuildFingerprint {
+    $source = Join-Path $Root "port\src"
+    $generated = Join-Path $source "rec"
+    $image = Get-Item -LiteralPath $ImagePath
+    $lines = @(
+        "build-stamp 1",
+        (Get-FileHash -LiteralPath (Join-Path $Root "recomp.lock.json") -Algorithm SHA256).Hash,
+        (Get-FrameworkPatchFingerprint -Root $Root),
+        (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "recomp.tsv") -Algorithm SHA256).Hash,
+        (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash,
+        "$ImagePath`t$($image.Length)`t$($image.LastWriteTimeUtc.Ticks)"
+    )
+    if ($null -ne $Vu1CapturePath) {
+        $lines += (Get-FileHash -LiteralPath $Vu1CapturePath -Algorithm SHA256).Hash
+    }
+    $lines += Get-ChildItem -LiteralPath $source -Recurse -File |
+        Where-Object { -not $_.FullName.StartsWith("$generated\", [System.StringComparison]::OrdinalIgnoreCase) } |
+        Sort-Object FullName |
+        ForEach-Object {
+            "$($_.FullName.Substring($source.Length))`t$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)"
+        }
+    return Get-FrameworkTextHash -Text (($lines -join "`n") + "`n")
+}
+
+function Write-LocalTsv {
+    $runtimeData = Join-Path $LocalRoot "runtime"
+    if ($Data) {
+        $runtimeData = [System.IO.Path]::GetFullPath($Data)
+        if ($runtimeData.IndexOfAny([char[]]"`t`r`n") -ge 0) {
+            throw "Data directory path contains a tab or newline."
+        }
+    }
+    New-Item -ItemType Directory -Force -Path $runtimeData | Out-Null
+    $localText = "key`tvalue`nimage`t$ImagePath`ndata`t$runtimeData`n" +
+        "id`tSLPM-65405`nsystem`tps2`ncommit`t$($Lock.framework.commit)`n"
+    [System.IO.File]::WriteAllText((Join-Path $Root "local.tsv"), $localText)
+}
+
+$Game = Join-Path $Root "port\macross-recomp.exe"
+$BuildStamp = Join-Path $BuildRoot "build.stamp"
+$BuildFingerprint = Get-BuildFingerprint
+if (-not $RecompileOnly -and -not $Force -and
+    (Test-Path -LiteralPath $BuildStamp -PathType Leaf) -and
+    (Test-Path -LiteralPath $Game -PathType Leaf) -and
+    (Test-Path -LiteralPath (Join-Path $Root "port\SDL2.dll") -PathType Leaf) -and
+    (Test-Path -LiteralPath (Join-Path $Root "port\src\rec") -PathType Container) -and
+    ([System.IO.File]::ReadAllText($BuildStamp).Trim() -ceq $BuildFingerprint)) {
+    Write-LocalTsv
+    Write-LauncherProgress 1 "Already built"
+    Write-Host "Already built from the same inputs: $Game (use -Force to rebuild)"
+    exit 0
+}
+if (Test-Path -LiteralPath $BuildStamp) {
+    Remove-Item -LiteralPath $BuildStamp -Force
+}
+
 Write-LauncherProgress 0.08 "Getting the ps-recomp framework"
 Get-Framework
 $FrameworkPatchFingerprint = Get-FrameworkPatchFingerprint -Root $Root
@@ -218,17 +281,7 @@ Write-FrameworkGenerationProvenance -Root $Root -Lock $Lock `
     -ExpectedTemplateFingerprint $TemplateFingerprint `
     -ExpectedConfigFingerprint $ConfigFingerprint
 
-$RuntimeData = Join-Path $LocalRoot "runtime"
-if ($Data) {
-    $RuntimeData = [System.IO.Path]::GetFullPath($Data)
-    if ($RuntimeData.IndexOfAny([char[]]"`t`r`n") -ge 0) {
-        throw "Data directory path contains a tab or newline."
-    }
-}
-New-Item -ItemType Directory -Force -Path $RuntimeData | Out-Null
-$LocalText = "key`tvalue`nimage`t$ImagePath`ndata`t$RuntimeData`n" +
-    "id`tSLPM-65405`nsystem`tps2`ncommit`t$($Lock.framework.commit)`n"
-[System.IO.File]::WriteAllText((Join-Path $Root "local.tsv"), $LocalText)
+Write-LocalTsv
 
 if ($RecompileOnly) {
     $size = (
@@ -239,7 +292,6 @@ if ($RecompileOnly) {
     exit 0
 }
 
-$Game = Join-Path $Root "port\macross-recomp.exe"
 Write-LauncherProgress 0.6 "Building the game (this takes a while)"
 Invoke-Checked $Odin @(
     "build",
@@ -258,5 +310,9 @@ if (-not (Test-Path -LiteralPath $Sdl)) {
     throw "The Odin distribution does not contain SDL2.dll: $Sdl"
 }
 Copy-Item -LiteralPath $Sdl -Destination (Join-Path $Root "port\SDL2.dll") -Force
+if ((Get-BuildFingerprint) -cne $BuildFingerprint) {
+    throw "Build inputs changed during setup; run it again."
+}
+[System.IO.File]::WriteAllText($BuildStamp, "$BuildFingerprint`n")
 Write-LauncherProgress 1 "Built"
 Write-Host "Built $Game"
