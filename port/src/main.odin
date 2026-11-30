@@ -11,6 +11,9 @@
 //   macross-recomp --play                the game with the saved options
 //   macross-recomp --launcher            the launcher even if turned off
 //   macross-recomp --export-strings F    write the disc's text table to F and exit
+//   macross-recomp --game F              play disc image F instead of local.tsv's
+//   macross-recomp --set NAME=VALUE      one option (config.odin) for this run only,
+//                                        as its environment variable would set it
 package main
 
 import "core:fmt"
@@ -73,9 +76,41 @@ main :: proc() {
 				os.exit(2)
 			}
 			run.export = path
+		case "--game":
+			if i + 1 >= len(args) {
+				fmt.eprintln("--game needs a disc image path")
+				os.exit(2)
+			}
+			i += 1
+			path, err := filepath.abs(args[i])
+			if err != nil {
+				fmt.eprintfln("cannot resolve disc image path %q: %v", args[i], err)
+				os.exit(2)
+			}
+			l.image = path
+		case "--set":
+			if i + 1 >= len(args) {
+				fmt.eprintln("--set needs NAME=VALUE")
+				os.exit(2)
+			}
+			i += 1
+			name, eq, value := strings.partition(args[i], "=")
+			known := false
+			names := CONFIG_NAMES
+			for option_name in names {
+				if name == option_name {known = true; break}
+			}
+			if eq == "" || !known {
+				fmt.eprintfln("--set: not an option: %q", args[i])
+				os.exit(2)
+			}
+			if err := os.set_env(core.env_name(name), value); err != nil {
+				fmt.eprintln("cannot set", core.env_name(name), err)
+				os.exit(1)
+			}
 		case:
 			fmt.eprintln("unknown argument:", args[i])
-			fmt.eprintln("usage: macross-recomp [--launcher | --play | --export-strings <file.csv>]")
+			fmt.eprintln("usage: macross-recomp [--launcher | --play | --export-strings <file.csv>] [--game <image>] [--set NAME=VALUE]...")
 			os.exit(2)
 		}
 	}

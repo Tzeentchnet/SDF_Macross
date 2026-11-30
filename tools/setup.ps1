@@ -9,11 +9,29 @@ param(
 
     [switch]$AllowPatchedImage,
 
-    [string]$Vu1Capture
+    [string]$Vu1Capture,
+
+    # Runtime data directory (settings, memory cards) written to local.tsv.
+    # Defaults to .local\runtime.
+    [string]$Data
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+# RecompLauncher runs this script as its windowless setup step. Only then:
+# print its progress lines, and end a failure on one readable line, since
+# the player sees the last lines printed.
+$Launcher = $env:RECOMPLAUNCHER -eq "1"
+function Write-LauncherProgress {
+    param([string]$Fraction, [string]$Text)
+    if ($Launcher) { Write-Host "progress $Fraction $Text" }
+}
+trap {
+    if (-not $Launcher) { break }
+    Write-Host "Setup failed: $($_.Exception.Message)"
+    exit 1
+}
 
 $Root = Split-Path -Parent $PSScriptRoot
 $Lock = Get-Content -LiteralPath (Join-Path $Root "recomp.lock.json") -Raw |
@@ -104,6 +122,15 @@ function Get-Odin {
 function Get-Framework {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $FrameworkPath) |
         Out-Null
+    if ($Launcher -and (Test-Path -LiteralPath (Join-Path $FrameworkPath ".git"))) {
+        # A new release may pin a new framework commit. Do what the README
+        # asks of a developer: remove the stale checkout so it is cloned again.
+        $head = Invoke-FrameworkGit -Arguments @("-C", $FrameworkPath, "rev-parse", "--verify", "HEAD^{commit}")
+        if ($head.ExitCode -ne 0 -or $head.StdOut.Trim() -ne $Lock.framework.commit) {
+            Write-Host "Replacing the framework checkout for the pinned commit $($Lock.framework.commit)"
+            Remove-Item -LiteralPath $FrameworkPath -Recurse -Force
+        }
+    }
     if (-not (Test-Path -LiteralPath (Join-Path $FrameworkPath ".git"))) {
         Invoke-CheckedGit @(
             "clone",
@@ -131,6 +158,14 @@ function Get-Framework {
     }
 }
 
+if ($Launcher) {
+    foreach ($tool in "python", "git") {
+        if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+            throw "Building the game needs Python 3 and Git on this PC, and '$tool' was not found. Install it, then press Set Up again."
+        }
+    }
+}
+Write-LauncherProgress 0.02 "Checking your disc"
 $Python = (Get-Command python -ErrorAction Stop).Source
 $VerifyArguments = Get-SetupVerificationArguments `
     -InspectorPath (Join-Path $PSScriptRoot "inspect_game.py") `
@@ -138,16 +173,19 @@ $VerifyArguments = Get-SetupVerificationArguments `
     -AllowPatchedImage:$AllowPatchedImage
 Invoke-Checked $Python $VerifyArguments
 
+Write-LauncherProgress 0.08 "Getting the ps-recomp framework"
 Get-Framework
 $FrameworkPatchFingerprint = Get-FrameworkPatchFingerprint -Root $Root
 Invoke-FrameworkPatches -Root $Root -FrameworkPath $FrameworkPath -Lock $Lock
 if ((Get-FrameworkPatchFingerprint -Root $Root) -cne $FrameworkPatchFingerprint) {
     throw "Framework patches changed during setup; retry."
 }
+Write-LauncherProgress 0.15 "Getting the Odin compiler"
 $Odin = Get-Odin
 New-Item -ItemType Directory -Force -Path $BuildRoot, $LocalRoot | Out-Null
 
 $Recompiler = Join-Path $BuildRoot "recomp.exe"
+Write-LauncherProgress 0.25 "Building the recompiler"
 Invoke-Checked $Odin @(
     "build",
     (Join-Path $FrameworkPath "recomp"),
@@ -173,6 +211,7 @@ if ($null -ne $Vu1CapturePath) {
 $ConfigText += "disc`t$ImagePath`n"
 [System.IO.File]::WriteAllText($RecompConfig, $ConfigText)
 $ConfigFingerprint = (Get-FileHash -LiteralPath $RecompConfig -Algorithm SHA256).Hash
+Write-LauncherProgress 0.35 "Recompiling the game from your disc"
 Invoke-Checked $Recompiler @($RecompConfig)
 Write-FrameworkGenerationProvenance -Root $Root -Lock $Lock `
     -ExpectedPatchFingerprint $FrameworkPatchFingerprint `
@@ -180,6 +219,12 @@ Write-FrameworkGenerationProvenance -Root $Root -Lock $Lock `
     -ExpectedConfigFingerprint $ConfigFingerprint
 
 $RuntimeData = Join-Path $LocalRoot "runtime"
+if ($Data) {
+    $RuntimeData = [System.IO.Path]::GetFullPath($Data)
+    if ($RuntimeData.IndexOfAny([char[]]"`t`r`n") -ge 0) {
+        throw "Data directory path contains a tab or newline."
+    }
+}
 New-Item -ItemType Directory -Force -Path $RuntimeData | Out-Null
 $LocalText = "key`tvalue`nimage`t$ImagePath`ndata`t$RuntimeData`n" +
     "id`tSLPM-65405`nsystem`tps2`ncommit`t$($Lock.framework.commit)`n"
@@ -195,6 +240,7 @@ if ($RecompileOnly) {
 }
 
 $Game = Join-Path $Root "port\macross-recomp.exe"
+Write-LauncherProgress 0.6 "Building the game (this takes a while)"
 Invoke-Checked $Odin @(
     "build",
     (Join-Path $Root "port\src"),
@@ -212,4 +258,5 @@ if (-not (Test-Path -LiteralPath $Sdl)) {
     throw "The Odin distribution does not contain SDL2.dll: $Sdl"
 }
 Copy-Item -LiteralPath $Sdl -Destination (Join-Path $Root "port\SDL2.dll") -Force
+Write-LauncherProgress 1 "Built"
 Write-Host "Built $Game"
