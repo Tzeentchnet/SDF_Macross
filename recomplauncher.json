@@ -85,8 +85,17 @@
       "defaults": { "fullscreen": "false" }
     },
     {
+      "id": "text", "label": "Text language", "group": "Text",
+      "help": "The story and menu text. English is an unreviewed translation.",
+      "choices": [
+        { "label": "Japanese (as on the disc)", "set": { "loc": "\"\"", "lang": "\"\"" } },
+        { "label": "English", "set": { "loc": "\"multilingual-mt\"", "lang": "\"en\"" } }
+      ],
+      "defaults": { "loc": "\"\"", "lang": "\"\"" }
+    },
+    {
       "id": "system_en", "label": "English system messages", "group": "Text",
-      "help": "Memory card, install and dialog-button text in English. The story text stays Japanese.",
+      "help": "Memory card, install and dialog-button text in English, whatever the text language.",
       "choices": [
         { "label": "Off", "set": { "system_english": "false" } },
         { "label": "On", "set": { "system_english": "true" } }
