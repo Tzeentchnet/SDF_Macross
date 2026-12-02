@@ -88,7 +88,16 @@ main :: proc() {
 	capture_size := file_size(capture)
 	grown := capture_size > 0 && capture_size != built_capture_size(data)
 
-	if prepare || !os.is_file(game) || grown {
+	// A release unzipped over an older one keeps the old game: build again
+	// when the stamp is missing or older than this release's build inputs.
+	// Setup rebuilds only if the inputs' contents changed, and touches the
+	// stamp either way, so this runs once per update.
+	outdated := build_outdated(root)
+	if outdated && !prepare && os.is_file(game) {
+		fmt.eprintln("This release builds the game differently: rebuilding it (about a minute and a half).")
+	}
+
+	if prepare || !os.is_file(game) || grown || outdated {
 		if image == "" {image = local_image}
 		if image == "" {
 			fail("The game isn't built yet. Drop your disc image (.iso) of Chou Jikuu Yousai Macross (SLPM-65405) on SDF_Macross.exe, or run:\n\nSDF_Macross.exe --game <disc.iso>")
@@ -180,6 +189,27 @@ built_capture_size :: proc(data: string) -> i64 {
 
 write_built_capture_size :: proc(data: string, size: i64) {
 	_ = os.write_entire_file(join(data, VU1_CAPTURE_BUILT), transmute([]u8)fmt.tprintf("%d\n", size))
+}
+
+// Files of the release that setup builds the game from (setup's build
+// fingerprint covers these and more).
+BUILD_INPUTS :: [?]string{
+	"recomp.lock.json",
+	"tools/setup.ps1",
+	"tools/vu1_static.py",
+	"tools/recomp.tsv",
+	"patches/ps-recomp/series",
+}
+
+// Whether .build/build.stamp is missing or older than a build input.
+build_outdated :: proc(root: string) -> bool {
+	stamp, err := os.stat(join(root, ".build", "build.stamp"), context.temp_allocator)
+	if err != nil {return true}
+	for input in BUILD_INPUTS {
+		fi, ierr := os.stat(join(root, input), context.temp_allocator)
+		if ierr == nil && time.diff(stamp.modification_time, fi.modification_time) > 0 {return true}
+	}
+	return false
 }
 
 join :: proc(parts: ..string) -> string {

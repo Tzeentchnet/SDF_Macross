@@ -231,6 +231,9 @@ if (-not $RecompileOnly -and -not $Force -and
     (Test-Path -LiteralPath (Join-Path $Root "port\src\rec") -PathType Container) -and
     ([System.IO.File]::ReadAllText($BuildStamp).Trim() -ceq $BuildFingerprint)) {
     Write-LocalTsv
+    # Newer than the inputs now: SDF_Macross.exe runs setup again only when
+    # an input is newer than the stamp (a release unzipped over this one).
+    (Get-Item -LiteralPath $BuildStamp).LastWriteTimeUtc = [DateTime]::UtcNow
     Write-LauncherProgress 1 "Already built"
     Write-Host "Already built from the same inputs: $Game (use -Force to rebuild)"
     exit 0
