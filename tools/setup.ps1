@@ -221,6 +221,26 @@ function Write-LocalTsv {
     [System.IO.File]::WriteAllText((Join-Path $Root "local.tsv"), $localText)
 }
 
+# .build\build.inputs: the SHA-256 of the release files the game was built
+# from. SDF_Macross.exe runs setup again when one no longer matches (a
+# release unzipped over another), and setup rebuilds when its fingerprint,
+# which covers these and more, changed.
+function Write-BuildInputs {
+    $lines = foreach ($file in @(
+        "recomp.lock.json",
+        "tools/setup.ps1",
+        "tools/vu1_static.py",
+        "tools/recomp.tsv",
+        "patches/ps-recomp/series"
+    )) {
+        $path = Join-Path $Root $file
+        if (Test-Path -LiteralPath $path -PathType Leaf) {
+            "$file`t$((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash)"
+        }
+    }
+    [System.IO.File]::WriteAllText((Join-Path $BuildRoot "build.inputs"), (($lines -join "`n") + "`n"))
+}
+
 $Game = Join-Path $Root "port\macross-recomp.exe"
 $BuildStamp = Join-Path $BuildRoot "build.stamp"
 $BuildFingerprint = Get-BuildFingerprint
@@ -231,9 +251,7 @@ if (-not $RecompileOnly -and -not $Force -and
     (Test-Path -LiteralPath (Join-Path $Root "port\src\rec") -PathType Container) -and
     ([System.IO.File]::ReadAllText($BuildStamp).Trim() -ceq $BuildFingerprint)) {
     Write-LocalTsv
-    # Newer than the inputs now: SDF_Macross.exe runs setup again only when
-    # an input is newer than the stamp (a release unzipped over this one).
-    (Get-Item -LiteralPath $BuildStamp).LastWriteTimeUtc = [DateTime]::UtcNow
+    Write-BuildInputs
     Write-LauncherProgress 1 "Already built"
     Write-Host "Already built from the same inputs: $Game (use -Force to rebuild)"
     exit 0
@@ -341,5 +359,6 @@ if ((Get-BuildFingerprint) -cne $BuildFingerprint) {
     throw "Build inputs changed during setup; run it again."
 }
 [System.IO.File]::WriteAllText($BuildStamp, "$BuildFingerprint`n")
+Write-BuildInputs
 Write-LauncherProgress 1 "Built"
 Write-Host "Built $Game"

@@ -23,6 +23,7 @@
 // fullscreen unless the fullscreen option is given explicitly.
 package main
 
+import "core:crypto/hash"
 import "core:fmt"
 import "core:os"
 import "core:path/filepath"
@@ -88,10 +89,8 @@ main :: proc() {
 	capture_size := file_size(capture)
 	grown := capture_size > 0 && capture_size != built_capture_size(data)
 
-	// A release unzipped over an older one keeps the old game: build again
-	// when the stamp is missing or older than this release's build inputs.
-	// Setup rebuilds only if the inputs' contents changed, and touches the
-	// stamp either way, so this runs once per update.
+	// A release unzipped over an older one, or updated by RecompLauncher,
+	// keeps the old game: build again when it was built from other inputs.
 	outdated := build_outdated(root)
 	if outdated && !prepare && os.is_file(game) {
 		fmt.eprintln("This release builds the game differently: rebuilding it (about a minute and a half).")
@@ -191,25 +190,27 @@ write_built_capture_size :: proc(data: string, size: i64) {
 	_ = os.write_entire_file(join(data, VU1_CAPTURE_BUILT), transmute([]u8)fmt.tprintf("%d\n", size))
 }
 
-// Files of the release that setup builds the game from (setup's build
-// fingerprint covers these and more).
-BUILD_INPUTS :: [?]string{
-	"recomp.lock.json",
-	"tools/setup.ps1",
-	"tools/vu1_static.py",
-	"tools/recomp.tsv",
-	"patches/ps-recomp/series",
-}
-
-// Whether .build/build.stamp is missing or older than a build input.
+// Whether the game was built by another release: setup writes
+// .build/build.inputs, a "<path>\t<SHA-256>" line for each file of the
+// release it builds from (its build fingerprint covers these and more);
+// true when that file is missing or a file's hash no longer matches.
 build_outdated :: proc(root: string) -> bool {
-	stamp, err := os.stat(join(root, ".build", "build.stamp"), context.temp_allocator)
+	text, err := os.read_entire_file(join(root, ".build", "build.inputs"), context.temp_allocator)
 	if err != nil {return true}
-	for input in BUILD_INPUTS {
-		fi, ierr := os.stat(join(root, input), context.temp_allocator)
-		if ierr == nil && time.diff(stamp.modification_time, fi.modification_time) > 0 {return true}
+	rest := string(text)
+	lines := 0
+	for line in strings.split_lines_iterator(&rest) {
+		path, _, want := strings.partition(strings.trim_right(line, "\r"), "\t")
+		if path == "" {continue}
+		lines += 1
+		data, rerr := os.read_entire_file(join(root, path), context.temp_allocator)
+		if rerr != nil {return true}
+		digest := hash.hash_bytes(.SHA256, data, context.temp_allocator)
+		got := strings.builder_make(context.temp_allocator)
+		for b in digest {fmt.sbprintf(&got, "%02x", b)}
+		if !strings.equal_fold(strings.to_string(got), want) {return true}
 	}
-	return false
+	return lines == 0
 }
 
 join :: proc(parts: ..string) -> string {
