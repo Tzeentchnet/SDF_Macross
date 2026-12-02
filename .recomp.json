@@ -34,5 +34,5 @@
       "format": "RecompLauncher"
     }
   ],
-  "notes": "v0.1.0: SDF_Macross.exe recompiles and builds the game from the player's disc on first start, then plays it; RecompLauncher support, English text (an unreviewed translation), English system messages and radio subtitles. Original and English-patched images reach bounded compatibility runs; full-game compatibility is not established."
+  "notes": "v0.1.1: setup compiles the VU1 graphics microcode stored in the disc's executable ahead of time, so missions no longer run it in the interpreter; SDF_Macross.exe records anything still missed while playing and compiles it in at the next start. v0.1.0: SDF_Macross.exe recompiles and builds the game from the player's disc on first start, then plays it; RecompLauncher support, English text (an unreviewed translation), English system messages and radio subtitles. Original and English-patched images reach bounded compatibility runs; full-game compatibility is not established."
 }

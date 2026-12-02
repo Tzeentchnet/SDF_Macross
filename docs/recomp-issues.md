@@ -53,10 +53,11 @@ on converting every IOP instruction preemptively.
 
 ### Uncaptured VU microcode
 
-No VU1 programs were present in the initial export. The game can build or
-upload microprograms at runtime, so unvisited paths still run in the
-interpreter. The private 71-program capture now converges on the scripted
-first- and second-mission routes, but capture should still cover every route,
+No VU1 programs were present in the initial export. The game uploads its
+microprograms at runtime from VIF `MPG` packets in the executable's data;
+setup now compiles those ahead of time (`tools/vu1_static.py`), and play
+records anything still uncompiled for the next build. The private 71-program
+capture now converges on the scripted first- and second-mission routes, but capture should still cover every route,
 model type, effect, and movie or menu scene before treating the set as
 complete.
 
@@ -140,12 +141,13 @@ it; disable those features when using an externally patched executable.
   provenance; missing legacy provenance is only a warning, not proof of
   freshness. A missing generated configuration also produces a warning.
   Rerun setup after changing the disc, framework, patches, or configuration.
-- VU1 programs uploaded through runtime VIF `MPG` are absent from the ELF.
-  `tools\setup.ps1 -Vu1Capture <file>` can compile a private local capture into
-  generated source. The scripted first-mission/action route currently
-  converges at 71 programs and passes a 15,000-frame VU equivalence run, but
-  unvisited programs still use the interpreter. Capture files contain
-  disc-derived code and must remain local.
+- VU1 programs uploaded through runtime VIF `MPG` are absent from `.vutext`
+  but stored in the ELF's data. Setup extracts them from the player's disc
+  (`tools\vu1_static.py`, 375 programs) and appends any
+  `-Vu1Capture <file>` recorded while playing. The 71 programs of the scripted
+  first-mission/action route are all included; programs the extraction
+  misses still use the interpreter until play records them. Extracted and
+  recorded captures contain disc-derived code and must remain local.
 - The source image path is written to ignored `local.tsv`; moving the image
   requires rerunning setup.
 - Recompilation is tied to executable addresses. A different region or

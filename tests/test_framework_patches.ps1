@@ -546,7 +546,12 @@ main :: proc() {
                 "setup.ps1",
                 "setup-verification.ps1",
                 "build.ps1",
-                "framework-patches.ps1"
+                "framework-patches.ps1",
+                # The fixture image is no disc, so the static VU1 extraction
+                # fails and setup falls back to the capture alone.
+                "vu1_static.py",
+                "disc_image.py",
+                "elf32.py"
             )) {
                 Copy-Item -LiteralPath (Join-Path $RepositoryRoot "tools\$script") `
                     -Destination (Join-Path $f.Root "tools\$script")

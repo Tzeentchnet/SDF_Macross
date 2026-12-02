@@ -190,6 +190,9 @@ function Get-BuildFingerprint {
         (Get-FrameworkPatchFingerprint -Root $Root),
         (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "recomp.tsv") -Algorithm SHA256).Hash,
         (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash,
+        (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "vu1_static.py") -Algorithm SHA256).Hash,
+        (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "disc_image.py") -Algorithm SHA256).Hash,
+        (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "elf32.py") -Algorithm SHA256).Hash,
         "$ImagePath`t$($image.Length)`t$($image.LastWriteTimeUtc.Ticks)"
     )
     if ($null -ne $Vu1CapturePath) {
@@ -268,8 +271,29 @@ $ConfigText = Get-Content -LiteralPath $Template -Raw
 if ((Get-FileHash -LiteralPath $Template -Algorithm SHA256).Hash -ne $TemplateFingerprint) {
     throw "Recompiler configuration changed during setup; retry."
 }
+# The VU1 microprograms the game uploads at run time are not in .vutext.
+# Compile ahead of time all the microcode stored in the executable
+# (tools\vu1_static.py), followed by any capture recorded while playing, so
+# it runs as native code from the first frame instead of in the interpreter.
+Write-LauncherProgress 0.3 "Finding the game's graphics microcode"
+$Vu1Combined = Join-Path $BuildRoot "vu1-capture.bin"
+if (Test-Path -LiteralPath $Vu1Combined) {
+    Remove-Item -LiteralPath $Vu1Combined -Force
+}
+$StaticArguments = @((Join-Path $PSScriptRoot "vu1_static.py"), "--image", $ImagePath, "--out", $Vu1Combined)
 if ($null -ne $Vu1CapturePath) {
-    $ConfigText += "vu1_capture`t$Vu1CapturePath`n"
+    $StaticArguments += @("--append", $Vu1CapturePath)
+}
+$Vu1ForRecompiler = $Vu1CapturePath
+try {
+    Invoke-Checked $Python $StaticArguments
+    $Vu1ForRecompiler = $Vu1Combined
+}
+catch {
+    Write-Warning "The executable's VU1 microcode could not be found ($($_.Exception.Message)); it stays in the interpreter until play records it."
+}
+if ($null -ne $Vu1ForRecompiler) {
+    $ConfigText += "vu1_capture`t$Vu1ForRecompiler`n"
 }
 $ConfigText += "disc`t$ImagePath`n"
 [System.IO.File]::WriteAllText($RecompConfig, $ConfigText)

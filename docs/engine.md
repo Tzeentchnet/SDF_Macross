@@ -162,6 +162,19 @@ comparison through all 15,000 scripted frames, and a repeated miss-capture run
 added no bytes. This proves coverage only for that route; captures are derived
 game code, remain ignored, and are not distributed.
 
+Players never had that capture, so released builds interpreted all of this
+microcode and missions ran at about 25 FPS on any GPU. The microcode is,
+however, stored in the executable's data as VIF `MPG` packets starting at VU
+assembler symbols (`.vu.N`, `_$label`): a resident renderer set loaded at
+0x0000-0x3c30, a small set at 0x0000, and two effect sets loaded over the
+renderer's low addresses. Setup now extracts it from the player's own disc
+with [`tools/vu1_static.py`](../tools/vu1_static.py) and compiles it ahead of
+time. The rebuilt images match the three captured images byte for byte, and
+the statically found entry points (symbols, run starts, branch targets, the
+pair after each program end, JR/JALR or B/BAL delay slot, and `IADDIU`
+constants naming a loaded pair) include all 84 captured entries. A fresh
+build compiles 375 programs (26,868 pairs) and still takes about 90 seconds.
+
 The remaining frame-8700 hitch came from an over-conservative Vulkan texture
 hazard. An 8x8 PSMT4 texture at the final 256-byte local-memory block was
 reported as wrapping from page 511 into framebuffer page 0 merely because its

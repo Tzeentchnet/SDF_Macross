@@ -10,6 +10,12 @@
 //       port/macross-recomp.exe with the same options. A bare .iso path (a
 //       disc image dropped on the program) is taken as --game <path>.
 //
+// Setup compiles the VU1 microcode stored in the executable ahead of time
+// (tools/vu1_static.py). Anything that misses, the game records while
+// playing in <data>/vu1-capture.bin (MACROSS_VU_CAPTURE=miss); setup
+// compiles that capture in too, and a start finding it grown since the
+// last build rebuilds first.
+//
 // Everything setup and the game print is also written to
 // <data>/logs/{setup,game}-<time>.log; the newest LOG_KEEP of each are kept.
 // <data> is --data, else RECOMPLAUNCHER_DATA, else local.tsv's, else
@@ -21,6 +27,7 @@ import "core:fmt"
 import "core:os"
 import "core:path/filepath"
 import "core:slice"
+import "core:strconv"
 import "core:strings"
 import "core:time"
 import win "core:sys/windows"
@@ -73,25 +80,49 @@ main :: proc() {
 	if data == "" {data = join(root, ".local", "runtime")}
 	logs := join(data, "logs")
 
-	if prepare || !os.is_file(game) {
+	// The VU1 microprograms the game uploads at run time are not in its
+	// executable: each one runs in the interpreter (slow: missions drop to
+	// about 25 FPS) until a capture of it is compiled into the game. Play
+	// records the ones without native code here, and setup compiles them.
+	capture := join(data, VU1_CAPTURE)
+	capture_size := file_size(capture)
+	grown := capture_size > 0 && capture_size != built_capture_size(data)
+
+	if prepare || !os.is_file(game) || grown {
 		if image == "" {image = local_image}
 		if image == "" {
 			fail("The game isn't built yet. Drop your disc image (.iso) of Chou Jikuu Yousai Macross (SLPM-65405) on SDF_Macross.exe, or run:\n\nSDF_Macross.exe --game <disc.iso>")
 		}
-		command := make([dynamic]string)
-		append(&command, "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
-			"-ExecutionPolicy", "Bypass", "-File", setup, "-Image", image, "-Data", data)
-		if force {append(&command, "-Force")}
-		// Started from PowerShell 7, PSModulePath names its modules, which
-		// Windows PowerShell cannot load (Get-FileHash goes missing). Unset,
-		// Windows PowerShell uses its own defaults.
-		saved_module_path, had_module_path := os.lookup_env("PSModulePath", context.allocator)
-		os.unset_env("PSModulePath")
-		code := run_logged(command[:], logs, "setup")
-		if had_module_path {_ = os.set_env("PSModulePath", saved_module_path)}
-		if prepare || code != 0 {
-			if code != 0 && !prepare {fail(fmt.tprintf("Building the game failed (code %d). The log is in %s", code, logs))}
-			os.exit(code)
+		if grown && !prepare && os.is_file(game) {
+			fmt.eprintln("New graphics code was recorded last time: rebuilding the game so it runs at full speed (about a minute).")
+		}
+		code := run_setup(setup, image, data, logs, force, capture_size > 0 ? capture : "")
+		if code != 0 && capture_size > 0 {
+			// A capture the recompiler cannot take must never keep the
+			// game from building: build without it.
+			fmt.eprintln("Building with the recorded graphics code failed; building without it.")
+			code = run_setup(setup, image, data, logs, force, "")
+		}
+		// Either way this capture has been tried: do not rebuild for it
+		// again until it grows.
+		if code == 0 && capture_size > 0 {write_built_capture_size(data, capture_size)}
+		if prepare {os.exit(code)}
+		if code != 0 && !os.is_file(game) {
+			fail(fmt.tprintf("Building the game failed (code %d). The log is in %s", code, logs))
+		}
+		if code != 0 {fmt.eprintfln("Rebuilding failed (code %d); playing the previous build. The log is in %s", code, logs)}
+	}
+
+	// Record the VU1 programs that have no native code. Miss mode runs
+	// compiled programs as usual and appends only new ones, so capturing
+	// costs nothing. A player who names a capture file, or turns capturing
+	// off with MACROSS_VU_CAPTURE=0, keeps that choice.
+	if _, named := os.lookup_env("MACROSS_VU1_CAPTURE", context.temp_allocator); !named {
+		mode, has_mode := os.lookup_env("MACROSS_VU_CAPTURE", context.temp_allocator)
+		if !has_mode || mode == "miss" {
+			_ = os.make_directory_all(data)
+			_ = os.set_env("MACROSS_VU_CAPTURE", "miss")
+			_ = os.set_env("MACROSS_VU1_CAPTURE", capture)
 		}
 	}
 
@@ -107,6 +138,48 @@ main :: proc() {
 	if image != "" {append(&command, "--game", image)}
 	append(&command, ..forward[:])
 	os.exit(run_logged(command[:], logs, "game"))
+}
+
+// Run tools/setup.ps1 for image, compiling the VU1 capture at capture
+// unless it is ""; returns setup's exit code.
+run_setup :: proc(setup, image, data, logs: string, force: bool, capture: string) -> int {
+	command := make([dynamic]string)
+	append(&command, "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
+		"-ExecutionPolicy", "Bypass", "-File", setup, "-Image", image, "-Data", data)
+	if capture != "" {append(&command, "-Vu1Capture", capture)}
+	if force {append(&command, "-Force")}
+	// Started from PowerShell 7, PSModulePath names its modules, which
+	// Windows PowerShell cannot load (Get-FileHash goes missing). Unset,
+	// Windows PowerShell uses its own defaults.
+	saved_module_path, had_module_path := os.lookup_env("PSModulePath", context.allocator)
+	os.unset_env("PSModulePath")
+	code := run_logged(command[:], logs, "setup")
+	if had_module_path {_ = os.set_env("PSModulePath", saved_module_path)}
+	return code
+}
+
+// The capture file in the data directory, and the file holding its size
+// when the game was last built from it. Captures only ever grow, so a new
+// size means new programs to compile.
+VU1_CAPTURE :: "vu1-capture.bin"
+VU1_CAPTURE_BUILT :: "vu1-capture.built"
+
+// path's size in bytes; 0 when it is missing.
+file_size :: proc(path: string) -> i64 {
+	fi, err := os.stat(path, context.temp_allocator)
+	if err != nil {return 0}
+	return fi.size
+}
+
+built_capture_size :: proc(data: string) -> i64 {
+	text, err := os.read_entire_file(join(data, VU1_CAPTURE_BUILT), context.temp_allocator)
+	if err != nil {return -1}
+	n, ok := strconv.parse_i64(strings.trim_space(string(text)))
+	return ok ? n : -1
+}
+
+write_built_capture_size :: proc(data: string, size: i64) {
+	_ = os.write_entire_file(join(data, VU1_CAPTURE_BUILT), transmute([]u8)fmt.tprintf("%d\n", size))
 }
 
 join :: proc(parts: ..string) -> string {

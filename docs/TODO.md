@@ -10,10 +10,10 @@ contains only unfinished work.
   checkpoints, crashes, rendering errors, and timing-sensitive behavior.
 - [ ] Identify and implement or correctly route SIF server `0x80000100`,
   function `20`.
-- [ ] Extend the private VU1 capture beyond the converged 15,000-frame
-  first-mission/action route to every route, mission, and effect; repeat
-  miss-capture convergence and compiled-versus-interpreted verification. The
-  scripted 20,000-frame second-mission action route adds no new programs.
+- [ ] Verify the statically extracted VU1 programs (`tools/vu1_static.py`)
+  with compiled-versus-interpreted comparison on every route, mission, and
+  effect, and confirm that miss capture adds nothing there. The scripted
+  first- and second-mission routes' captured programs are all included.
 - [ ] Reduce interpreted IOP execution by identifying hot modules and selecting
   a safe recompilation or HLE strategy for each.
 - [ ] Validate controller mapping, analog input, vibration, memory-card

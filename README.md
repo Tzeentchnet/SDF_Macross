@@ -25,6 +25,12 @@ renderer coverage, and the remaining compatibility limitations.
    recompiles and builds the game, which takes about a minute; later starts
    play straight away. Double-click `SDF_Macross.exe` from then on.
 
+The game's graphics microcode (VU1 programs the game uploads as it runs) is
+compiled to native code when the game is built: setup finds it in the
+disc's executable. Anything it misses runs in a slower interpreter the first
+time; `SDF_Macross.exe` records it while you play, and the next start
+compiles it in too (about a minute, shown in the setup log).
+
 Or install it from [RecompLauncher](https://recomplauncher.com), which does the
 same steps for you.
 
@@ -101,7 +107,18 @@ To regenerate source without linking the final executable:
 ```
 
 The game uploads VU1 graphics microprograms at runtime which are not present in
-the ELF. An uncaptured program remains correct but runs in the interpreter.
+the ELF's `.vutext`. An uncompiled program remains correct but runs in the
+interpreter. Setup compiles the microcode stored in the executable ahead of
+time: [`tools/vu1_static.py`](tools/vu1_static.py) finds the VIF `MPG`
+packets that start at VU assembler symbols, rebuilds the micro-memory images
+the game loads (the resident renderer, with each effect set loaded over it),
+and lists their entry points from symbols, branch targets, program ends and
+`IADDIU` jump constants. It writes `.build\vu1-capture.bin`, followed by any
+`-Vu1Capture` file, for the recompiler. On the first- and second-mission
+routes this reproduces all three captured images byte for byte and every
+captured entry (375 programs instead of 81). If extraction fails, setup
+warns and uses the `-Vu1Capture` file alone.
+
 To capture programs from the missions you play, then compile them into a local
 release:
 
@@ -121,6 +138,14 @@ intentionally interprets every visited program while recording it. After
 rebuilding, use `VU_CAPTURE=miss` with the same capture path to run known
 programs as compiled code and append only newly encountered programs. Do not
 run concurrent capture sessions against one file.
+
+`SDF_Macross.exe` does this automatically for players: each start sets
+`MACROSS_VU_CAPTURE=miss` and `MACROSS_VU1_CAPTURE=<data>\vu1-capture.bin`
+(unless you set `MACROSS_VU1_CAPTURE` yourself, or set `MACROSS_VU_CAPTURE`
+to something other than `miss`), passes that file to setup with
+`-Vu1Capture`, and rebuilds before playing whenever the capture has grown
+since the last build (`<data>\vu1-capture.built` holds the size it was built
+from). If a build with the capture fails, it builds without it.
 
 The capture contains code derived from the player's disc, remains ignored
 under `.local\`, and must not be committed or redistributed. Re-run setup
