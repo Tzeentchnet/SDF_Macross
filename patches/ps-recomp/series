@@ -1,3 +1,4 @@
 # Zero-context text hunks keep generated patch payloads whitespace-clean.
 0001-batch-vulkan-video-tiles.patch
 0002-r5900-listed-entries.patch
+0003-widescreen-aspect.patch

@@ -6,6 +6,7 @@
 //   SW         1 draws in software, else Vulkan          (runtime setting)
 //   SCALE      Vulkan internal resolution, 1..8          (runtime setting)
 //   UPSCALER   linear or fsr1                             (runtime setting)
+//   ASPECT     4:3 or 16:9 (the game's widescreen)        (runtime setting)
 //   LOC        localization mod: a folder in localization/, "" for the disc's text
 //   LANG       the language column of that mod's strings.csv
 //   SYSTEM_EN  1 overlays the project-authored English system messages
@@ -33,12 +34,25 @@ Upscaler :: enum {
 	Fsr1,
 }
 
+// The TV the console reports. With 16:9 the game draws its own widescreen
+// mode, a wider 3D view squeezed into the picture, which the window then
+// shows at 16:9.
+Aspect :: enum {
+	Standard, // 4:3
+	Wide, // 16:9
+}
+
+aspect_name :: proc(a: Aspect) -> string {
+	return a == .Wide ? "16:9" : "4:3"
+}
+
 SYSTEM_MOD_ID :: "en-system"
 
 Config :: struct {
 	software:       bool,
 	scale:          int,
 	upscaler:       Upscaler,
+	aspect:         Aspect,
 	loc:            string,
 	lang:           string,
 	system_english: bool,
@@ -60,6 +74,7 @@ Config_Option :: enum {
 	Sw,
 	Scale,
 	Upscaler,
+	Aspect,
 	Loc,
 	Lang,
 	System_English,
@@ -72,6 +87,7 @@ CONFIG_NAMES :: [Config_Option]string {
 	.Sw        = "SW",
 	.Scale     = "SCALE",
 	.Upscaler  = "UPSCALER",
+	.Aspect    = "ASPECT",
 	.Loc       = "LOC",
 	.Lang      = "LANG",
 	.System_English = "SYSTEM_EN",
@@ -84,6 +100,7 @@ CONFIG_JSON_NAMES :: [Config_Option]string {
 	.Sw        = "software",
 	.Scale     = "scale",
 	.Upscaler  = "upscaler",
+	.Aspect    = "aspect",
 	.Loc       = "loc",
 	.Lang      = "lang",
 	.System_English = "system_english",
@@ -166,6 +183,7 @@ config_serialize_json :: proc(original: string, c: Config, allocator := context.
 		case .Sw: v = json.Boolean(c.software)
 		case .Scale: v = json.Integer(c.scale)
 		case .Upscaler: v = json.String(c.upscaler == .Fsr1 ? "fsr1" : "linear")
+		case .Aspect: v = json.String(aspect_name(c.aspect))
 		case .Loc: v = json.String(c.loc)
 		case .Lang: v = json.String(c.lang)
 		case .System_English: v = json.Boolean(c.system_english)
@@ -238,6 +256,11 @@ config_resolve :: proc(local, repository, global, environment: Config_Rows, head
 		case strings.equal_fold(values[.Upscaler], "fsr1"): c.upscaler = .Fsr1
 		}
 	}
+	if c.source[.Aspect] != .Default {
+		for a in Aspect {
+			if values[.Aspect] == aspect_name(a) {c.aspect = a}
+		}
+	}
 	if c.source[.Loc] != .Default {c.loc = strings.clone(values[.Loc])}
 	if c.source[.Lang] != .Default {c.lang = strings.clone(values[.Lang])}
 	if c.source[.System_English] != .Default {c.system_english = config_bool(values[.System_English])}
@@ -297,6 +320,7 @@ config_serialize :: proc(original: string, c: Config, allocator := context.alloc
 		case .Sw: fmt.sbprintf(&sb, "SW\t%s\n", b01(c.software))
 		case .Scale: fmt.sbprintf(&sb, "SCALE\t%d\n", c.scale)
 		case .Upscaler: fmt.sbprintf(&sb, "UPSCALER\t%s\n", c.upscaler == .Fsr1 ? "fsr1" : "linear")
+		case .Aspect: fmt.sbprintf(&sb, "ASPECT\t%s\n", aspect_name(c.aspect))
 		case .Loc: fmt.sbprintf(&sb, "LOC\t%s\n", c.loc)
 		case .Lang: fmt.sbprintf(&sb, "LANG\t%s\n", c.lang)
 		case .System_English: fmt.sbprintf(&sb, "SYSTEM_EN\t%s\n", b01(c.system_english))
@@ -370,6 +394,7 @@ config_apply :: proc(l: Local, c: Config) -> bool {
 		if !set("SCALE", fmt.tprintf("%d", c.scale)) {return false}
 	}
 	if !set("UPSCALER", c.upscaler == .Fsr1 ? "fsr1" : "linear") {return false}
+	if !set("ASPECT", aspect_name(c.aspect)) {return false}
 	return core.settings_apply(l.root)
 }
 

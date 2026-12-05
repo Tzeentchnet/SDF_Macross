@@ -76,6 +76,15 @@
       "defaults": { "upscaler": "\"fsr1\"" }
     },
     {
+      "id": "aspect", "label": "Aspect ratio", "group": "Video",
+      "help": "16:9 turns on the game's own widescreen mode: a wider 3D view. Menus and HUD panels are stretched.",
+      "choices": [
+        { "label": "4:3 (original)", "set": { "aspect": "\"4:3\"" } },
+        { "label": "16:9 (game's widescreen)", "set": { "aspect": "\"16:9\"" } }
+      ],
+      "defaults": { "aspect": "\"4:3\"" }
+    },
+    {
       "id": "display", "label": "Display", "group": "Video",
       "help": "F11 switches between the two while you play. Big Picture mode starts fullscreen.",
       "choices": [

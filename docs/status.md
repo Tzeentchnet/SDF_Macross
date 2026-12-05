@@ -6,6 +6,7 @@
 | Software renderer | Compatibility fallback; ~31 FPS on the animated main menu after focused fast paths |
 | Vulkan renderer | Recommended; deterministic GS memory ordering and 59.9 FPS on the tested main menu and opening movie; final Mission 2 revalidation is pending |
 | Output upscaling | FSR 1 EASU + RCAS or linear scaling on Vulkan |
+| Widescreen | Optional 16:9: switches on the game's own widescreen mode, which widens the 3D view; 2D menus and HUD panels stay stretched |
 | Audio | Adaptive slow-host pacing plus ordered SPU2 block-transfer capture; the tested menu and opening movie hold full-speed audio |
 | Original Japanese image | Reaches a bounded 600-frame compatibility run |
 | English-patched image | Recompiles and reaches the same 600-frame run |

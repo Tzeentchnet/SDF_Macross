@@ -332,6 +332,31 @@ Adding DLSS through Streamline would also require a separate compatibility,
 redistribution, and GPL review before any implementation decision. Source
 links and revisions are recorded in [Research sources](sources.md).
 
+### Widescreen
+
+The game has its own 16:9 mode, chosen by the console's TV setting rather
+than an in-game option. Sony's library call at `0x001f7048` reads the screen
+type from `GetOsdConfigParam` (syscall `0x4b`, bits 1-2: 0 is 4:3, 2 is 16:9).
+`0x00262cb0` stores it at `0x006487e8` (getter `0x00262bd0`). The settings
+set-up at `0x00192a80` turns it into a flag at `0x0052ef75`, which ten
+functions read:
+
+- The camera's projection scale drops from 524.33 to 394.23, almost exactly
+  3/4, so the 3D view is 4/3 as wide and drawn squeezed into the 640-pixel
+  picture (`0x00268920`).
+- Some 2D layouts move by 80 pixels, the margin the 3/4 squeeze leaves on each
+  side of a 640-pixel screen (for example `0x0016cf80` and `0x0018f680`).
+
+Framework patch `0003-widescreen-aspect.patch` adds `ASPECT=16:9`. It reports
+screen type 16:9 to the game and shows the picture at 16:9 (opening the
+window at that shape too, for the software renderer). In the first-mission
+route this widens the 3D view with correct proportions: the launch shot shows
+both wingtips, which 4:3 crops. The targeting markers drawn from 3D positions
+keep their shape. Menus, HUD panels, the pilot portrait and the title logo are
+not adapted and appear 4/3 wider. The title screen's backdrop is moved right by
+80 pixels, which leaves a black strip at its left edge. Ultrawide would need a
+further projection patch; the game knows only 4:3 and 16:9.
+
 ## Models, hierarchy, and motion
 
 Model archives generally contain separate branches for:

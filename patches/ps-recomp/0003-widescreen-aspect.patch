@@ -1,0 +1,51 @@
+diff --git a/core/aspect.odin b/core/aspect.odin
+new file mode 100644
+index 0000000000000000000000000000000000000000..534132014e83741a317836edc246e5304a952594
+--- /dev/null
++++ b/core/aspect.odin
+@@ -0,0 +1,9 @@
++// ASPECT=16:9: a widescreen TV. The console's settings tell the game its
++// screen is 16:9 (the OSD config's screen type), and the window shows the
++// picture at 16:9: a game with a 16:9 mode draws anamorphic for it. Any
++// other value, or none, is the console's 4:3.
++package core
++
++aspect_wide :: proc() -> bool {
++	return env("ASPECT") == "16:9"
++}
+diff --git a/ps2/gs/gpu.odin b/ps2/gs/gpu.odin
+index 4c583fcedd35546e2c61d9a9538278ff3d9609b7..ba249bd828f92658592196a84b4f90b8713995cf 100644
+--- a/ps2/gs/gpu.odin
++++ b/ps2/gs/gpu.odin
+@@ -169,0 +170 @@ hw: struct {
++	wide:                bool, // ASPECT=16:9: shown at 16:9, else 4:3
+@@ -333,0 +335 @@ hw_init :: proc(win: ^sdl.Window, scale: u32) -> bool {
++	hw.wide = core.aspect_wide()
+@@ -1410 +1412 @@ hw_fsr_record :: proc(s: ^Slot, dst: vk.Image, ox, oy, dw, dh: i32) {
+-// Scaled output to the swapchain image, 4:3 and centred.
++// Scaled output to the swapchain image, 4:3 (16:9 with ASPECT) and centred.
+@@ -1421 +1423,3 @@ hw_present_record :: proc(s: ^Slot, dst: vk.Image) {
+-	if W * 3 > H * 4 {dw = H * 4 / 3} else {dh = W * 3 / 4}
++	ax, ay: i32 = 4, 3
++	if hw.wide {ax, ay = 16, 9}
++	if W * ay > H * ax {dw = H * ax / ay} else {dh = W * ay / ax}
+diff --git a/ps2/host/platform.odin b/ps2/host/platform.odin
+index 05b5023229fdbf51bf51117f989a3303fa1926b7..a4532abf994d76d2938151bf449159c9ec506d6f 100644
+--- a/ps2/host/platform.odin
++++ b/ps2/host/platform.odin
+@@ -153,0 +154,3 @@ platform_init :: proc(title: cstring) -> bool {
++	// The software renderer stretches the picture to the window: open it at
++	// the shape the picture is shown at.
++	win_w: i32 = core.aspect_wide() ? 480 * 2 * 16 / 9 : gs.DISP_W * 2
+@@ -155 +158 @@ platform_init :: proc(title: cstring) -> bool {
+-		gs.DISP_W * 2, 480 * 2, flags)
++		win_w, 480 * 2, flags)
+diff --git a/ps2/kernel/kernel.odin b/ps2/kernel/kernel.odin
+index 5a6eadfb579a6004f64b8c3da5cbbd1e3046bfb6..e6e486b370eae16b2e9cd44369a95592f4b4b7d9 100644
+--- a/ps2/kernel/kernel.odin
++++ b/ps2/kernel/kernel.odin
+@@ -99 +99 @@ k: struct {
+-	osd_config:   u32, // English, 4:3, no spdif
++	osd_config:   u32, // English, 4:3 (16:9 with ASPECT), no spdif
+@@ -128,0 +129 @@ kernel_init :: proc() {
++	if core.aspect_wide() {k.osd_config |= 2 << 1} // screen type 16:9

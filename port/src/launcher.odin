@@ -44,6 +44,7 @@ Row :: enum {
 	Preset,
 	Scale,
 	Upscaler,
+	Aspect,
 	Display,
 	Launcher,
 	Play,
@@ -120,6 +121,7 @@ row_label :: proc(r: Row) -> string {
 	case .Preset: return "Render preset"
 	case .Scale: return "Internal resolution"
 	case .Upscaler: return "Output upscaler"
+	case .Aspect: return "Aspect ratio"
 	case .Display: return "Display"
 	case .Launcher: return "Show this launcher"
 	case .Play: return "Play"
@@ -139,6 +141,7 @@ row_value :: proc(u: ^Ui, r: Row) -> string {
 	case .Preset: return render_preset_label(render_preset(c))
 	case .Scale: return fmt.tprintf("%dx (%dx%d)", c.scale, 640 * c.scale, 448 * c.scale)
 	case .Upscaler: return c.upscaler == .Fsr1 ? "FSR 1 (EASU + RCAS)" : "Linear"
+	case .Aspect: return c.aspect == .Wide ? "16:9 (game's widescreen)" : "4:3 (original)"
 	case .Display: return c.fullscreen ? "Fullscreen" : "Windowed"
 	case .Launcher: return c.launcher ? "At every start" : "Only with --launcher"
 	case .Play, .Quit: return ""
@@ -156,6 +159,7 @@ row_help :: proc(u: ^Ui, r: Row) -> string {
 	case .Preset: return u.cfg.software ? "Saved for Vulkan; software ignores resolution and upscaling." : "Sets resolution and upscaler together. Other combinations appear as Custom."
 	case .Scale: return u.cfg.software ? "Applies to the Vulkan renderer only." : "Higher is sharper but slower. Use 1x or 2x when full speed matters."
 	case .Upscaler: return "Vulkan only. FSR 1 spatially upscales when the output is larger than the internal image."
+	case .Aspect: return "16:9 turns on the game's own widescreen mode: a wider 3D view. Menus and HUD panels are stretched."
 	case .Display: return "Borderless fullscreen. Press F11 in game to toggle."
 	case .Launcher: return "Off starts the game directly. Run with --launcher to see this again."
 	case .Play: return "Save these options and start the game."
@@ -251,6 +255,9 @@ change :: proc(u: ^Ui, r: Row, dir: int) {
 	case .Upscaler:
 		c.upscaler = c.upscaler == .Fsr1 ? .Linear : .Fsr1
 		c.dirty += {.Upscaler}
+	case .Aspect:
+		c.aspect = c.aspect == .Wide ? .Standard : .Wide
+		c.dirty += {.Aspect}
 	case .Display:
 		c.fullscreen = !c.fullscreen
 		c.dirty += {.Fullscreen}

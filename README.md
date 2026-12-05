@@ -180,14 +180,20 @@ locked commit. Generated game source and runtime data are stored elsewhere.
 
 The launcher offers text language, an independent English system-message
 overlay, radio subtitles, renderer, coordinated render presets, internal
-resolution, output upscaler, fullscreen, and launcher settings. `Performance`
-uses 1x with FSR 1, `Balanced` uses 2x with FSR 1, and `Quality` uses 3x with
-linear output; other manually selected combinations appear as `Custom`.
-Vulkan is the measured full-speed default and enables internal resolution
-scaling; FSR 1 is a spatial EASU + RCAS option for lower internal resolutions.
-Software remains a compatibility fallback. Changed options are saved in the
-local runtime data directory; F11 toggles fullscreen in-game. To start
-directly or force the launcher back on:
+resolution, output upscaler, aspect ratio, fullscreen, and launcher settings.
+`Performance` uses 1x with FSR 1, `Balanced` uses 2x with FSR 1, and
+`Quality` uses 3x with linear output; other manually selected combinations
+appear as `Custom`. Vulkan is the measured full-speed default and enables
+internal resolution scaling; FSR 1 is a spatial EASU + RCAS option for lower
+internal resolutions. Software remains a compatibility fallback.
+
+Aspect ratio 16:9 tells the game its TV is widescreen, which switches on the
+game's own 16:9 mode: the 3D view widens and the window shows the picture at
+16:9. The game does not adapt its 2D menus and most HUD panels, so those
+appear stretched. 4:3 is the default.
+
+Changed options are saved in the local runtime data directory; F11 toggles
+fullscreen in-game. To start directly or force the launcher back on:
 
 ```powershell
 .\port\macross-recomp.exe --play
@@ -196,7 +202,7 @@ directly or force the launcher back on:
 
 For one run, `--game <image>` plays a disc image other than the one setup
 recorded, and `--set NAME=VALUE` overrides one saved option (`SW`, `SCALE`,
-`UPSCALER`, `LOC`, `LANG`, `SYSTEM_EN`, `SUBTITLES`, `FULLSCREEN` or
+`UPSCALER`, `ASPECT`, `LOC`, `LANG`, `SYSTEM_EN`, `SUBTITLES`, `FULLSCREEN` or
 `LAUNCHER`) the way its `MACROSS_` environment variable would. Neither changes
 the saved options:
 
@@ -274,7 +280,7 @@ picks their disc image, the launcher checks it and runs
 `SDF_Macross.exe --prepare` as its setup step, then starts
 `SDF_Macross.exe --play`. Its settings page edits `<data>\settings.json`: when
 that file exists the game reads and saves its options there (as `software`,
-`scale`, `upscaler`, `loc`, `lang`, `system_english`, `subtitles`,
+`scale`, `upscaler`, `aspect`, `loc`, `lang`, `system_english`, `subtitles`,
 `fullscreen` and `launcher`) instead of `settings.tsv`. In the launcher's Big
 Picture mode the game starts fullscreen. Settings, memory cards and logs go in
 the launcher's `recompdata` folder inside the install.

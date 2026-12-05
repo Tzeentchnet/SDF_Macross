@@ -80,6 +80,30 @@ launcher_render_presets_and_mouse_arrows :: proc(t: ^testing.T) {
 }
 
 @(test)
+settings_aspect :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	c := port.config_resolve({}, {}, {}, {}, false)
+	testing.expect(t, c.aspect == .Standard && c.source[.Aspect] == .Default)
+	wide := port.config_parse("ASPECT\t16:9\n", context.temp_allocator)
+	c = port.config_resolve(wide, {}, {}, {}, false)
+	testing.expect(t, c.aspect == .Wide && c.source[.Aspect] == .Local)
+	// An unknown ratio is the console's 4:3, and still blocks inherited values.
+	odd := port.config_parse("ASPECT\t21:9\n", context.temp_allocator)
+	c = port.config_resolve(odd, wide, {}, {}, false)
+	testing.expect(t, c.aspect == .Standard && c.source[.Aspect] == .Local)
+
+	c = port.config_resolve({}, {}, {}, {}, false)
+	c.aspect = .Wide
+	c.dirty += {.Aspect}
+	saved := port.config_serialize("ASPECT\t4:3\nIRX\t0\n", c, context.temp_allocator)
+	testing.expect(t, saved == "IRX\t0\nASPECT\t16:9\n")
+	json_text, ok := port.config_serialize_json(`{"aspect": "4:3"}`, c, context.temp_allocator)
+	testing.expect(t, ok)
+	rows, rows_ok := port.config_parse_json(json_text, context.temp_allocator)
+	testing.expect(t, rows_ok && rows.value[.Aspect] == "16:9")
+}
+
+@(test)
 settings_parser_and_non_destructive_save :: proc(t: ^testing.T) {
 	context.allocator = context.temp_allocator
 	text := "SCALE\t1\nSCALE\t8\nUPSCALER\tlinear\nSYSTEM_EN\t0\nSW\t1\textra\nSW\t0\nIRX\t0\nNATIVE\t0\nUNKNOWN\tx\n"

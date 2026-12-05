@@ -28,6 +28,12 @@ contains only unfinished work.
   frame generation is not a substitute for real full-speed frames.
 - [ ] Validate FSR 1 across AMD and Intel hardware, fullscreen, window
   resizing, ultrawide letterboxing, and representative 1x/2x scenes.
+- [ ] Check the 16:9 mode (`ASPECT=16:9`) beyond the scripted first-mission
+  route: movies, later missions, Battroid/GERWALK views, and every menu.
+  Consider patching the 2D layer (menus, HUD panels, portraits) to draw at
+  3/4 width, and the title screen's backdrop, which the game moves right by
+  80 pixels in 16:9 and leaves a black strip at the left edge. See
+  [Widescreen](engine.md#widescreen).
 - [ ] Evaluate pitch-preserving time stretch if lower-pitched adaptive audio
   during unavoidable slow rendering is not acceptable.
 - [ ] Revisit temporal upscaling or frame interpolation only after the

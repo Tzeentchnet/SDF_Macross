@@ -20,7 +20,7 @@ settings_apply_preserves_runtime_options :: proc(t: ^testing.T) {
 	if !testing.expect(t, os.make_directory_all(player_dir) == nil) {return}
 
 	names := [?]string{
-		"DATA", "SW", "SCALE", "UPSCALER", "IRX", "NATIVE", "LOC", "LANG", "SUBTITLES",
+		"DATA", "SW", "SCALE", "UPSCALER", "ASPECT", "IRX", "NATIVE", "LOC", "LANG", "SUBTITLES",
 		"SYSTEM_EN", "FULLSCREEN", "LAUNCHER", "HEADLESS",
 	}
 	old: [len(names)]string
@@ -49,6 +49,7 @@ settings_apply_preserves_runtime_options :: proc(t: ^testing.T) {
 	testing.expect(t, core.env("SW") == "0")
 	testing.expect(t, core.env("SCALE") == "1")
 	testing.expect(t, core.env("UPSCALER") == "fsr1")
+	testing.expect(t, core.env("ASPECT") == "4:3")
 	testing.expect(t, core.env("IRX") == "0")
 	testing.expect(t, core.env("NATIVE") == "1")
 
