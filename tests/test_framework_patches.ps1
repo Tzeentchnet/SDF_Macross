@@ -101,6 +101,7 @@ function New-Fixture {
     [void](Invoke-TestGit $framework @("reset", "--hard", "--quiet", "HEAD"))
 
     Write-TestText (Join-Path $root "tools\recomp.tsv") "key`tvalue`nbackend`tr5900`n"
+    Write-TestText (Join-Path $root "tools\recomp-entries.tsv") "entry`tname`n"
     Write-TestText (Join-Path $root ".build\recomp.tsv") "key`tvalue`nbackend`tr5900`ndisc`tfixture.iso`n"
     Write-TestText (Join-Path $root "local.tsv") "key`tvalue`ncommit`t$commit`n"
     Write-TestText (Join-Path $generated "all.odin") "// Generated`npackage rec`n"

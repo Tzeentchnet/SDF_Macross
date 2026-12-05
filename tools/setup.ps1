@@ -189,6 +189,7 @@ function Get-BuildFingerprint {
         (Get-FileHash -LiteralPath (Join-Path $Root "recomp.lock.json") -Algorithm SHA256).Hash,
         (Get-FrameworkPatchFingerprint -Root $Root),
         (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "recomp.tsv") -Algorithm SHA256).Hash,
+        (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "recomp-entries.tsv") -Algorithm SHA256).Hash,
         (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash,
         (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "vu1_static.py") -Algorithm SHA256).Hash,
         (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot "disc_image.py") -Algorithm SHA256).Hash,
@@ -231,6 +232,7 @@ function Write-BuildInputs {
         "tools/setup.ps1",
         "tools/vu1_static.py",
         "tools/recomp.tsv",
+        "tools/recomp-entries.tsv",
         "patches/ps-recomp/series"
     )) {
         $path = Join-Path $Root $file

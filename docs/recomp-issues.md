@@ -41,6 +41,26 @@ label can describe a padman subcommand as well as an RPC function number; the
 observed call path and behavior still need in-game verification. Suppressing a
 message without reproducing the operation is not a fix.
 
+### EE functions that discovery misses
+
+The recompiler finds Emotion Engine functions from `jal` targets,
+prologues, the code after a `jr $ra` and returning leaf functions. Code
+that only a computed `jalr` reaches, starts without a prologue and leaves
+by a tail jump matches none of these: it is folded into the function before
+it as unreachable code, and at run time it is interpreted
+(`ee: interpreting <entry> ... no function registered` in the game log).
+
+[`tools/recomp-entries.tsv`](../tools/recomp-entries.tsv) lists such
+entries, and framework patch
+[`0002-r5900-listed-entries.patch`](../patches/ps-recomp/0002-r5900-listed-entries.patch)
+adds the `entries` option that reads it. It holds the Regult shot helpers
+`RgtShootEfctBeamR/L` and `RgtShootAALaserR/L`, which
+`ENMRGT_GrdStrikeFunc` calls through `$s2`. Adding them leaves the other
+8,679 generated functions unchanged.
+
+Still interpreted on the first mission: `0x002f3118` (inside `crsGfxInit`)
+and `0x00321620` (`execStgTV01Ph2`).
+
 ### Interpreted IOP code
 
 The Emotion Engine executable is heavily statically recompiled, but IOP-side
