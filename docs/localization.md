@@ -389,8 +389,11 @@ font. Each glyph is stored in a 32-by-32 transfer tile, but the game font
 renders only its upper-left 20-by-20 active area; the generator fits the
 bitmap there before packing it. One-byte Latin and Cyrillic glyphs are
 additionally condensed to the original narrow font's 11-pixel envelope so
-they remain legible at the game's fixed 8-pixel advance. Pillow is required
-locally. For example:
+they remain legible at the game's fixed 8-pixel advance, and stand on that
+font's baseline, row 18, with its 11-row x-height. Only two rows are left
+below that line, so a letter with a tail, such as `ç`, stands one row higher
+and its tail is shortened to three rows. Pillow is required locally. For
+example:
 
 ```powershell
 python .\tools\loc_csv.py font `

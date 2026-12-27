@@ -47,6 +47,11 @@ FONT_MAGIC = b"MCFNT1\0\0"
 FONT_TILE_SIZE = 32
 FONT_ACTIVE_SIZE = 20
 FONT_NARROW_SIZE = 12
+# Where the game's own narrow letters stand in the active area: x fills rows
+# 7 to 17, and the line under it is at row 18.
+FONT_BASELINE = 18
+FONT_X_HEIGHT = 11
+FONT_TAIL_SIZE = 3
 FONT_GLYPH_SIZE = FONT_TILE_SIZE * FONT_TILE_SIZE // 2
 FONT_HEADER_SIZE = 12
 FONT_RECORD_SIZE = 8 + FONT_GLYPH_SIZE
@@ -605,18 +610,35 @@ def pack_font_glyph(pixels: bytes) -> bytes:
     return bytes(packed)
 
 
-def fitted_font_glyph_size(width: int, height: int, narrow: bool) -> tuple[int, int]:
+def fitted_font_glyph_size(width: int, height: int) -> tuple[int, int]:
+    """Size of a wide glyph, which is centered in the active area."""
     if width <= 0 or height <= 0:
         raise ValueError("a runtime glyph must have positive dimensions")
-    maximum_width = FONT_NARROW_SIZE - 1 if narrow else FONT_ACTIVE_SIZE
     scale = min(1.0, FONT_ACTIVE_SIZE / height)
     fitted_width = max(1, round(width * scale))
     fitted_height = max(1, round(height * scale))
-    if not narrow and fitted_width > maximum_width:
-        scale = maximum_width / fitted_width
-        fitted_width = maximum_width
+    if fitted_width > FONT_ACTIVE_SIZE:
+        scale = FONT_ACTIVE_SIZE / fitted_width
+        fitted_width = FONT_ACTIVE_SIZE
         fitted_height = max(1, round(fitted_height * scale))
-    return min(maximum_width, fitted_width), min(FONT_ACTIVE_SIZE, fitted_height)
+    return fitted_width, min(FONT_ACTIVE_SIZE, fitted_height)
+
+
+def fitted_narrow_glyph(width: int, above: int, below: int, x_height: int) -> tuple[int, int, int, int]:
+    """Width, rows above and below the baseline, and the baseline's row.
+
+    Narrow glyphs stand among the game's own letters, so they share their
+    baseline and x-height. Two rows are left under that line, too few for a
+    cedilla: a glyph with a tail stands one row higher.
+    """
+    if width <= 0 or above <= 0 or below < 0 or x_height <= 0:
+        raise ValueError("a runtime glyph must have positive dimensions")
+    scale = FONT_X_HEIGHT / x_height
+    tail = min(FONT_TAIL_SIZE, max(1, round(below * scale))) if below else 0
+    lift = 1 if tail else 0
+    baseline = FONT_BASELINE - lift
+    body = min(baseline, max(1, round(above * (FONT_X_HEIGHT - lift) / x_height)))
+    return min(FONT_NARROW_SIZE - 1, max(1, round(width * scale))), body, tail, baseline
 
 
 def render_font_glyph(
@@ -641,14 +663,27 @@ def render_font_glyph(
     glyph = image_module.new("L", (width, height), 0)
     glyph_draw = draw_module.Draw(glyph)
     glyph_draw.text((-bounds[0], -bounds[1]), ch, font=font, fill=255)
-    target_width, target_height = fitted_font_glyph_size(width, height, narrow)
-    if (target_width, target_height) != (width, height):
-        resampling = getattr(image_module, "Resampling", image_module)
-        glyph = glyph.resize((target_width, target_height), resampling.LANCZOS)
-    active_width = FONT_NARROW_SIZE if narrow else FONT_ACTIVE_SIZE
-    x = (active_width - target_width) // 2
-    y = (FONT_ACTIVE_SIZE - target_height) // 2
-    image.paste(glyph, (x, y))
+    resampling = getattr(image_module, "Resampling", image_module)
+    if narrow:
+        ascent = font.getmetrics()[0]
+        x_height = ascent - draw.textbbox((0, 0), "x", font=font)[1]
+        # The Spanish marks hang below the line; ? and ! do not.
+        below = 0 if ch in "\u00a1\u00bf" else max(0, bounds[3] - ascent)
+        above = height - below
+        target_width, body, tail, baseline = fitted_narrow_glyph(width, above, below, x_height)
+        x = (FONT_NARROW_SIZE - target_width) // 2
+        upper = glyph.crop((0, 0, width, above))
+        image.paste(upper.resize((target_width, body), resampling.LANCZOS), (x, baseline - body))
+        if tail:
+            lower = glyph.crop((0, above, width, height))
+            image.paste(lower.resize((target_width, tail), resampling.LANCZOS), (x, baseline))
+    else:
+        target_width, target_height = fitted_font_glyph_size(width, height)
+        if (target_width, target_height) != (width, height):
+            glyph = glyph.resize((target_width, target_height), resampling.LANCZOS)
+        x = (FONT_ACTIVE_SIZE - target_width) // 2
+        y = (FONT_ACTIVE_SIZE - target_height) // 2
+        image.paste(glyph, (x, y))
     pixels = image.tobytes()
     if not any(pixels):
         raise ValueError(f"U+{ord(ch):04X} rendered as an empty glyph")

@@ -344,16 +344,36 @@ class RuntimeFontTests(unittest.TestCase):
                 self.assertEqual(custom, dict(zip(characters, loc.assign_font_codes(characters))),
                                  "rebuild the pack with tools/loc_csv.py font")
 
+    def test_shipped_letters_stand_on_the_games_baseline(self):
+        def rows(lang, ch):
+            path = ROOT / "localization" / "multilingual-mt" / "languages" / lang / "font.bin"
+            _, glyph = loc.parse_font_pack(path.read_bytes(), path)[ord(ch)]
+            inked = [y for y in range(loc.FONT_TILE_SIZE)
+                     if any(max(value & 15, value >> 4) >= 4 for value in glyph[y * 16:(y + 1) * 16])]
+            return inked[0], inked[-1]
+
+        for lang, letters in (("pt-BR", "éãóÁ"), ("fr", "éèêÉ"), ("de", "äöüß"), ("uk", "аеокВП")):
+            for ch in letters:
+                with self.subTest(lang=lang, ch=ch):
+                    self.assertEqual(rows(lang, ch)[1], loc.FONT_BASELINE - 1)
+        for lang, ch in (("pt-BR", "ç"), ("fr", "ç"), ("uk", "а"), ("uk", "р"), ("uk", "у")):
+            with self.subTest(lang=lang, ch=ch):
+                self.assertEqual(rows(lang, ch)[0], loc.FONT_BASELINE - loc.FONT_X_HEIGHT)
+
     def test_glyph_packing_and_character_selection(self):
         pixels = bytearray(32 * 32)
         pixels[1] = 255
         pixels[2] = 128
         packed = loc.pack_font_glyph(bytes(pixels))
         self.assertEqual(packed[:2], bytes((0xF0, 0x08)))
-        self.assertEqual(loc.fitted_font_glyph_size(28, 28, False), (20, 20))
-        self.assertEqual(loc.fitted_font_glyph_size(18, 24, True), (11, 20))
+        self.assertEqual(loc.fitted_font_glyph_size(28, 28), (20, 20))
+        self.assertEqual(loc.fitted_narrow_glyph(14, 15, 0, 15), (10, 11, 0, 18))
+        self.assertEqual(loc.fitted_narrow_glyph(18, 26, 0, 15), (11, 18, 0, 18))
+        self.assertEqual(loc.fitted_narrow_glyph(14, 15, 7, 15), (10, 10, 3, 17))
         with self.assertRaisesRegex(ValueError, "positive dimensions"):
-            loc.fitted_font_glyph_size(0, 20, True)
+            loc.fitted_font_glyph_size(0, 20)
+        with self.assertRaisesRegex(ValueError, "positive dimensions"):
+            loc.fitted_narrow_glyph(14, 0, 7, 15)
         rows = [{"fr": "Café 国"}]
         self.assertEqual(loc.font_characters(rows, "fr", True, False), ["é"])
         self.assertEqual(loc.font_characters(rows, "fr", True, True), ["é", "国"])
