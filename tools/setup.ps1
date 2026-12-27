@@ -176,13 +176,21 @@ $VerifyArguments = Get-SetupVerificationArguments `
     -AllowPatchedImage:$AllowPatchedImage
 Invoke-Checked $Python $VerifyArguments
 
+# The port's own sources: port\src without the generated port\src\rec.
+function Get-PortSourceFiles {
+    $source = Join-Path $Root "port\src"
+    $generated = Join-Path $source "rec"
+    Get-ChildItem -LiteralPath $source -Recurse -File |
+        Where-Object { -not $_.FullName.StartsWith("$generated\", [System.StringComparison]::OrdinalIgnoreCase) } |
+        Sort-Object FullName
+}
+
 # Everything a full build is made from: the framework pin and patch series,
 # the recompiler configuration, this script, the port's own sources, the disc
 # image and the VU1 capture. The stamp is removed before a build starts and
 # written only after it finishes, so a build cut short never looks current.
 function Get-BuildFingerprint {
     $source = Join-Path $Root "port\src"
-    $generated = Join-Path $source "rec"
     $image = Get-Item -LiteralPath $ImagePath
     $lines = @(
         "build-stamp 1",
@@ -199,9 +207,7 @@ function Get-BuildFingerprint {
     if ($null -ne $Vu1CapturePath) {
         $lines += (Get-FileHash -LiteralPath $Vu1CapturePath -Algorithm SHA256).Hash
     }
-    $lines += Get-ChildItem -LiteralPath $source -Recurse -File |
-        Where-Object { -not $_.FullName.StartsWith("$generated\", [System.StringComparison]::OrdinalIgnoreCase) } |
-        Sort-Object FullName |
+    $lines += Get-PortSourceFiles |
         ForEach-Object {
             "$($_.FullName.Substring($source.Length))`t$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)"
         }
@@ -225,16 +231,25 @@ function Write-LocalTsv {
 # .build\build.inputs: the SHA-256 of the release files the game was built
 # from. SDF_Macross.exe runs setup again when one no longer matches (a
 # release unzipped over another), and setup rebuilds when its fingerprint,
-# which covers these and more, changed.
+# which covers these and more, changed. Every release file the fingerprint
+# covers must be listed here, or an update to it alone keeps the old game.
 function Write-BuildInputs {
-    $lines = foreach ($file in @(
+    $files = @(
         "recomp.lock.json",
         "tools/setup.ps1",
         "tools/vu1_static.py",
+        "tools/disc_image.py",
+        "tools/elf32.py",
         "tools/recomp.tsv",
         "tools/recomp-entries.tsv",
         "patches/ps-recomp/series"
-    )) {
+    )
+    $files += Get-FrameworkPatchSet -Root $Root |
+        ForEach-Object { "patches/ps-recomp/$($_.Name)" }
+    $source = Join-Path $Root "port\src"
+    $files += Get-PortSourceFiles |
+        ForEach-Object { "port/src" + $_.FullName.Substring($source.Length).Replace("\", "/") }
+    $lines = foreach ($file in $files) {
         $path = Join-Path $Root $file
         if (Test-Path -LiteralPath $path -PathType Leaf) {
             "$file`t$((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash)"

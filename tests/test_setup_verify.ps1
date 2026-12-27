@@ -95,6 +95,62 @@ Invoke-Case "setup passes its switches to the helper" {
     }
 }
 
+Invoke-Case "build inputs list every release file the build is made from" {
+    . (Join-Path $Root "tools\framework-patches.ps1")
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $Root "tools\setup.ps1"), [ref]$null, [ref]$null
+    )
+    foreach ($name in "Get-PortSourceFiles", "Write-BuildInputs") {
+        $function = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                $node.Name -ceq $name
+        }, $true)
+        if ($null -eq $function) { throw "setup.ps1 does not define $name." }
+        . ([scriptblock]::Create($function.Extent.Text))
+    }
+
+    # A small install; the functions read $Root and $BuildRoot from here.
+    $Root = Join-Path ([System.IO.Path]::GetTempPath()) "macross-build-inputs-$([guid]::NewGuid().ToString('N'))"
+    $BuildRoot = Join-Path $Root ".build"
+    $listed = @(
+        "recomp.lock.json",
+        "tools/setup.ps1",
+        "tools/vu1_static.py",
+        "tools/disc_image.py",
+        "tools/elf32.py",
+        "tools/recomp.tsv",
+        "tools/recomp-entries.tsv",
+        "patches/ps-recomp/series",
+        "patches/ps-recomp/0001-first.patch",
+        "patches/ps-recomp/0002-second.patch",
+        "port/src/main.odin",
+        "port/src/record.odin",
+        "port/src/sub/nested.odin"
+    )
+    try {
+        New-Item -ItemType Directory -Force -Path $BuildRoot | Out-Null
+        foreach ($file in $listed + "port/src/rec/all.odin") {
+            $path = Join-Path $Root $file
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
+            [System.IO.File]::WriteAllText($path, "$file`n")
+        }
+        [System.IO.File]::WriteAllText((Join-Path $Root "patches\ps-recomp\series"),
+            "# comment`n0001-first.patch`n0002-second.patch`n")
+        Write-BuildInputs
+        $expected = @($listed | ForEach-Object {
+            "$_`t$((Get-FileHash -LiteralPath (Join-Path $Root $_) -Algorithm SHA256).Hash)"
+        })
+        $actual = [System.IO.File]::ReadAllText((Join-Path $BuildRoot "build.inputs"))
+        if ($actual -cne (($expected -join "`n") + "`n")) {
+            throw "Unexpected build.inputs:`n$actual"
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $Root -Recurse -Force
+    }
+}
+
 if ($Failures.Count -ne 0) {
     throw "$($Failures.Count) setup verification test(s) failed."
 }
