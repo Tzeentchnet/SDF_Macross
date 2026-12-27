@@ -16,7 +16,7 @@ original executable SHA-256:
 ```
 
 The release includes the project-created multilingual translation CSV and
-runtime translation functions for eight languages, all unreviewed machine
+runtime translation functions for nine languages, all unreviewed machine
 drafts; see [Included mods](#included-mods). One table can offer several
 language choices. Runtime glyph packs add Latin diacritics, Simplified Chinese
 and Ukrainian characters without recompiling, and language-scoped file
@@ -27,9 +27,10 @@ Noto Sans SC; their license is beside the table as
 [NotoSans-OFL.txt](../localization/multilingual-mt/NotoSans-OFL.txt) and
 [NotoSansSC-OFL.txt](../localization/multilingual-mt/NotoSansSC-OFL.txt).
 Release packaging excludes the raw publisher export, its original Japanese
-source column, optional third-party imports, and functional publisher-derived overlays unless they are separately
-cleared for release. The low-resolution screenshots in `docs\images` are
-documentation examples, not reusable source textures or game assets.
+source column, optional third-party imports, and functional publisher-derived
+overlays unless they are separately cleared for release. The low-resolution
+screenshots in `docs\images` are documentation examples, not reusable source
+textures or game assets.
 
 `-AllowPatchedImage` relaxes setup's executable SHA-1 check, but does **not**
 bypass this runtime check. Use the original executable for runtime
@@ -223,7 +224,7 @@ behavior still needs broader validation. F11 toggles fullscreen in-game.
 |---|---|
 | `en-system` | 47 project-authored English executable-system messages, including memory-card, installation, calibration, and dialog text. The launcher can overlay these messages independently on any text language. |
 | `en-fan` | A checked-in manifest for a player-supplied `localization\en-fan\strings.csv`. English system messages are selected independently in the launcher. |
-| `multilingual-mt` | The release localization mod for English, Mexican Spanish, Brazilian Portuguese, Simplified Chinese, French, German, Hungarian, and Ukrainian. Its project-created `strings.csv` and runtime translation functions ship with the release. All eight generated columns are unreviewed machine drafts. |
+| `multilingual-mt` | The release localization mod for English, Mexican Spanish, Brazilian Portuguese, European Portuguese, Simplified Chinese, French, German, Hungarian, and Ukrainian. Its project-created `strings.csv`, runtime translation functions, and font packs ship with the release. All nine columns are unreviewed machine drafts. European Portuguese is an AI translation contributed in [pull request #1](https://github.com/Tzeentchnet/SDF_Macross/pull/1); it has no localized menu or stage-title art. |
 
 Included mods are loaded first; later nonempty rows in the selected mod win.
 The independent `en-system` table loads after the selected text table when its
@@ -330,7 +331,7 @@ environment switches before importing Transformers and uses
 service. The local Python environment must already provide `torch`,
 `transformers`, and `sentencepiece`.
 
-Export the base table, then generate all seven language columns:
+Export the base table, then generate the seven columns that NLLB translates:
 
 ```powershell
 python .\tools\loc_mt.py strings `
@@ -341,6 +342,12 @@ python .\tools\loc_mt.py strings `
   --override-table .\.local\translations\text-overrides.csv `
   --model .\.local\models\nllb-200-distilled-600M
 ```
+
+The command rewrites the table with only the columns it generates or includes,
+so on its own it drops `pt-PT` and keeps only the 47 English strings of
+`en-system`. To keep both columns, first copy `key`, `en` and `pt-PT` from the
+current table into a CSV of their own, and pass that file as another
+`--include-table`.
 
 `--include-table` carries authorized project tables' English columns and
 editorial notes into the multilingual release table. An optional private
@@ -440,7 +447,8 @@ python .\tools\loc_art.py extract `
 
 The extraction writes reference PNGs, decompressed TIM2 sources, and
 `titles.tsv`. Transcribe each source title into its local `ja` column. The same
-offline model can draft the eight release-language title columns:
+offline model can draft title columns for every release language except
+`pt-PT`:
 
 ```powershell
 python .\tools\loc_mt.py titles `
@@ -538,7 +546,7 @@ translation and optional override TSVs use an `id` column plus locale columns;
 nonempty override cells replace the machine draft for compact fixed regions.
 Manifest `clear` regions remove pixels shared with adjacent sprites before
 localized text is rendered.
-Render all eight release-language overlays with:
+Render the overlays for every release language except `pt-PT` with:
 
 ```powershell
 python .\tools\loc_art.py render-ui `

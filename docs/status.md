@@ -12,7 +12,7 @@
 | English-patched image | Recompiles and reaches the same 600-frame run |
 | Static EE recompilation | 8,672 functions in 15 generated packages |
 | Runtime VU1 programs | Setup compiles the microcode stored in the executable ahead of time (375 programs; a superset of the 71-program first- and second-mission capture); `SDF_Macross.exe` records anything still uncompiled while playing and compiles it in at the next start |
-| Runtime localization | Project-created multilingual CSV and runtime translation functions planned for the release; seven machine-translated language columns remain unreviewed |
+| Runtime localization | Project-created multilingual CSV and runtime translation functions ship with the release; all nine language columns are unreviewed machine drafts |
 | Patched-image translation | External, optional, and reproducibly pinned |
 | Full-game compatibility | Not yet established |
 | Release-ready port | No; this is an early bring-up and reverse-engineering project |
