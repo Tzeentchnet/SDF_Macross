@@ -19,6 +19,17 @@ unavailable; localization's isolated Odin codec test is skipped if Odin is
 unavailable. The patch tests use synthetic Git fixtures. The PowerShell
 contract tests do not require a disc or GPU.
 
+## Run log tests
+
+The tests of what the game writes to its log
+([port/src/runlog.odin](../port/src/runlog.odin)) compile the port, so they
+need a finished setup, but no disc or GPU:
+
+```powershell
+$Odin = ".tools\dev-2026-10\dist\odin.exe"
+& $Odin test tests\runlog -collection:game=port -collection:ps=.deps\ps-recomp -define:ENV_PREFIX=MACROSS_ -use-separate-modules -out:.build\runlog_test.exe
+```
+
 ## End-to-end Windows smoke test
 
 For the opt-in end-to-end Windows build and Vulkan smoke test, supply the

@@ -123,6 +123,6 @@
   ],
   "actions": [
     { "id": "saves", "label": "Memory cards", "help": "The game's memory card saves.", "open": "saves" },
-    { "id": "logs", "label": "Logs", "help": "The last few runs of the game and of its setup.", "open": "logs" }
+    { "id": "logs", "label": "Logs", "help": "The last few runs of the game and of its setup, with the PC's specs, the settings and frame times.", "open": "logs" }
   ]
 }

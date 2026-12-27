@@ -274,6 +274,25 @@ code. Everything setup and the game print is also written to
 of each. `<data>` is `--data`, else `RECOMPLAUNCHER_DATA`, else the data
 directory in `local.tsv`, else `.local\runtime`.
 
+A game log is enough to look into a problem without asking for more. Besides
+what the runtime prints, it has:
+
+| Line | What it says |
+|---|---|
+| `app:` | The release and its commit, when the run started and ended, and whether it crashed |
+| `game:` | The build (its stamp, date and ps-recomp commit) and the disc image's file name |
+| `pc:` | Windows version, processor, memory, and each graphics card with its driver |
+| `settings:` | Every option and where its value comes from, and any other `MACROSS_*` variables set |
+| `graphics:` | The graphics device and driver in use, V-Sync and the frame limiter |
+| `display:` | The window, the monitor's resolution and refresh rate, and its display scaling |
+| `setting changed:` | Options changed in the options window, and F11 while playing |
+| `slow frame:` | Each frame over 100 ms (up to ten a minute): what took the time, and what else happened, such as the window being moved |
+| `perf:` | Frame times each minute and for the whole run at exit. `work` is a frame without the wait that keeps the game at 59.94 fps |
+
+The game has no V-Sync or frame limiter option; the log states what it does.
+Logs stay on the PC. They name graphics drivers and the disc image's file
+name, but none of these lines has a folder path.
+
 [RecompLauncher](https://recomplauncher.com) reads
 [recomplauncher.json](recomplauncher.json) from the release zip. The player
 picks their disc image, the launcher checks it and runs

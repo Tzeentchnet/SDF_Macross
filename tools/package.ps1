@@ -48,7 +48,11 @@ $Source = Join-Path $Stage "src"
 if ($LASTEXITCODE -ne 0) { throw "git worktree add failed with exit code $LASTEXITCODE" }
 try {
     $Program = Join-Path $Stage "SDF_Macross.exe"
-    & $Odin build (Join-Path $Source "app") -o:speed "-out:$Program"
+    $Commit = (& git -C $Source rev-parse --short=12 HEAD).Trim()
+    if ($LASTEXITCODE -ne 0) { throw "git rev-parse failed with exit code $LASTEXITCODE" }
+    # Both start with a letter, so Odin takes them as strings, not numbers.
+    & $Odin build (Join-Path $Source "app") -o:speed "-define:VERSION=v$Version" `
+        "-define:SOURCE_COMMIT=g$Commit" "-out:$Program"
     if ($LASTEXITCODE -ne 0) { throw "Building SDF_Macross.exe failed with exit code $LASTEXITCODE" }
 }
 finally {

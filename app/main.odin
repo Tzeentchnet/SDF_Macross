@@ -18,6 +18,9 @@
 //
 // Everything setup and the game print is also written to
 // <data>/logs/{setup,game}-<time>.log; the newest LOG_KEEP of each are kept.
+// Each log starts with this program's version and ends with how the run
+// ended; what the game says of the PC, the settings and its frame times in
+// between is port/src/runlog.odin's.
 // <data> is --data, else RECOMPLAUNCHER_DATA, else local.tsv's, else
 // .local/runtime. Under RecompLauncher's Big Picture mode the game starts
 // fullscreen unless the fullscreen option is given explicitly.
@@ -34,6 +37,9 @@ import "core:time"
 import win "core:sys/windows"
 
 TITLE :: "SDF Macross"
+// Set by tools/package.ps1: the release, and the commit it is from.
+VERSION :: #config(VERSION, "development build")
+SOURCE_COMMIT :: #config(SOURCE_COMMIT, "")
 LOG_KEEP :: 5
 
 main :: proc() {
@@ -239,6 +245,9 @@ read_local :: proc(root: string) -> (image, data: string) {
 run_logged :: proc(command: []string, dir, prefix: string) -> int {
 	log := open_log(dir, prefix)
 	defer if log != nil {os.close(log)}
+	start := time.tick_now()
+	log_line(log, fmt.tprintf("app: SDF_Macross %s%s%s, %s started %s UTC", VERSION, SOURCE_COMMIT == "" ? "" : " ", SOURCE_COMMIT,
+		prefix, utc_now()))
 	r, w, perr := os.pipe()
 	if perr != nil {fail(fmt.tprint("Cannot make a pipe:", perr))}
 	p, serr := os.process_start({command = command, stdout = w, stderr = w, stdin = os.stdin})
@@ -262,7 +271,38 @@ run_logged :: proc(command: []string, dir, prefix: string) -> int {
 		fmt.eprintln("Cannot wait for", command[0], werr)
 		return 1
 	}
+	log_line(log, fmt.tprintf("app: %s ended %s UTC after %.0f s: %s", prefix, utc_now(),
+		time.duration_seconds(time.tick_since(start)), exit_meaning(state.exit_code)))
 	return state.exit_code
+}
+
+// A line for the log alone: RecompLauncher shows the player the last lines
+// setup prints, which must stay setup's own.
+log_line :: proc(log: ^os.File, line: string) {
+	if log != nil {_, _ = os.write_string(log, fmt.tprintf("%s\n", line))}
+}
+
+// The time now as "2026-12-04 15:50:07".
+utc_now :: proc() -> string {
+	now := time.now()
+	y, mo, d := time.date(now)
+	h, mi, s := time.clock(now)
+	return fmt.tprintf("%04d-%02d-%02d %02d:%02d:%02d", y, int(mo), d, h, mi, s)
+}
+
+// An exit code in words. Windows ends a crashed program with the
+// exception's code, 0xC0000000 and up.
+exit_meaning :: proc(code: int) -> string {
+	c := u32(code)
+	switch c {
+	case 0: return "exit code 0 (normal)"
+	case 0xC0000005: return "crashed, 0xC0000005 (access violation)"
+	case 0xC00000FD: return "crashed, 0xC00000FD (stack overflow)"
+	case 0xC000013A: return "closed with its console window or Ctrl+C, 0xC000013A"
+	case 0xC0000135: return "could not start, 0xC0000135 (a DLL is missing)"
+	}
+	if c >= 0xC0000000 {return fmt.tprintf("crashed, 0x%08X", c)}
+	return fmt.tprintf("exit code %d (failed)", code)
 }
 
 // A new <dir>/<prefix>-<UTC time>.log, after removing all but the newest

@@ -3,7 +3,9 @@
 // Return is the keyboard's Start button.)
 package main
 
+import "core:fmt"
 import "ps:core"
+import cpu "ps:ps2/cpu"
 import sdl "vendor:sdl2"
 
 @(private = "file")
@@ -19,7 +21,6 @@ display_init :: proc(fullscreen: bool) {
 
 // The game's window. The runtime keeps its handle private; it is the only
 // window open once the launcher's has closed, so take the newest live id.
-@(private = "file")
 display_window :: proc() -> ^sdl.Window {
 	if w := sdl.GetKeyboardFocus(); w != nil {return w}
 	if w := sdl.GetMouseFocus(); w != nil {return w}
@@ -33,8 +34,12 @@ display_window :: proc() -> ^sdl.Window {
 display_set :: proc(on: bool) -> bool {
 	win := display_window()
 	if win == nil {return false}
+	// Switching can take a good part of a second: its own time in the log.
+	t := cpu.prof_start()
+	defer cpu.prof_end(.EVENTS, t)
 	if sdl.SetWindowFullscreen(win, on ? sdl.WINDOW_FULLSCREEN_DESKTOP : {}) != 0 {return false}
 	sdl.ShowCursor(on ? sdl.DISABLE : sdl.ENABLE)
+	runlog_note(.Fullscreen)
 	return true
 }
 
@@ -47,7 +52,12 @@ display_vblank :: proc() {
 	keys := sdl.GetKeyboardState(nil)
 	down := keys[sdl.Scancode.F11] != 0
 	if down && !display.held {
-		if display_set(!display.fullscreen) {display.fullscreen = !display.fullscreen}
+		if display_set(!display.fullscreen) {
+			display.fullscreen = !display.fullscreen
+			fmt.eprintfln("setting changed: fullscreen %s (F11, for this run) at %s",
+				display.fullscreen ? "off -> on" : "on -> off", runlog_clock())
+			log_display()
+		}
 	}
 	display.held = down
 }

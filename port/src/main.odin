@@ -5,6 +5,7 @@
 //   config.odin    the player's options in <data>/settings.tsv
 //   loc.odin       text from a localization mod's CSV, and subtitles
 //   display.odin   fullscreen and F11
+//   runlog.odin    what the log says about the PC, the settings and frame times
 //
 // Command line:
 //   macross-recomp                       launcher (unless turned off), then the game
@@ -134,12 +135,17 @@ main :: proc() {
 		mods = selected_mods(l.root, run.cfg.loc, run.cfg.system_english)
 	}
 	if run.export == "" && show_launcher {
+		before := run.cfg
 		result := launcher_run(&run.cfg, mods)
 		if !config_save(l, run.cfg) {os.exit(1)}
+		changes := strings.builder_make(context.temp_allocator)
+		config_changes(&changes, before, run.cfg, "options window")
+		fmt.eprint(strings.to_string(changes))
 		if result == .Quit {os.exit(0)}
 		// In particular, an environment override still wins over an edit.
 		run.cfg = config_load(l)
 	}
+	if run.export == "" {log_header(l, run.cfg)}
 	if !compat && !config_apply(l, run.cfg) {os.exit(1)}
 	if run.cfg.loc != "" && run.export == "" {
 		found := false
@@ -231,10 +237,17 @@ main :: proc() {
 			cards = cards(l),
 			setup = setup,
 			hooks = hooks,
-			vblank = display_vblank,
+			vblank = vblank,
+			quit = run.export == "" ? runlog_quit : nil,
 		},
 	)
 	os.exit(1)
+}
+
+// Run at each vblank, on the thread that owns the window.
+vblank :: proc() {
+	display_vblank()
+	if run.export == "" {runlog_vblank()}
 }
 
 // Before the window opens and before the game reads the disc: the mods'
@@ -250,6 +263,7 @@ setup :: proc() -> bool {
 // Once the runtime is set up: the generated functions in place of the
 // interpreter, then the port's replacements of game functions.
 hooks :: proc() -> bool {
+	if run.export == "" {log_graphics()}
 	rec.register_all()
 	subtitles := run.cfg.subtitles && run.export == ""
 	return loc_install(run.tables[:], run.fonts[:], subtitles, run.export)
