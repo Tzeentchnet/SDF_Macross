@@ -373,7 +373,8 @@ launcher_run :: proc(cfg: ^Config, mods: []Loc_Mod) -> Launch_Result {
 		return .Play
 	}
 	defer sdl.Quit()
-	win := sdl.CreateWindow(TITLE, sdl.WINDOWPOS_CENTERED, sdl.WINDOWPOS_CENTERED, LW * 2, LH * 2, {.RESIZABLE, .ALLOW_HIGHDPI})
+	width, height := display_fit(LW * 2, LH * 2)
+	win := sdl.CreateWindow(TITLE, sdl.WINDOWPOS_CENTERED, sdl.WINDOWPOS_CENTERED, width, height, {.RESIZABLE, .ALLOW_HIGHDPI})
 	if win == nil {
 		fmt.eprintln("launcher: SDL_CreateWindow:", sdl.GetError())
 		return .Play

@@ -1,6 +1,7 @@
 package runlog_test
 
 import "core:strings"
+import win "core:sys/windows"
 import "core:testing"
 import "core:time"
 import vk "vendor:vulkan"
@@ -174,4 +175,33 @@ vsync_text :: proc(t: ^testing.T) {
 	has(t, port.vsync_name(.IMMEDIATE), "off")
 	has(t, port.vsync_name(.FIFO), "waits for the display")
 	has(t, port.vsync_name(vk.PresentModeKHR.FIFO_RELAXED), "FIFO_RELAXED")
+}
+
+// The size a 640x480-shaped window opens at on a monitor with a taskbar.
+@(private)
+opens_at :: proc(width, height, taskbar, title: i32, dpi: u32) -> [2]i32 {
+	monitor := win.RECT{0, 0, width, height}
+	w, h := port.window_size(1280, 960, dpi, monitor, {0, 0, width, height - taskbar}, title)
+	return {w, h}
+}
+
+@(test)
+window_opens_at_the_monitors_scaling :: proc(t: ^testing.T) {
+	testing.expect_value(t, opens_at(1920, 1080, 48, 31, 96), [2]i32{1280, 960}) // no scaling: as it always was
+	testing.expect_value(t, opens_at(3840, 2160, 72, 46, 144), [2]i32{1920, 1440}) // 150%
+	testing.expect_value(t, opens_at(3840, 2160, 96, 61, 192), [2]i32{2560, 1920}) // 200%
+}
+
+@(test)
+window_stays_on_screen :: proc(t: ^testing.T) {
+	// Where the scaled size does not fit, the largest that does, in the
+	// same shape and clear of the taskbar.
+	testing.expect_value(t, opens_at(3440, 1440, 72, 46, 144), [2]i32{1728, 1296})
+	testing.expect_value(t, opens_at(1366, 768, 48, 31, 96), [2]i32{896, 672})
+	// The taskbar at the side of a monitor left of the primary one.
+	w, h := port.window_size(1706, 960, 144, {-1920, 0, 0, 1080}, {-1820, 0, 0, 1080}, 46)
+	testing.expect_value(t, [2]i32{w, h}, [2]i32{1720, 968})
+	// Nothing known about the monitor: the size asked for.
+	w, h = port.window_size(1280, 960, 144, {}, {}, 46)
+	testing.expect_value(t, [2]i32{w, h}, [2]i32{1280, 960})
 }

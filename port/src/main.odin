@@ -4,7 +4,7 @@
 //   launcher.odin  options window before the game (skip with --play)
 //   config.odin    the player's options in <data>/settings.tsv
 //   loc.odin       text from a localization mod's CSV, and subtitles
-//   display.odin   fullscreen and F11
+//   display.odin   the window's size and sharpness, fullscreen and F11
 //   runlog.odin    what the log says about the PC, the settings and frame times
 //
 // Command line:
@@ -58,6 +58,7 @@ selected_mods :: proc(root, text_mod: string, system_english: bool) -> []Loc_Mod
 }
 
 main :: proc() {
+	display_dpi_aware()
 	l := local_read()
 	force_launcher, force_play := false, false
 	args := os.args[1:]

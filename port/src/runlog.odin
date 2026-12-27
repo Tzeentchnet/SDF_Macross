@@ -589,23 +589,32 @@ log_display :: proc() {
 	b := strings.builder_make(context.temp_allocator)
 	fmt.sbprintf(&b, "display: %s %dx%d on monitor %d of %d, %dx%d at %d Hz", full ? "fullscreen" : "window", width, height,
 		index + 1, sdl.GetNumVideoDisplays(), mode.w, mode.h, mode.refresh_rate)
-	// Windows shows a program that does not scale itself a smaller monitor,
-	// and enlarges its picture.
-	if pw, ph := monitor_pixels(w); pw > 0 && (pw != mode.w || ph != mode.h) {
-		fmt.sbprintf(&b, " (%dx%d scaled by Windows, %.0f%%)", pw, ph, 100 * f64(pw) / f64(max(mode.w, 1)))
+	if hwnd := window_handle(w); hwnd != nil {
+		if pw, ph := monitor_pixels(hwnd); pw > 0 && (pw != mode.w || ph != mode.h) {
+			// display_dpi_aware had no effect: a scaling override in the
+			// program's properties.
+			fmt.sbprintf(&b, "; Windows enlarges and blurs the picture (%dx%d, %.0f%%)", pw, ph, 100 * f64(pw) / f64(max(mode.w, 1)))
+		} else {
+			fmt.sbprintf(&b, ", %d%% scaling", (win.GetDpiForWindow(hwnd) * 100 + 48) / 96)
+		}
 	}
 	fmt.eprintln(strings.to_string(b))
 }
 
-// The size in its own pixels of the monitor w is on; 0 when unknown.
 @(private = "file")
-monitor_pixels :: proc(w: ^sdl.Window) -> (width, height: c.int) {
+window_handle :: proc(w: ^sdl.Window) -> win.HWND {
 	wm: sdl.SysWMinfo
 	sdl.GetVersion(&wm.version)
-	if !sdl.GetWindowWMInfo(w, &wm) {return}
+	if !sdl.GetWindowWMInfo(w, &wm) {return nil}
+	return win.HWND(wm.info.win.window)
+}
+
+// The size in its own pixels of the monitor the window is on; 0 when unknown.
+@(private = "file")
+monitor_pixels :: proc(hwnd: win.HWND) -> (width, height: c.int) {
 	monitor: win.MONITORINFOEXW
 	monitor.cbSize = size_of(monitor)
-	if !win.GetMonitorInfoW(win.MonitorFromWindow(win.HWND(wm.info.win.window), .MONITOR_DEFAULTTONEAREST), &monitor) {return}
+	if !win.GetMonitorInfoW(win.MonitorFromWindow(hwnd, .MONITOR_DEFAULTTONEAREST), &monitor) {return}
 	dc := CreateDCW(nil, cstring16(&monitor.szDevice[0]), nil, nil)
 	if dc == nil {return}
 	defer win.DeleteDC(dc)

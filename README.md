@@ -192,6 +192,9 @@ game's own 16:9 mode: the 3D view widens and the window shows the picture at
 16:9. The game does not adapt its 2D menus and most HUD panels, so those
 appear stretched. 4:3 is the default.
 
+The game's windows open larger on a scaled display, as far as they fit, and
+always draw at the monitor's own resolution.
+
 Changed options are saved in the local runtime data directory; F11 toggles
 fullscreen in-game. To start directly or force the launcher back on:
 
