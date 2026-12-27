@@ -25,9 +25,9 @@ display_init :: proc(fullscreen: bool) {
 
 // Tell Windows that the port draws in the monitor's own pixels; it must come
 // before any window. Otherwise, with display scaling on, Windows shows the
-// port a smaller monitor and enlarges its picture, which blurs it. The SDL 2
-// in the Odin release has no hint for this. It fails, and changes nothing,
-// where the player set a scaling override in the program's properties.
+// port a smaller monitor and enlarges its picture, which blurs it. It fails,
+// and changes nothing, where the player set a scaling override in the
+// program's properties.
 display_dpi_aware :: proc() {
 	if !win.SetProcessDpiAwarenessContext(win.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) {
 		// Windows 10 before version 1703.

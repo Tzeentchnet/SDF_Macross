@@ -3,6 +3,35 @@
 This file is the archive for finished tasks. Active work belongs in
 [`TODO.md`](TODO.md).
 
+## 2026-12-26 - Upstream framework refresh
+
+- [x] Advanced `ps-recomp` by 437 upstream commits to
+  `25954f99e2bf269eb93d27f41fa52509b5836e35`, and Odin to `dev-2026-12`, which
+  the framework now requires. The bundled SDL goes from 2.0.16 to 2.32.10.
+- [x] Reworked the Sofdec tile batching patch to use the framework's
+  decoded-texture cache. It no longer changes or carries compiled shaders.
+- [x] Rebased the entry-point, 16:9, timing, and window-size patches. The 16:9
+  patch now also covers the software renderer's letterboxing, and the timing
+  patch separates waiting for the graphics thread from waiting for the
+  graphics card.
+- [x] Moved the port to the framework's new register accessor.
+- [x] Compared generated output: 8,672 functions in 15 packages, from 8,683.
+  The 11 were jump-table cases that the earlier recompiler split from their
+  functions and are now part of them. The 375 VU1 programs and 26,868
+  instruction pairs are unchanged.
+- [x] Passed the exact-original-disc 600-frame smoke test with 598 frames
+  shown, no fallback, and an empty fatal field, and repeated 600 frames with
+  English text, project-authored system English, and subtitles.
+- [x] Compared both framework versions through the opening movie, the first
+  mission, and an existing save. Loading before the movie takes ten frames
+  longer; movie frames are otherwise pixel-identical at 1x and 3x. The memory
+  card list no longer prints a save's name and play time on top of each other.
+- [x] Measured work per frame on an RTX 5070: 3.6 ms in the movie (from
+  4.5 ms) and 6.0 ms in the first mission (from 6.4 ms).
+- [x] Passed the framework's Vulkan GS comparison at scales 1x through 3x on
+  NVIDIA and AMD. Its `ps2_iop` test fails nine checks on Windows, with and
+  without the local patches.
+
 ## 2026-11-21 - Upstream framework refresh
 
 - [x] Rechecked all pinned upstreams. CRICMP and the external translation

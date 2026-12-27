@@ -14,38 +14,47 @@ index 0000000000000000000000000000000000000000..534132014e83741a317836edc246e530
 +	return env("ASPECT") == "16:9"
 +}
 diff --git a/ps2/gs/gpu.odin b/ps2/gs/gpu.odin
-index 4c583fcedd35546e2c61d9a9538278ff3d9609b7..ba249bd828f92658592196a84b4f90b8713995cf 100644
+index 50b5b9546e5d4154400738501f10fa05ee9947ca..733931a0a64b5b713ab12a3212e1686f7370bd42 100644
 --- a/ps2/gs/gpu.odin
 +++ b/ps2/gs/gpu.odin
-@@ -169,0 +170 @@ hw: struct {
+@@ -307,0 +308 @@ hw: struct {
 +	wide:                bool, // ASPECT=16:9: shown at 16:9, else 4:3
-@@ -333,0 +335 @@ hw_init :: proc(win: ^sdl.Window, scale: u32) -> bool {
+@@ -605,0 +607 @@ hw_init :: proc(win: ^sdl.Window, scale: u32) -> bool {
 +	hw.wide = core.aspect_wide()
-@@ -1410 +1412 @@ hw_fsr_record :: proc(s: ^Slot, dst: vk.Image, ox, oy, dw, dh: i32) {
+@@ -3099 +3101 @@ hw_fsr_record :: proc(s: ^Slot, dst: vk.Image, ox, oy, dw, dh: i32) {
 -// Scaled output to the swapchain image, 4:3 and centred.
 +// Scaled output to the swapchain image, 4:3 (16:9 with ASPECT) and centred.
-@@ -1421 +1423,3 @@ hw_present_record :: proc(s: ^Slot, dst: vk.Image) {
+@@ -3112 +3114,3 @@ hw_present_record :: proc(s: ^Slot, dst: vk.Image) {
 -	if W * 3 > H * 4 {dw = H * 4 / 3} else {dh = W * 3 / 4}
 +	ax, ay: i32 = 4, 3
 +	if hw.wide {ax, ay = 16, 9}
 +	if W * ay > H * ax {dw = H * ax / ay} else {dh = W * ay / ax}
 diff --git a/ps2/host/platform.odin b/ps2/host/platform.odin
-index 05b5023229fdbf51bf51117f989a3303fa1926b7..a4532abf994d76d2938151bf449159c9ec506d6f 100644
+index 51538d4c9e197b14e1ef786d022edf17ea2563f4..91be483ed5be733ae971a5434ce19f591688f5c6 100644
 --- a/ps2/host/platform.odin
 +++ b/ps2/host/platform.odin
-@@ -153,0 +154,3 @@ platform_init :: proc(title: cstring) -> bool {
-+	// The software renderer stretches the picture to the window: open it at
-+	// the shape the picture is shown at.
-+	win_w: i32 = core.aspect_wide() ? 480 * 2 * 16 / 9 : gs.DISP_W * 2
-@@ -155 +158 @@ platform_init :: proc(title: cstring) -> bool {
--		gs.DISP_W * 2, 480 * 2, flags)
-+		win_w, 480 * 2, flags)
+@@ -108,0 +109 @@ window_make :: proc(title: cstring, vulkan: bool) -> ^sdl.Window {
++	if core.aspect_wide() {size.x = 480 * 2 * 16 / 9}
+@@ -116,4 +117,4 @@ window_make :: proc(title: cstring, vulkan: bool) -> ^sdl.Window {
+-// Where the picture goes on the renderer's surface: the largest 4:3 box,
+-// centred, bars on the long sides. A PS2 frame is 4:3 on its TV whatever
+-// its width in pixels (512, 640); ps2 does not know when a game draws
+-// anamorphic 16:9. The whole surface when the window is 4:3 already.
++// Where the picture goes on the renderer's surface: the largest 4:3 box
++// (16:9 with ASPECT), centred, bars on the long sides. A PS2 frame has its
++// TV's shape whatever its width in pixels (512, 640). The whole surface when
++// the window has that shape already.
+@@ -127 +128,3 @@ picture_rect :: proc(ren: ^sdl.Renderer) -> sdl.Rect {
+-	if i64(ow) * 3 > i64(oh) * 4 {w = i32(i64(oh) * 4 / 3)} else {h = i32(i64(ow) * 3 / 4)}
++	ax, ay: i64 = 4, 3
++	if core.aspect_wide() {ax, ay = 16, 9}
++	if i64(ow) * ay > i64(oh) * ax {w = i32(i64(oh) * ax / ay)} else {h = i32(i64(ow) * ay / ax)}
 diff --git a/ps2/kernel/kernel.odin b/ps2/kernel/kernel.odin
-index 5a6eadfb579a6004f64b8c3da5cbbd1e3046bfb6..e6e486b370eae16b2e9cd44369a95592f4b4b7d9 100644
+index 2d97d0ae9c1a620e2f8c847301e2c12276001ade..7164e1e6e303aebe10e5c1fe8e90b9f483f73093 100644
 --- a/ps2/kernel/kernel.odin
 +++ b/ps2/kernel/kernel.odin
-@@ -99 +99 @@ k: struct {
--	osd_config:   u32, // English, 4:3, no spdif
-+	osd_config:   u32, // English, 4:3 (16:9 with ASPECT), no spdif
-@@ -128,0 +129 @@ kernel_init :: proc() {
+@@ -124 +124 @@ k: struct {
+-// japLanguage 1 (bit 4), 4:3, no spdif, timezone 540 minutes (bits 21-31).
++// japLanguage 1 (bit 4), 4:3 (16:9 with ASPECT), no spdif, timezone 540 minutes (bits 21-31).
+@@ -147,0 +148 @@ kernel_init :: proc() {
 +	if core.aspect_wide() {k.osd_config |= 2 << 1} // screen type 16:9

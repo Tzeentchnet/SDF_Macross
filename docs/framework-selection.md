@@ -11,7 +11,7 @@ The selected framework had to:
 5. be pin-able for reproducible builds.
 
 The selection was performed on **2026-11-16**, so the maintenance cutoff was
-2026-10-16. Upstream maintenance was rechecked on **2026-11-21** before the
+2026-10-16. Upstream maintenance was rechecked on **2026-12-26** before the
 current pin was adopted.
 
 ## Selected framework: `ps-recomp`
@@ -19,9 +19,9 @@ current pin was adopted.
 | Property | Value |
 |---|---|
 | Repository | <https://github.com/plaught-armor/ps-recomp> |
-| Pinned commit | `20ed32d9056920652361020697f2be5481c8c3d5` |
-| Commit date | 2026-11-21 22:55:32 UTC |
-| Age at latest verification | Less than one day |
+| Pinned commit | `25954f99e2bf269eb93d27f41fa52509b5836e35` |
+| Commit date | 2026-12-18 23:40:44 UTC |
+| Age at latest verification | Eight days |
 | License | GPL-3.0 |
 | Implementation language | Odin |
 | Guest architectures | PS1 R3000A and PS2 R5900 |
@@ -30,7 +30,7 @@ current pin was adopted.
 | Native targets relevant here | Windows x86-64 |
 
 The commit date satisfies the one-month maintenance requirement with
-substantial margin. The current pin incorporates 193 upstream commits after
+substantial margin. The current pin incorporates 630 upstream commits after
 the initial selection, including the formerly local controller, disc hook,
 presentation, audio, software GS, and texture tracking changes. The exact
 evidence and toolchain are recorded in
@@ -50,7 +50,7 @@ the console-facing runtime around them:
 - native x86-64 code generation.
 
 This game is an unusually good static-recompilation candidate because its main
-ELF retains a complete symbol table. The project generated 8,684 functions in
+ELF retains a complete symbol table. The project generates 8,672 functions in
 15 packages without first reconstructing all function boundaries manually.
 
 The framework was also directly validated rather than selected from its README
@@ -90,11 +90,11 @@ Setup performs a detached checkout and verifies the resulting `HEAD`.
 The Odin compiler is also pinned because the framework requires a specific
 development release:
 
-- tag: `dev-2026-10`
+- tag: `dev-2026-12`
 - Windows archive:
-  `odin-windows-amd64-dev-2026-10.zip`
+  `odin-windows-amd64-dev-2026-12.zip`
 - SHA-256:
-  `b6b2e426a8b6f147b74ec7e18bef8df27cf40fe16193159df7ca09a0cc0c2011`
+  `d2eb99e47200927217e45a7be8de807178bf635111ff43041795290fa2ddaea8`
 
 Before updating either pin:
 

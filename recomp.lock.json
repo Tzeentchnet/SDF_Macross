@@ -2,16 +2,16 @@
   "framework": {
     "name": "ps-recomp",
     "repository": "https://github.com/plaught-armor/ps-recomp.git",
-    "commit": "20ed32d9056920652361020697f2be5481c8c3d5",
-    "commitDate": "2026-11-21T22:55:32Z",
-    "verifiedAt": "2026-11-21T22:56:40Z",
+    "commit": "25954f99e2bf269eb93d27f41fa52509b5836e35",
+    "commitDate": "2026-12-18T23:40:44Z",
+    "verifiedAt": "2026-12-27T05:11:58Z",
     "license": "GPL-3.0"
   },
   "odin": {
-    "tag": "dev-2026-10",
-    "asset": "odin-windows-amd64-dev-2026-10.zip",
-    "url": "https://github.com/odin-lang/Odin/releases/download/dev-2026-10/odin-windows-amd64-dev-2026-10.zip",
-    "sha256": "b6b2e426a8b6f147b74ec7e18bef8df27cf40fe16193159df7ca09a0cc0c2011"
+    "tag": "dev-2026-12",
+    "asset": "odin-windows-amd64-dev-2026-12.zip",
+    "url": "https://github.com/odin-lang/Odin/releases/download/dev-2026-12/odin-windows-amd64-dev-2026-12.zip",
+    "sha256": "d2eb99e47200927217e45a7be8de807178bf635111ff43041795290fa2ddaea8"
   },
   "translation": {
     "repository": "https://github.com/chummy778/Macross-PS2-Fan-Translation-Tooling.git",

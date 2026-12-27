@@ -111,11 +111,12 @@ SECTION_NAMES :: [cpu.Prof]string {
 	.EVENTS  = "window and controller events",
 	.DISC    = "reading the disc image",
 	.CARD    = "writing the memory card",
+	.GST     = "waiting for the graphics thread",
 	.GPU     = "waiting for the graphics card",
 }
 
 // Sections that wait by nature, so waiting in them needs no other cause.
-WAITING :: bit_set[cpu.Prof]{.PRESENT, .EVENTS, .DISC, .CARD, .GPU}
+WAITING :: bit_set[cpu.Prof]{.PRESENT, .EVENTS, .DISC, .CARD, .GST, .GPU}
 
 NOTE_NAMES :: [Note]string {
 	.Moved      = "window moved",

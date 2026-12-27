@@ -23,6 +23,7 @@ import "core:path/filepath"
 import "core:strings"
 import "ps:core"
 import "ps:ps2"
+import cpu "ps:ps2/cpu"
 import "rec"
 
 TITLE :: "Chou Jikuu Yousai Macross"
@@ -264,7 +265,10 @@ setup :: proc() -> bool {
 // Once the runtime is set up: the generated functions in place of the
 // interpreter, then the port's replacements of game functions.
 hooks :: proc() -> bool {
-	if run.export == "" {log_graphics()}
+	if run.export == "" {
+		log_graphics()
+		cpu.prof_on = true // runlog.odin reads the runtime's section times
+	}
 	rec.register_all()
 	subtitles := run.cfg.subtitles && run.export == ""
 	return loc_install(run.tables[:], run.fonts[:], subtitles, run.export)

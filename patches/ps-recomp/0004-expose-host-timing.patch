@@ -1,59 +1,66 @@
 diff --git a/core/vulkan.odin b/core/vulkan.odin
-index 147ac3284f9ce3d39905441c578c480988ead915..6f0d3b33442198a360145f3374f4207b9fef3cf5 100644
+index 2d08dc9b7b8eb82867a7319a775926883c44ffc0..17855d602817f71accb1d26ed80b135f4ee46c75 100644
 --- a/core/vulkan.odin
 +++ b/core/vulkan.odin
 @@ -32,0 +33,2 @@ vkc: struct {
 +	swap_mode: vk.PresentModeKHR, // how the swapchain waits for the display
 +	swap_made: int, // swapchains created so far
 diff --git a/ps2/cpu/cpu.odin b/ps2/cpu/cpu.odin
-index a57cda690c1e8a91899d56a51d66a8c616da8cb1..c0670d39b8050e7e483ced1237d747d4bb42c743 100644
+index d44297100b409051d0c2cd449f35909b884ca3a6..b50071c3ddc2cf643025c6178ba4bf7305475fda 100644
 --- a/ps2/cpu/cpu.odin
 +++ b/ps2/cpu/cpu.odin
-@@ -229,0 +230,2 @@ interp_hook: proc(addr: u32)
+@@ -273,0 +274,2 @@ interp_hook: proc(addr: u32)
 +// How many calls the EE interpreter ran, for a port's log.
 +interp_calls: u64
 diff --git a/ps2/cpu/prof.odin b/ps2/cpu/prof.odin
-index 4f0e3aa57eb5923e17a3f34ab35cec928ee4c556..66eaf773b03e3d5d7f85c897d52d72565afc067b 100644
+index 4c9ab10b23fc7d1cc05621b5f6a2af3b20815017..05eae9910601293b8c99dd40500769fedb113edf 100644
 --- a/ps2/cpu/prof.odin
 +++ b/ps2/cpu/prof.odin
-@@ -13,2 +13,4 @@ _ :: time // used on wasm only
+@@ -13,2 +13,5 @@ _ :: time // used on wasm only
 -// the shares.
 -Prof :: enum {VU0, VU1, VIF, GIF, IPU, MIX, IOP, PRESENT}
 +// the shares. EVENTS pumps the window's events (Windows holds the pump while
 +// the window is dragged), DISC reads the disc image, CARD writes a memory
-+// card and GPU waits for the graphics card.
-+Prof :: enum {VU0, VU1, VIF, GIF, IPU, MIX, IOP, PRESENT, EVENTS, DISC, CARD, GPU}
-@@ -15,0 +18,4 @@ prof: [Prof]u64
++// card, GST waits for the GS thread (gs/gst.odin) and GPU for the graphics
++// card and the display, both on the game's thread: only it may time.
++Prof :: enum {VU0, VU1, VIF, GIF, IPU, MIX, IOP, PRESENT, EVENTS, DISC, CARD, GST, GPU}
+@@ -15,0 +19,4 @@ prof: [Prof]u64
 +// Each section less the sections nested in it: these add up to prof_top.
 +prof_self: [Prof]u64
 +@(private)
 +prof_nested: [16]u64 // by depth: what the sections inside the open one took
-@@ -32,0 +39 @@ prof_start :: #force_inline proc() -> u64 {
+@@ -37,0 +45 @@ prof_start :: #force_inline proc() -> u64 {
 +	#no_bounds_check {prof_nested[prof_depth & 15] = 0}
-@@ -39,0 +47 @@ prof_end :: #force_inline proc(p: Prof, t: u64) #no_bounds_check {
+@@ -45,0 +54 @@ prof_end :: #force_inline proc(p: Prof, t: u64) #no_bounds_check {
 +	prof_self[p] += d - min(d, prof_nested[prof_depth & 15])
-@@ -41 +49 @@ prof_end :: #force_inline proc(p: Prof, t: u64) #no_bounds_check {
+@@ -47 +56 @@ prof_end :: #force_inline proc(p: Prof, t: u64) #no_bounds_check {
 -	if prof_depth == 0 {prof_top += d}
 +	if prof_depth == 0 {prof_top += d} else {prof_nested[prof_depth & 15] += d}
 diff --git a/ps2/gs/gpu.odin b/ps2/gs/gpu.odin
-index ba249bd828f92658592196a84b4f90b8713995cf..c1b2cbf6cb020d9129e267d855b1a3140bf9f1e7 100644
+index 733931a0a64b5b713ab12a3212e1686f7370bd42..58f55452360cbc5e96c96a465af4ace5638e8c3e 100644
 --- a/ps2/gs/gpu.odin
 +++ b/ps2/gs/gpu.odin
-@@ -19,0 +20 @@ import "ps:core"
+@@ -21,0 +22 @@ import "ps:core"
 +import cpu "../cpu"
-@@ -363 +364,3 @@ hw_begin_slot :: proc() {
--	core.vk_begin(s.cmd, s.fence)
-+	t := cpu.prof_start()
-+	core.vk_begin(s.cmd, s.fence) // waits for the slot's last submit
-+	cpu.prof_end(.GPU, t)
-@@ -539,0 +543 @@ hw_download :: proc() {
-+	t := cpu.prof_start()
-@@ -540,0 +545 @@ hw_download :: proc() {
-+	cpu.prof_end(.GPU, t)
-@@ -1319,0 +1325 @@ hw_frame :: proc(psm, fbp, fbw, dbx, dby: u32, w, h: int) {
+@@ -3006,0 +3008 @@ hw_frame :: proc(psm, fbp, fbw, dbx, dby: u32, w, h: int) {
 +		t := cpu.prof_start()
-@@ -1320,0 +1327 @@ hw_frame :: proc(psm, fbp, fbw, dbx, dby: u32, w, h: int) {
+@@ -3007,0 +3010 @@ hw_frame :: proc(psm, fbp, fbw, dbx, dby: u32, w, h: int) {
 +		cpu.prof_end(.GPU, t)
+@@ -3032 +3035,3 @@ hw_frame :: proc(psm, fbp, fbw, dbx, dby: u32, w, h: int) {
+-	hw_begin_slot()
++	t := cpu.prof_start()
++	hw_begin_slot() // waits for the slot's last submit
++	cpu.prof_end(.GPU, t)
+diff --git a/ps2/gs/gst.odin b/ps2/gs/gst.odin
+index 1a6c36651c23500baa93b42025d63ad5e07cf614..776cd87211c1687780296ef53567a6b1c7930912 100644
+--- a/ps2/gs/gst.odin
++++ b/ps2/gs/gst.odin
+@@ -34,0 +35 @@ import "ps:core"
++import cpu "../cpu"
+@@ -235,0 +237 @@ gst_wait :: proc(t: u64, why: Gst_Join) {
++	pt := cpu.prof_start()
+@@ -250,0 +253 @@ gst_wait :: proc(t: u64, why: Gst_Join) {
++	cpu.prof_end(.GST, pt)
 diff --git a/ps2/gs/vulkan.odin b/ps2/gs/vulkan.odin
 index f6a8e1931578cf808db910bbe3957ad7938f088e..2f3e9148e56a785e3dfe729357610b189f15200a 100644
 --- a/ps2/gs/vulkan.odin
@@ -63,54 +70,54 @@ index f6a8e1931578cf808db910bbe3957ad7938f088e..2f3e9148e56a785e3dfe729357610b18
 +	core.vkc.swap_ext, core.vkc.swap_mode = ext, mode
 +	core.vkc.swap_made += 1
 diff --git a/ps2/host/platform.odin b/ps2/host/platform.odin
-index a4532abf994d76d2938151bf449159c9ec506d6f..aa4216ae66eb2d8792067d0e57657a6f74822c00 100644
+index 91be483ed5be733ae971a5434ce19f591688f5c6..4e33eee729cf9d8485c93e126749dd98d0c7bad8 100644
 --- a/ps2/host/platform.odin
 +++ b/ps2/host/platform.odin
-@@ -257,0 +258 @@ vblank_frame :: proc() {
+@@ -377,0 +378 @@ vblank_work :: proc() {
 +	et := cpu.prof_start()
-@@ -262,0 +264 @@ vblank_frame :: proc() {
+@@ -398,0 +400 @@ vblank_work :: proc() {
 +	cpu.prof_end(.EVENTS, et)
-@@ -376 +378 @@ vblank_frame :: proc() {
+@@ -523 +525 @@ vblank_work :: proc() {
 -	if stats || core.gamedata.on {stats_pace += time.tick_since(now)}
 +	stats_pace += time.tick_since(now)
-@@ -391,2 +393 @@ STATS_FRAMES :: 300
+@@ -538,2 +540 @@ STATS_FRAMES :: 300
 -@(private)
 -stats_pace: time.Duration // slept pacing the frame rate, in all
 +stats_pace: time.Duration // slept pacing the frame rate, in all; a port's log reads it
 diff --git a/ps2/interp_call.odin b/ps2/interp_call.odin
-index 11a16d1d9ff51ce50b7ac1e75d3cbbd7bf1c7cc6..2fbd8c6a6c101697dd528fa8252c6e533bcfea33 100644
+index 3841d7ee5a404631831e3c88954a246eb3f961c7..659596294216161d914e879e9f4002ee687b0884 100644
 --- a/ps2/interp_call.odin
 +++ b/ps2/interp_call.odin
-@@ -141,0 +142 @@ interp_enter :: proc(entry: u32) {
+@@ -162,0 +163 @@ interp_enter :: proc(entry: u32) {
 +	cpu.interp_calls += 1
 diff --git a/ps2/iop/mcraw.odin b/ps2/iop/mcraw.odin
-index 21ca7b197ce7086d0fca4e2a08d77d77ef47cf09..55f66758a50e4cef31036da37080ef8f4effdf43 100644
+index 850cf585dc1d430ee8dab96c3eadd17d8bd55096..3d7285b784a529c3c20d718b4f29432b9bab3f98 100644
 --- a/ps2/iop/mcraw.odin
 +++ b/ps2/iop/mcraw.odin
-@@ -29,0 +30 @@ import "ps:core"
+@@ -37,0 +38 @@ import "ps:core"
 +import cpu "../cpu"
-@@ -188,0 +190,2 @@ mcraw_flush :: proc(port: int) {
+@@ -230,0 +232,2 @@ mcraw_flush :: proc(port: int) {
 +	t := cpu.prof_start()
 +	defer cpu.prof_end(.CARD, t)
 diff --git a/ps2/iop/mcserv.odin b/ps2/iop/mcserv.odin
-index ef39b866bd7572a6e07753760abc8eefe319ae7c..5994b6460d06bea3074cd4a734b3dabef52217ec 100644
+index b83bc96d5c70430d067af0549f4f6ba96841631b..3e841964698b7deeb4a42520997b532f08d2f46e 100644
 --- a/ps2/iop/mcserv.odin
 +++ b/ps2/iop/mcserv.odin
-@@ -239,0 +240,2 @@ mc_write_host :: proc(port: u32, guest: string) {
+@@ -291,0 +292,2 @@ mc_write_host :: proc(port: u32, guest: string) {
 +		t := cpu.prof_start()
 +		defer cpu.prof_end(.CARD, t)
 diff --git a/ps2/iop/sif.odin b/ps2/iop/sif.odin
-index 77aaccbe5036e3cfa3e276a49efd7d48e8d6ef76..e3d95d10b910555024c67f4d56917b02f8c097f3 100644
+index a490033c966b8d4435884505ebcfa63c4ef871ee..506b45bf1fd42531da2852efbbeb6cd2400cbf54 100644
 --- a/ps2/iop/sif.odin
 +++ b/ps2/iop/sif.odin
-@@ -892,0 +893,2 @@ disc_file_read :: proc(file: Disc_File, pos: i64, buf: []u8, spin := true) -> in
+@@ -1114,0 +1115,2 @@ disc_file_read :: proc(file: Disc_File, pos: i64, buf: []u8, spin := true) -> in
 +	t := cpu.prof_start()
 +	defer cpu.prof_end(.DISC, t)
-@@ -1111,0 +1114,2 @@ disc_sectors :: proc(lsn: u32, buf: []u8) {
+@@ -1347,0 +1350,2 @@ disc_sectors :: proc(lsn: u32, buf: []u8) {
 +	t := cpu.prof_start()
 +	defer cpu.prof_end(.DISC, t)
 diff --git a/ps2/vu/capture.odin b/ps2/vu/capture.odin
-index faccac7a27efa0092f9d6df0d84455eaf5c21df2..a9aea58a1d83cdeb6e77977ff9f2d3fbada18bc3 100644
+index 188f2fe6a19c41005824c883e530c373b1be27ad..55e17ecb76c43124a0a28a8f98f634a71c9cbc65 100644
 --- a/ps2/vu/capture.odin
 +++ b/ps2/vu/capture.odin
 @@ -202,0 +203,4 @@ capture_of :: #force_inline proc(v: ^Vu) -> ^Capture {
@@ -118,5 +125,5 @@ index faccac7a27efa0092f9d6df0d84455eaf5c21df2..a9aea58a1d83cdeb6e77977ff9f2d3fb
 +// take over because no compiled program runs there, for a port's log.
 +vu_missed: [2]u64
 +
-@@ -212,0 +217 @@ vu_capture :: proc(v: ^Vu, addr: u32, left: ^Vu_Program = nil) {
+@@ -214,0 +219 @@ vu_capture :: #force_inline proc(v: ^Vu, addr: u32, left: ^Vu_Program = nil) {
 +		vu_missed[c.unit] += 1

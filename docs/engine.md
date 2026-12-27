@@ -83,7 +83,7 @@ SLPM_654.05
 
 The current generation step emits:
 
-- 8,684 recompiled functions;
+- 8,672 recompiled functions;
 - 15 generated packages; and
 - approximately 31.57 MiB of generated source in 17 files.
 
@@ -204,27 +204,29 @@ texture again, and split the draw stream. A steady movie frame consequently
 recorded 1,120 uploads, 1,120 decodes, 1,121 draws, and 3,364 global barriers.
 It ran at roughly 44-49 FPS and reduced adaptive audio speed to 74-82%.
 
-At scales 1x through 3x, complete uploads to the observed Sofdec scratch texture
-(PSMCT32, base pointer 13456, buffer width 1, 16x16 pixels) now retain
-immutable pixels in the slot's upload ring for the immediately following,
-non-overlapping textured draw. Consecutive replacements can then share one
-draw batch; only the last upload is committed to local memory before another
-consumer or the frame boundary. A broader complete-upload guard also admitted
-ordinary gameplay textures and correlated with transformation hitches and
-audio underruns, so every other destination, format, size, render-to-texture,
-partial, paletted, mipmapped, or overlapping transfer keeps the generic
-device-local path. The movie workload falls to two draws, one final upload,
-no texture-decode dispatch, and six global barriers per frame.
+Complete uploads to the observed Sofdec scratch texture (PSMCT32, base pointer
+13456, buffer width 1, 16x16 pixels) that the next draw samples now skip local
+memory. The framework patch
+[`0001-batch-vulkan-video-tiles.patch`](../patches/ps-recomp/0001-batch-vulkan-video-tiles.patch)
+copies each tile from the slot's upload ring into fresh space in the
+framework's decoded-texture cache, where the draw's ordinary texture lookup
+finds it. The copies depend on nothing queued, so consecutive tiles share one
+render pass; only the last upload is committed to local memory, before another
+consumer or the frame boundary. The patch changes no shader. Every other
+destination, format, size, render-to-texture, partial, paletted, mipmapped, or
+overlapping transfer keeps the generic path.
 
-The scale-1 Vulkan output at movie frame 1500 is pixel-identical to both the
-unbatched Vulkan path and the software GS. The focused hardware-GS regression
-also compares unique replacement tiles bit for bit at scales 1x through 3x.
-At the odd 3x scale, raster interpolation can place a 1:1 sprite coordinate
-just below its integer texel boundary, so the direct-upload nearest sampler
-applies a bias far smaller than one GS UV fixed-point step before flooring.
-The optimized 3x + FSR 1 movie interval ending at frame 1500 holds 59.9 FPS,
-5.19 ms average work, 8.24 ms p95, 0.21 ms presentation, 100% audio speed,
-and zero active-movie dry or dropped audio batches.
+The current framework still needs this patch. Without it, a movie frame takes
+a steady 21.2 ms of work (about 47 FPS) on an RTX 5070; with it, 3.6 ms. The
+previous framework and patch took 4.5 ms.
+
+At odd scales, raster interpolation can place a 1:1 sprite coordinate just
+below its integer texel boundary, where nearest sampling takes the texel
+before. The patch moves a tile's texture coordinates by far less than one GS UV
+fixed-point step to prevent it. The framework's hardware-GS regression compares
+replacement tiles with the software GS bit for bit at scales 1x through 3x.
+Movie output at ten frames between 1210 and 1800 is also pixel-identical to
+the previous framework's at 1x and 3x.
 
 The host estimates sustained emulation speed over disjoint four-field groups
 and feeds it to the existing cubic audio resampler. A single moderately slow

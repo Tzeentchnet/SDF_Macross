@@ -46,7 +46,7 @@ Clone this repository, then run setup from PowerShell in its root:
 validates disc size and structure, the boot target, and the executable's size,
 format, and SHA-1.
 
-On first installation, setup downloads Odin `dev-2026-10` and verifies the
+On first installation, setup downloads Odin `dev-2026-12` and verifies the
 archive SHA-256. It uses the framework commit in
 [recomp.lock.json](../recomp.lock.json), applies the ordered
 [framework patch series](../patches/ps-recomp/series), builds the recompiler,

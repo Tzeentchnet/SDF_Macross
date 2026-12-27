@@ -550,26 +550,26 @@ loc_install :: proc(tables: []Loc_Table, font_paths: []string, subtitles: bool, 
 
 @(private = "file")
 loc_font_pre_get :: proc() {
-	code := u16(cpu.state.r[5].d[0])
+	code := u16(cpu.reg(&cpu.state.r, 5).d[0])
 	if code in loc.font_glyph {return}
 	loc.font_pre_get()
 }
 
 @(private = "file")
 loc_font_get :: proc() {
-	code := u16(cpu.state.r[5].d[0])
+	code := u16(cpu.reg(&cpu.state.r, 5).d[0])
 	_, found := loc.font_glyph[code]
 	if !found {
 		loc.font_get()
 		return
 	}
-	size := u32(cpu.state.r[7].d[0])
+	size := u32(cpu.reg(&cpu.state.r, 7).d[0])
 	if size != 32 {
 		cpu.fatal("loc: runtime glyph %04x requested at unsupported size %d", code, size)
 	}
-	dst := u32(cpu.state.r[6].d[0])
+	dst := u32(cpu.reg(&cpu.state.r, 6).d[0])
 	assert(loc_font_copy(code, dst))
-	cpu.state.r[2].d[0] = 0
+	cpu.reg(&cpu.state.r, 2).d[0] = 0
 }
 
 // main(): the executable's strings are in RAM and nothing has shown yet.
@@ -668,11 +668,11 @@ loc_str_init :: proc() {
 
 @(private = "file")
 loc_str_get :: proc() {
-	table := u32(cpu.state.r[4].d[0])
-	index := u32(cpu.state.r[5].d[0])
+	table := u32(cpu.reg(&cpu.state.r, 4).d[0])
+	index := u32(cpu.reg(&cpu.state.r, 5).d[0])
 	if entry := loc_entry(table, index); entry != 0 {
 		if table < STR_ID_TABLES {entry += STR_ID}
-		cpu.state.r[2].d[0] = u64(entry)
+		cpu.reg(&cpu.state.r, 2).d[0] = u64(entry)
 		return
 	}
 	loc.str_get()
@@ -680,11 +680,11 @@ loc_str_get :: proc() {
 
 @(private = "file")
 loc_str_get_attr :: proc() {
-	table := u32(cpu.state.r[4].d[0])
-	index := u32(cpu.state.r[5].d[0])
+	table := u32(cpu.reg(&cpu.state.r, 4).d[0])
+	index := u32(cpu.reg(&cpu.state.r, 5).d[0])
 	if table < STR_ID_TABLES {
 		if entry := loc_entry(table, index); entry != 0 {
-			cpu.state.r[2].d[0] = u64(entry)
+			cpu.reg(&cpu.state.r, 2).d[0] = u64(entry)
 			return
 		}
 	}

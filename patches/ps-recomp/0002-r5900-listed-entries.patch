@@ -1,5 +1,5 @@
 diff --git a/recomp/r5900/gen.odin b/recomp/r5900/gen.odin
-index 57953ab24de8f9b8349ea19b59a03df7a0db12f8..53d064d1226115f1939f3ca5c6d255a6ac285ed4 100644
+index 2e24f9578af07e5ef3c81595943cd50762fafec5..e3be20e75a2a0b292b402f65ad99e6a09a015086 100644
 --- a/recomp/r5900/gen.odin
 +++ b/recomp/r5900/gen.odin
 @@ -22,0 +23,4 @@

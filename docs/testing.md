@@ -30,7 +30,7 @@ open at ([port/src/display.odin](../port/src/display.odin)) compile the port,
 so they need a finished setup, but no disc or GPU:
 
 ```powershell
-$Odin = ".tools\dev-2026-10\dist\odin.exe"
+$Odin = ".tools\dev-2026-12\dist\odin.exe"
 & $Odin test tests\runlog -collection:game=port -collection:ps=.deps\ps-recomp -define:ENV_PREFIX=MACROSS_ -use-separate-modules -out:.build\runlog_test.exe
 ```
 

@@ -1,16 +1,12 @@
 diff --git a/ps2/host/platform.odin b/ps2/host/platform.odin
-index aa4216ae66eb2d8792067d0e57657a6f74822c00..e287ea0f371da9165f441263db676604eb36de93 100644
+index 4e33eee729cf9d8485c93e126749dd98d0c7bad8..19af6c3e11fec90c14343d2d95e3c3c3fa1e34ca 100644
 --- a/ps2/host/platform.odin
 +++ b/ps2/host/platform.odin
-@@ -84,0 +85,5 @@ PRESS_FRAMES :: 6
+@@ -95,0 +96,5 @@ PRESS_FRAMES :: 6
 +// The size to open the window at, given the one it would open at; nil keeps
 +// that. For a port that tells Windows it is DPI-aware: SDL's sizes are then
 +// the monitor's own pixels, so an unchanged one is small on a scaled display.
 +window_fit: proc(w, h: i32) -> (i32, i32)
 +
-@@ -156,0 +162,2 @@ platform_init :: proc(title: cstring) -> bool {
-+	win_h: i32 = 480 * 2
-+	if window_fit != nil && !core.headless {win_w, win_h = window_fit(win_w, win_h)}
-@@ -158 +165 @@ platform_init :: proc(title: cstring) -> bool {
--		win_w, 480 * 2, flags)
-+		win_w, win_h, flags)
+@@ -111,0 +117 @@ window_make :: proc(title: cstring, vulkan: bool) -> ^sdl.Window {
++	if window_fit != nil && !core.headless {size.x, size.y = window_fit(size.x, size.y)}
