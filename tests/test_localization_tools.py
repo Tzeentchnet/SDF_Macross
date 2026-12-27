@@ -345,6 +345,8 @@ class RuntimeFontTests(unittest.TestCase):
         self.assertEqual(loc.font_characters(rows, "fr", True, True), ["é", "国"])
         self.assertTrue(loc.narrow_font_character("é"))
         self.assertTrue(loc.narrow_font_character("ї"))
+        for ch in "¡¿ª«º»":
+            self.assertTrue(loc.narrow_font_character(ch), ch)
         self.assertFalse(loc.narrow_font_character("国"))
         self.assertEqual(loc.assign_font_codes(["é", "国", "ї"]), [0xA2, 0x8540, 0xA3])
 

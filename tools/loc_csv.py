@@ -485,7 +485,7 @@ def narrow_font_character(ch: str) -> bool:
     return ord(ch) >= 0x80 and (
         "LATIN" in name
         or "CYRILLIC" in name
-        or ch in "\u00a1\u00bf"
+        or ch in "\u00a1\u00bf\u00aa\u00ab\u00ba\u00bb"  # Latin punctuation: ¡ ¿ ª « º »
     )
 
 
