@@ -81,6 +81,14 @@ For developers:
 - [Completed work](docs/completed-work.md)
 - [Remaining work](docs/TODO.md)
 
+## Acknowledgements
+
+Thank you to everyone who has improved this project with a pull request:
+
+- [ivoefcarvalho-netizen](https://github.com/ivoefcarvalho-netizen): European
+  Portuguese translation
+  ([#1](https://github.com/Tzeentchnet/SDF_Macross/pull/1))
+
 ## Legal
 
 You must supply your own copy of the game. Do not share the disc image, files
