@@ -95,10 +95,18 @@
     },
     {
       "id": "text", "label": "Text language", "group": "Text",
-      "help": "The story and menu text. English is an unreviewed translation.",
+      "help": "The story and menu text. Every translation is an unreviewed draft, and menus drawn as pictures stay as on the disc.",
       "choices": [
         { "label": "Japanese (as on the disc)", "set": { "loc": "\"\"", "lang": "\"\"" } },
-        { "label": "English", "set": { "loc": "\"multilingual-mt\"", "lang": "\"en\"" } }
+        { "label": "English", "set": { "loc": "\"multilingual-mt\"", "lang": "\"en\"" } },
+        { "label": "Spanish (Mexico)", "set": { "loc": "\"multilingual-mt\"", "lang": "\"es-MX\"" } },
+        { "label": "Portuguese (Brazil)", "set": { "loc": "\"multilingual-mt\"", "lang": "\"pt-BR\"" } },
+        { "label": "Portuguese (Portugal)", "set": { "loc": "\"multilingual-mt\"", "lang": "\"pt-PT\"" } },
+        { "label": "Chinese (Simplified)", "set": { "loc": "\"multilingual-mt\"", "lang": "\"zh-Hans\"" } },
+        { "label": "French", "set": { "loc": "\"multilingual-mt\"", "lang": "\"fr\"" } },
+        { "label": "German", "set": { "loc": "\"multilingual-mt\"", "lang": "\"de\"" } },
+        { "label": "Hungarian", "set": { "loc": "\"multilingual-mt\"", "lang": "\"hu\"" } },
+        { "label": "Ukrainian", "set": { "loc": "\"multilingual-mt\"", "lang": "\"uk\"" } }
       ],
       "defaults": { "loc": "\"\"", "lang": "\"\"" }
     },

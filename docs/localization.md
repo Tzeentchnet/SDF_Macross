@@ -57,6 +57,10 @@ Add a launcher label to
 language.it	Italian
 ```
 
+Add the same name and tag to the `Text language` choices in
+[recomplauncher.json](../recomplauncher.json), in the table's column order, so
+that RecompLauncher offers it too.
+
 For a fully human-authored column, that manifest row and an `it` column in
 `strings.csv` are sufficient for runtime discovery. To generate a machine
 draft, add the model mapping to `LOCALES` in

@@ -344,6 +344,14 @@ class RuntimeFontTests(unittest.TestCase):
                 self.assertEqual(custom, dict(zip(characters, loc.assign_font_codes(characters))),
                                  "rebuild the pack with tools/loc_csv.py font")
 
+    def test_recomplauncher_offers_every_language(self):
+        manifest = json.loads((ROOT / "recomplauncher.json").read_text(encoding="utf-8"))
+        text = next(item for item in manifest["settings"] if item["id"] == "text")
+        offered = [json.loads(choice["set"]["lang"]) for choice in text["choices"]
+                   if json.loads(choice["set"]["loc"]) == "multilingual-mt"]
+        columns, _ = loc.read_table(ROOT / "localization" / "multilingual-mt" / "strings.csv")
+        self.assertEqual(offered, loc.languages(columns))
+
     def test_shipped_letters_stand_on_the_games_baseline(self):
         def rows(lang, ch):
             path = ROOT / "localization" / "multilingual-mt" / "languages" / lang / "font.bin"
