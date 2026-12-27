@@ -83,5 +83,9 @@ contains only unfinished work.
   compatibility where required.
 - [ ] Translate texture-based title cards, logos, and menu art through a
   separate, legally clean art pipeline.
+- [ ] Thicken the font packs' letters to match the game's own, which have
+  heavier strokes: accented letters look thin beside them. A heavier Noto
+  Sans instance (`--variation Medium` or `SemiBold`) is the first thing to
+  try; compare it in the game before rebuilding every pack.
 - [ ] Test all subtitle attributes and determine the behavior of record
   attributes `2` and `3`.
