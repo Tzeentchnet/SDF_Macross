@@ -126,8 +126,8 @@ function Get-Framework {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $FrameworkPath) |
         Out-Null
     if ($Launcher -and (Test-Path -LiteralPath (Join-Path $FrameworkPath ".git"))) {
-        # A new release may pin a new framework commit. Do what the README
-        # asks of a developer: remove the stale checkout so it is cloned again.
+        # A new release may pin a new framework commit. Do what
+        # docs\building.md asks of a developer: remove the stale checkout so it is cloned again.
         $head = Invoke-FrameworkGit -Arguments @("-C", $FrameworkPath, "rev-parse", "--verify", "HEAD^{commit}")
         if ($head.ExitCode -ne 0 -or $head.StdOut.Trim() -ne $Lock.framework.commit) {
             Write-Host "Replacing the framework checkout for the pinned commit $($Lock.framework.commit)"

@@ -15,8 +15,14 @@ original executable SHA-256:
 5e51cf5ecb8f344ccab90f7d99df04ff050fadba025579e4369c4abe0ebe75a1
 ```
 
-The release project will ship the project-created multilingual translation CSV
-and runtime translation functions. Release packaging excludes the raw
+The release includes the project-created multilingual translation CSV and
+runtime translation functions for eight languages, all unreviewed machine
+drafts; see [Included mods](#included-mods). One table can offer several
+language choices. Runtime glyph packs add Latin diacritics, Simplified Chinese
+and Ukrainian characters without recompiling, and language-scoped file
+overlays can replace stage-title art. None of this modifies the disc image.
+
+Release packaging excludes the raw
 publisher export, its original Japanese source column, optional third-party
 imports, and functional publisher-derived overlays unless they are separately
 cleared for release. The low-resolution screenshots in `docs\images` are
@@ -62,7 +68,7 @@ changes and do not require recompiling the game.
 
 ### 2. Export the private source table
 
-Complete [setup](../README.md#build), then export the Japanese table from a
+Complete [setup](installation.md#from-source), then export the Japanese table from a
 matching original disc:
 
 ```powershell
@@ -189,7 +195,7 @@ automated checks are documented in [Testing](testing.md).
 
 ## Choosing options
 
-After [setup](../README.md#build), start `.\port\macross-recomp.exe` from the
+After [setup](installation.md#from-source), start `.\port\macross-recomp.exe` from the
 repository root. The launcher offers Japanese disc text, installed
 localization mods, an independent project-authored English system-message
 overlay, radio subtitles, Vulkan or software rendering, internal resolution,
