@@ -120,7 +120,7 @@ python .\tools\loc_csv.py font `
   .\.local\translations\multilingual-with-it.csv `
   --lang it `
   --font .\.local\fonts\noto-ofl\NotoSans-VF.ttf `
-  --variation Regular `
+  --variation SemiBold `
   -o .\localization\multilingual-mt\languages\it\font.bin
 
 python .\tools\loc_csv.py check `
@@ -404,6 +404,7 @@ python .\tools\loc_csv.py font `
   .\localization\multilingual-mt\strings.csv `
   --lang fr `
   --font .\.local\fonts\noto-ofl\NotoSans-VF.ttf `
+  --variation SemiBold `
   -o .\localization\multilingual-mt\languages\fr\font.bin
 
 python .\tools\loc_csv.py check `
@@ -414,9 +415,10 @@ python .\tools\loc_csv.py check `
 ```
 
 Noto Sans and Noto Sans SC are available under the SIL Open Font License 1.1.
-Use Noto Sans for the Latin and Ukrainian locales. For `zh-Hans`, use Noto
-Sans SC and add `--override-cjk` so even characters that CP932 can encode use
-Simplified Chinese glyph forms instead of Japanese forms. The Noto Sans SC
+Use Noto Sans for the Latin and Ukrainian locales, with `--variation SemiBold`:
+its default weight looks thin beside the game's own letters. For `zh-Hans`, use
+Noto Sans SC and add `--override-cjk` so even characters that CP932 can encode
+use Simplified Chinese glyph forms instead of Japanese forms. The Noto Sans SC
 variable font defaults to its Thin instance, so pass `--variation Regular`
 when building that pack. Keep the OFL text with any redistributed font
 assets. A pack is deterministic for its table and contains only needed
