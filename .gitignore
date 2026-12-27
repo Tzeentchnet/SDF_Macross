@@ -7,7 +7,7 @@
 /localization/en-fan/strings.csv
 /localization/multilingual-mt/*.mt-cache.json
 /localization/multilingual-mt/titles*.tsv
-/localization/multilingual-mt/languages/
+/localization/multilingual-mt/languages/*/*
 /localization/multilingual-mt/reference/
 /localization/multilingual-mt/tim2/
 /port/src/rec/
@@ -19,6 +19,8 @@ __pycache__/
 *.pyc
 *.iso
 *.bin
+# The font packs ship; the files/ overlays beside them hold game data.
+!/localization/multilingual-mt/languages/*/font.bin
 *.elf
 *.map
 /SDF_Macross.exe

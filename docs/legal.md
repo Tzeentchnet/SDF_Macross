@@ -19,6 +19,7 @@ Setup and the tools write these to ignored paths.
 - The project's sources and scripts.
 - The project-created multilingual translation CSV, the runtime translation
   functions, and the 47-string `en-system` table.
+- Runtime font packs with glyphs drawn from Noto Sans and Noto Sans SC.
 
 [Included mods](localization.md#included-mods) says which language tables are
 which.
@@ -29,6 +30,12 @@ which.
   framework; this repository includes the corresponding
   [LICENSE](../LICENSE). It does not grant permission to redistribute
   publisher assets.
+- The font packs are under the SIL Open Font License 1.1, not the GPL. The
+  license is in
+  [NotoSans-OFL.txt](../localization/multilingual-mt/NotoSans-OFL.txt) for
+  every language but Simplified Chinese, and in
+  [NotoSansSC-OFL.txt](../localization/multilingual-mt/NotoSansSC-OFL.txt)
+  for that one.
 - The third-party translation project is invoked from an external checkout
   because its pinned revision does not declare a license.
 - Reverse-engineering notes describe formats and interoperability findings;

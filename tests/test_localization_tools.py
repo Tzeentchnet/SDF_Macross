@@ -330,6 +330,20 @@ class RuntimeFontTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "record count"):
             loc.parse_font_pack(font_pack([(0x00E9, 0x8540, 0, 1)])[:-1])
 
+    def test_shipped_font_packs_match_the_release_table(self):
+        mod = ROOT / "localization" / "multilingual-mt"
+        columns, rows = loc.read_table(mod / "strings.csv")
+        for lang in loc.languages(columns):
+            with self.subTest(lang=lang):
+                characters = loc.font_characters(rows, lang, True, lang == "zh-Hans")
+                if not characters:
+                    continue
+                path = mod / "languages" / lang / "font.bin"
+                self.assertTrue(path.is_file(), f"{lang} needs {path.relative_to(ROOT)}")
+                custom, _ = loc.load_font_packs([path])
+                self.assertEqual(custom, dict(zip(characters, loc.assign_font_codes(characters))),
+                                 "rebuild the pack with tools/loc_csv.py font")
+
     def test_glyph_packing_and_character_selection(self):
         pixels = bytearray(32 * 32)
         pixels[1] = 255

@@ -22,9 +22,12 @@ language choices. Runtime glyph packs add Latin diacritics, Simplified Chinese
 and Ukrainian characters without recompiling, and language-scoped file
 overlays can replace stage-title art. None of this modifies the disc image.
 
-Release packaging excludes the raw
-publisher export, its original Japanese source column, optional third-party
-imports, and functional publisher-derived overlays unless they are separately
+The release also carries each language's `font.bin`, built from Noto Sans or
+Noto Sans SC; their license is beside the table as
+[NotoSans-OFL.txt](../localization/multilingual-mt/NotoSans-OFL.txt) and
+[NotoSansSC-OFL.txt](../localization/multilingual-mt/NotoSansSC-OFL.txt).
+Release packaging excludes the raw publisher export, its original Japanese
+source column, optional third-party imports, and functional publisher-derived overlays unless they are separately
 cleared for release. The low-resolution screenshots in `docs\images` are
 documentation examples, not reusable source textures or game assets.
 
@@ -403,10 +406,13 @@ Simplified Chinese glyph forms instead of Japanese forms. The Noto Sans SC
 variable font defaults to its Thin instance, so pass `--variation Regular`
 when building that pack. Keep the OFL text with any redistributed font
 assets. A pack is deterministic for its table and contains only needed
-characters. Latin and Cyrillic glyphs use 67 audited one-byte codes so the
-game gives them its normal narrow advance; CJK and other glyphs use 2,820
-reserved two-byte codes. Generation fails rather than silently exceeding
-either pool or using a missing font glyph.
+characters. The packs are committed so that releases include them: rebuild a
+language's pack whenever its column gains or loses a character, or the
+localization tests fail. Latin and Cyrillic letters and the punctuation
+`¡ ¿ ª « º »` use 67 audited one-byte codes so the game gives them its normal
+narrow advance; CJK and other glyphs use 2,820 reserved two-byte codes.
+Generation fails rather than silently exceeding either pool or using a missing
+font glyph.
 
 ## Localized stage-title art
 
