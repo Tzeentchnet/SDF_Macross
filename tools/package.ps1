@@ -5,7 +5,7 @@
 # SDF_Macross.exe (built here from app\) at its top. No game files and no
 # generated code: SDF_Macross.exe recompiles the game from the player's disc
 # with tools\setup.ps1 on first start. Attach the zip to the GitHub release
-# tagged v<version>.
+# tagged v<version>. Works in Windows PowerShell 5.1 and PowerShell 7.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
@@ -18,6 +18,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $PSScriptRoot
+# For Invoke-FrameworkGit. Git reports progress on stderr, and redirecting it
+# (2>$null, 2>&1) makes Windows PowerShell 5.1 stop at the first line.
+. (Join-Path $PSScriptRoot "framework-patches.ps1")
 $Version = $Version.TrimStart("v")
 if ($Version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') {
     throw "Version must look like 1.2.0 or 1.2.0-beta.1: $Version"
@@ -35,8 +38,8 @@ New-Item -ItemType Directory -Force -Path $Stage | Out-Null
 $Zip = Join-Path $OutDir "SDF_Macross-v$Version-Windows-x64.zip"
 if (Test-Path -LiteralPath $Zip) { Remove-Item -LiteralPath $Zip -Force }
 
-& git -C $Root cat-file -e "${Ref}:recomplauncher.json" 2>$null
-if ($LASTEXITCODE -ne 0) {
+$result = Invoke-FrameworkGit -Arguments @("-C", $Root, "cat-file", "-e", "${Ref}:recomplauncher.json")
+if ($result.ExitCode -ne 0) {
     throw "recomplauncher.json is not committed at $Ref; every release must carry it."
 }
 & git -C $Root archive --format=zip --output $Zip $Ref
@@ -44,8 +47,12 @@ if ($LASTEXITCODE -ne 0) { throw "git archive failed with exit code $LASTEXITCOD
 
 # Build the program from the same committed tree, not the working copy.
 $Source = Join-Path $Stage "src"
-& git -C $Root worktree add --detach $Source $Ref 2>&1 | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "git worktree add failed with exit code $LASTEXITCODE" }
+# --force: a run that was cut short leaves the worktree registered, though its
+# folder is deleted above.
+$result = Invoke-FrameworkGit -Arguments @("-C", $Root, "worktree", "add", "--force", "--detach", $Source, $Ref)
+if ($result.ExitCode -ne 0) {
+    throw "git worktree add failed with exit code $($result.ExitCode)$(Get-FrameworkGitError $result)"
+}
 try {
     $Program = Join-Path $Stage "SDF_Macross.exe"
     $Commit = (& git -C $Source rev-parse --short=12 HEAD).Trim()
@@ -56,7 +63,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Building SDF_Macross.exe failed with exit code $LASTEXITCODE" }
 }
 finally {
-    & git -C $Root worktree remove --force $Source 2>&1 | Out-Null
+    $result = Invoke-FrameworkGit -Arguments @("-C", $Root, "worktree", "remove", "--force", $Source)
+    if ($result.ExitCode -ne 0) {
+        Write-Warning "git worktree remove failed$(Get-FrameworkGitError $result)"
+    }
 }
 
 Add-Type -AssemblyName System.IO.Compression

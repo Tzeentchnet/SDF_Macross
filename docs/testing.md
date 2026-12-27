@@ -12,12 +12,15 @@ python -m unittest tests.test_disc_image tests.test_inspect_game tests.test_mrg 
 .\tests\test_setup_verify.ps1
 .\tests\test_smoke_contract.ps1
 .\tests\test_framework_patches.ps1
+.\tests\test_package.ps1
 ```
 
 The disassembler's real-Capstone integration test is skipped if Capstone is
 unavailable; localization's isolated Odin codec test is skipped if Odin is
-unavailable. The patch tests use synthetic Git fixtures. The PowerShell
-contract tests do not require a disc or GPU.
+unavailable. The patch tests use synthetic Git fixtures. The packaging test
+builds release zips from a small repository in the temporary folder, and is
+skipped if Odin is unavailable. The PowerShell tests do not require a disc or
+GPU; run them in both Windows PowerShell 5.1 and PowerShell 7.
 
 ## Run log and window size tests
 
