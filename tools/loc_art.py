@@ -13,7 +13,6 @@ import argparse
 import csv
 import json
 import os
-import re
 import struct
 import subprocess
 import tempfile
@@ -26,6 +25,8 @@ import mrg
 LOCALES = ("en", "es-MX", "pt-BR", "zh-Hans", "fr", "de", "hu", "uk")
 WIDTH = 512
 HEIGHT = 128
+# The game draws rows 0-60 as the title and rows 61-107 as the stage label.
+TITLE_HEIGHT = 60
 IMAGE_SIZE = WIDTH * HEIGHT // 2
 PALETTE_COLORS = 16
 PSMT4 = 4
@@ -388,7 +389,7 @@ def fit_title_font(
     stroke: int,
     variation: str | None = None,
     available_width: int = WIDTH - 32,
-    available_height: int = HEIGHT - 16,
+    available_height: int = TITLE_HEIGHT - 8,
 ):
     Image, ImageDraw, ImageFont = require_pillow()
     probe = Image.new("L", (WIDTH, HEIGHT), 0)
@@ -407,6 +408,7 @@ def fit_title_font(
 
 
 def render_title_indices(
+    source: bytes,
     text: str,
     font_path: Path,
     face_index: int = 0,
@@ -414,72 +416,25 @@ def render_title_indices(
     minimum: int = 14,
     stroke: int = 0,
     variation: str | None = None,
-    subtitle: str = "",
 ) -> bytes:
+    """Redraw the title cell of the source indices; the stage label below it stays."""
     Image, ImageDraw, _ = require_pillow()
     text = text.replace("\\n", "\n")
-    image = Image.new("L", (WIDTH, HEIGHT), 0)
+    image = Image.new("L", (WIDTH, TITLE_HEIGHT), 0)
     draw = ImageDraw.Draw(image)
-    if subtitle:
-        title_height = 78
-        font, spacing, bounds = fit_title_font(
-            text,
-            font_path,
-            face_index,
-            maximum,
-            minimum,
-            stroke,
-            variation,
-            available_height=title_height - 8,
-        )
-    else:
-        title_height = HEIGHT
-        font, spacing, bounds = fit_title_font(
-            text, font_path, face_index, maximum, minimum, stroke, variation
-        )
+    font, spacing, bounds = fit_title_font(
+        text, font_path, face_index, maximum, minimum, stroke, variation
+    )
     width, height = bounds[2] - bounds[0], bounds[3] - bounds[1]
-    x = (WIDTH - width) / 2 - bounds[0]
-    y = (title_height - height) / 2 - bounds[1]
+    # Pillow loses the top row of the glyphs at a negative half-pixel offset.
+    x = (WIDTH - width) // 2 - bounds[0]
+    y = (TITLE_HEIGHT - height) // 2 - bounds[1]
     draw.multiline_text(
         (x, y), text, font=font, fill=255, spacing=spacing,
         align="center", stroke_width=stroke, stroke_fill=255,
     )
-    if subtitle:
-        subtitle_font, subtitle_spacing, subtitle_bounds = fit_title_font(
-            subtitle,
-            font_path,
-            face_index,
-            min(22, maximum),
-            min(12, minimum),
-            stroke,
-            variation,
-            available_height=30,
-        )
-        subtitle_width = subtitle_bounds[2] - subtitle_bounds[0]
-        subtitle_x = (WIDTH - subtitle_width) / 2 - subtitle_bounds[0]
-        subtitle_y = 91 - subtitle_bounds[1]
-        draw.text(
-            (subtitle_x, subtitle_y),
-            subtitle,
-            font=subtitle_font,
-            fill=255,
-            stroke_width=stroke,
-            stroke_fill=255,
-        )
-    return bytes(min(15, (value + 8) // 17) for value in image.tobytes())
-
-
-def stage_label(name: str) -> str:
-    upper = name.upper()
-    match = re.fullmatch(r"SBTTL_MV([0-9]{2})\.CMP", upper)
-    if match:
-        return f"STAGE:A-{match.group(1)}"
-    match = re.fullmatch(r"SBTTL_TV([0-9]{2})\.CMP", upper)
-    if match:
-        return f"STAGE:P-{match.group(1)}"
-    if upper == "SBTTL_TU00.CMP":
-        return "STAGE:00"
-    raise ValueError(f"{name}: cannot derive stage label")
+    title = bytes(min(15, (value + 8) // 17) for value in image.tobytes())
+    return title + source[len(title):]
 
 
 def replace_title_image(data: bytes, indices: bytes, low_nibble_first: bool = True) -> bytes:
@@ -1100,9 +1055,13 @@ def cmd_render(args: argparse.Namespace) -> int:
             try:
                 original_path = source_tim2(args.source, name)
                 original = original_path.read_bytes()
-                parse_title_tim2(original, original_path)
+                layout = parse_title_tim2(original, original_path)
             except (OSError, ValueError) as exc:
                 raise SystemExit(str(exc)) from exc
+            start = layout["image_offset"]
+            source = decode_indices(
+                original[start:start + layout["image_size"]], not args.high_nibble_first
+            )
             for locale in locales:
                 text = row.get(locale, "").strip()
                 if not text:
@@ -1112,6 +1071,7 @@ def cmd_render(args: argparse.Namespace) -> int:
                 variation = variations.get(locale, variations.get("all"))
                 try:
                     indices = render_title_indices(
+                        source,
                         text,
                         font_path,
                         face,
@@ -1119,7 +1079,6 @@ def cmd_render(args: argparse.Namespace) -> int:
                         args.min_size,
                         args.stroke,
                         variation,
-                        stage_label(name),
                     )
                     localized = replace_title_image(original, indices, not args.high_nibble_first)
                 except (OSError, ValueError) as exc:

@@ -484,12 +484,14 @@ python .\tools\loc_art.py render `
 
 The result lands at
 `languages\<locale>\files\JPN.CVM\SBTTL_*.CMP` and is selected at runtime.
-The original `STAGE:A-xx`, `STAGE:P-xx`, or `STAGE:00` footer is regenerated
-under each localized title. Blank title cells are skipped. References, source
-art, title tables, generated overlays, and publisher-derived translations are
-ignored local files and must not be committed. The separate `render-ui`
-workflow below handles the known memory-card, main-menu, and stage-select
-atlases; other texture-driven UI still needs format-specific analysis.
+The game draws each card from two fixed cells: the title from the top 60 rows
+and the `STAGE:A-xx`, `STAGE:P-xx`, or `STAGE:00` label from the rows below.
+Only the title cell is redrawn; the label keeps its original art. Blank title
+cells are skipped. References, source art, title tables, generated overlays,
+and publisher-derived translations are ignored local files and must not be
+committed. The separate `render-ui` workflow below handles the known
+memory-card, main-menu, and stage-select atlases; other texture-driven UI
+still needs format-specific analysis.
 
 ## Mod tables and file overlays
 
@@ -589,12 +591,14 @@ wins for the same asset. Later included mods can replace earlier files.
 
 The overlay validates the image, directory metadata, file extents, and
 replacement sizes before installing its read hook. Replacements can fit in
-place or move to verified unallocated zero sectors inside or immediately
+place, move to the sectors that smaller replacements in the same CVM leave
+over, or move to verified unallocated zero sectors inside or immediately
 after a CVM. It serves replacement bytes and updated directory/volume fields
 on reads, including both byte orders where applicable; it never rewrites the
 source image. Missing files, unsafe overlaps, insufficient verified space,
-or other preparation errors fail the whole installation rather than leaving a
-partial overlay. Keep replacement files unchanged while the game is running.
+or other preparation errors fail the whole installation rather than leaving
+a partial overlay. Keep replacement files unchanged while the game is
+running.
 
 Synthetic runtime tests exercise table loading, attribute preservation,
 settings, discovery, include-language fallback, runtime font parsing and

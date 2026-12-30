@@ -597,6 +597,24 @@ class StageTitleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported stage-title"):
             loc_art.parse_title_tim2(bytes(malformed))
 
+    def test_title_text_stays_in_its_cell_and_keeps_the_stage_label(self):
+        _, _, ImageFont = loc_art.require_pillow()
+        source = bytes([7]) * (512 * 128)
+        with tempfile.TemporaryDirectory() as temporary_name:
+            font_path = Path(temporary_name) / "font.ttf"
+            font_path.write_bytes(ImageFont.load_default(20).font_bytes)
+            for size in range(24, 53):
+                font, _, bounds = loc_art.fit_title_font("Ping Pong", font_path, 0, size, 14, 0)
+                indices = loc_art.render_title_indices(source, "Ping Pong", font_path, maximum=size)
+                self.assertEqual(len(indices), len(source))
+                # The game draws the title from rows 0-60 and the stage label from the rows below.
+                self.assertEqual(indices[60 * 512:], source[60 * 512:])
+                rows = [y for y in range(60) if any(indices[y * 512:(y + 1) * 512])]
+                self.assertGreaterEqual(rows[0], 3)
+                self.assertLessEqual(rows[-1], 56)
+                self.assertEqual(rows[-1] - rows[0] + 1, bounds[3] - bounds[1],
+                                 f"the title lost a row at size {font.size}")
+
     def test_psmt8_palette_and_nested_mrg_round_trip(self):
         original = indexed_tim2_8()
         layout = loc_art.parse_indexed_tim2(original)
@@ -770,11 +788,6 @@ class StageTitleTests(unittest.TestCase):
             self.assertFalse(destination.exists())
 
     def test_assignment_validation(self):
-        self.assertEqual(loc_art.stage_label("SBTTL_MV08.CMP"), "STAGE:A-08")
-        self.assertEqual(loc_art.stage_label("sbttl_tv12.cmp"), "STAGE:P-12")
-        self.assertEqual(loc_art.stage_label("SBTTL_TU00.CMP"), "STAGE:00")
-        with self.assertRaisesRegex(ValueError, "cannot derive"):
-            loc_art.stage_label("SBTTL_OTHER.CMP")
         self.assertEqual(
             loc_art.assignment(["all=font.ttf", "en=en.ttf", "uk=uk.ttf"], "--font"),
             {"all": "font.ttf", "en": "en.ttf", "uk": "uk.ttf"},
