@@ -230,7 +230,7 @@ behavior still needs broader validation. F11 toggles fullscreen in-game.
 |---|---|
 | `en-system` | 47 project-authored English executable-system messages, including memory-card, installation, calibration, and dialog text. The launcher can overlay these messages independently on any text language. |
 | `en-fan` | A checked-in manifest for a player-supplied `localization\en-fan\strings.csv`. English system messages are selected independently in the launcher. |
-| `multilingual-mt` | The release localization mod for English, Mexican Spanish, Brazilian Portuguese, European Portuguese, Simplified Chinese, French, German, Hungarian, and Ukrainian. Its project-created `strings.csv`, runtime translation functions, and font packs ship with the release. All nine columns are unreviewed machine drafts. European Portuguese is an AI translation contributed in [pull request #1](https://github.com/Tzeentchnet/SDF_Macross/pull/1); it has no localized menu or stage-title art. |
+| `multilingual-mt` | The release localization mod for English, Mexican Spanish, Brazilian Portuguese, European Portuguese, Simplified Chinese, French, German, Hungarian, and Ukrainian. Its project-created `strings.csv`, runtime translation functions, and font packs ship with the release. All nine columns are unreviewed machine drafts. European Portuguese is an AI translation contributed in [pull request #1](https://github.com/Tzeentchnet/SDF_Macross/pull/1). |
 
 Included mods are loaded first; later nonempty rows in the selected mod win.
 The independent `en-system` table loads after the selected text table when its
@@ -459,7 +459,7 @@ python .\tools\loc_art.py extract `
 The extraction writes reference PNGs, decompressed TIM2 sources, and
 `titles.tsv`. Transcribe each source title into its local `ja` column. The same
 offline model can draft title columns for every release language except
-`pt-PT`:
+`pt-PT`, whose column has to be written by hand:
 
 ```powershell
 python .\tools\loc_mt.py titles `
@@ -486,12 +486,14 @@ The result lands at
 `languages\<locale>\files\JPN.CVM\SBTTL_*.CMP` and is selected at runtime.
 The game draws each card from two fixed cells: the title from the top 60 rows
 and the `STAGE:A-xx`, `STAGE:P-xx`, or `STAGE:00` label from the rows below.
-Only the title cell is redrawn; the label keeps its original art. Blank title
-cells are skipped. References, source art, title tables, generated overlays,
-and publisher-derived translations are ignored local files and must not be
-committed. The separate `render-ui` workflow below handles the known
-memory-card, main-menu, and stage-select atlases; other texture-driven UI
-still needs format-specific analysis.
+Only the title cell is redrawn; the label keeps its original art. The title
+gets the same soft blue glow as the original art, drawn with the card's own
+16 colors, and stays 9 pixels clear of the cell edges so the glow is not cut
+off. Blank title cells are skipped. References, source art, title tables,
+generated overlays, and publisher-derived translations are ignored local files
+and must not be committed. The separate `render-ui` workflow below handles the
+known memory-card, main-menu, stage-select, and yes/no prompt atlases; other
+texture-driven UI still needs format-specific analysis.
 
 ## Mod tables and file overlays
 
@@ -550,16 +552,17 @@ identifiers, not display copy. The machine-translation tool always leaves
 their locale cells empty so the runtime preserves the original disc bytes.
 
 The UI renderer supports the indexed PSMT4 and PSMT8 TIM2 layouts used by the
-memory-card, main-menu, and stage-select atlases. The memory-card regions must
-be applied to the outer ISO's `CRSDAT.MRG` as well as the `CRSDAT.MRG` and
-`CRSDATAT.MRG` copies inside `JPN.CVM`; the startup selector reads the outer
-copy. Fixed regions are described by `localization\ui-layout.json`; translated
+memory-card, main-menu, stage-select, and yes/no prompt atlases. `RSLT.MRG`
+holds the prompt that confirms the carrier and the one that offers to save;
+both share its Yes and No labels. The memory-card regions must be applied to
+the outer ISO's `CRSDAT.MRG` as well as the `CRSDAT.MRG` and `CRSDATAT.MRG`
+copies inside `JPN.CVM`; the startup selector reads the outer copy. Fixed regions are described by `localization\ui-layout.json`; translated
 UI TSVs and rendered publisher assets remain ignored local files. The
 translation and optional override TSVs use an `id` column plus locale columns;
 nonempty override cells replace the machine draft for compact fixed regions.
 Manifest `clear` regions remove pixels shared with adjacent sprites before
 localized text is rendered.
-Render the overlays for every release language except `pt-PT` with:
+Render the overlays for every language column in the table with:
 
 ```powershell
 python .\tools\loc_art.py render-ui `

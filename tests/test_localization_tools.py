@@ -597,23 +597,35 @@ class StageTitleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported stage-title"):
             loc_art.parse_title_tim2(bytes(malformed))
 
-    def test_title_text_stays_in_its_cell_and_keeps_the_stage_label(self):
+    def test_title_text_glows_inside_its_cell_and_keeps_the_stage_label(self):
         _, _, ImageFont = loc_art.require_pillow()
         source = bytes([7]) * (512 * 128)
+        # Like the game's title palettes: a faint-to-strong blue, then blue to white.
+        palette = [(0, 0, 0, 0)] + [(0, 127, 252, 16 * step) for step in range(1, 8)]
+        palette += [(32 * step, 127 + 16 * step, 252, 112 + 18 * step) for step in range(1, 8)]
+        palette += [(255, 255, 255, 255)]
+        self.assertEqual(loc_art.title_glow_index(palette, 0, 0), 0)
+        self.assertIn(loc_art.title_glow_index(palette, 0, 80), range(1, 8))
+        self.assertEqual(loc_art.title_glow_index(palette, 255, 255), 15)
         with tempfile.TemporaryDirectory() as temporary_name:
             font_path = Path(temporary_name) / "font.ttf"
             font_path.write_bytes(ImageFont.load_default(20).font_bytes)
             for size in range(24, 53):
                 font, _, bounds = loc_art.fit_title_font("Ping Pong", font_path, 0, size, 14, 0)
-                indices = loc_art.render_title_indices(source, "Ping Pong", font_path, maximum=size)
+                indices = loc_art.render_title_indices(
+                    source, palette, "Ping Pong", font_path, maximum=size)
                 self.assertEqual(len(indices), len(source))
                 # The game draws the title from rows 0-60 and the stage label from the rows below.
                 self.assertEqual(indices[60 * 512:], source[60 * 512:])
-                rows = [y for y in range(60) if any(indices[y * 512:(y + 1) * 512])]
-                self.assertGreaterEqual(rows[0], 3)
-                self.assertLessEqual(rows[-1], 56)
+                lines = [indices[y * 512:(y + 1) * 512] for y in range(60)]
+                rows = [y for y, line in enumerate(lines) if any(value > 7 for value in line)]
+                self.assertGreaterEqual(rows[0], 9)
+                self.assertLessEqual(rows[-1], 50)
                 self.assertEqual(rows[-1] - rows[0] + 1, bounds[3] - bounds[1],
                                  f"the title lost a row at size {font.size}")
+                # The glow reaches past the text and is gone before the edge of the cell.
+                self.assertTrue(any(lines[rows[0] - 4]) and any(lines[rows[-1] + 4]))
+                self.assertFalse(any(lines[0]) or any(lines[59]))
 
     def test_psmt8_palette_and_nested_mrg_round_trip(self):
         original = indexed_tim2_8()
@@ -720,6 +732,21 @@ class StageTitleTests(unittest.TestCase):
         self.assertEqual(set(memory_assets), expected)
         regions = [memory_assets[key]["regions"] for key in expected]
         self.assertTrue(all(region_set == regions[0] for region_set in regions[1:]))
+
+    def test_prompt_boxes_match_the_game_texture_cells(self):
+        assets = loc_art.read_ui_manifest(ROOT / "localization" / "ui-layout.json")
+        asset = next(asset for asset in assets if asset["output"] == "RSLT.MRG")
+        self.assertEqual(asset["compression"], "none")
+        # BOOTDAT.CMP lists these cells as inclusive corners, such as (0,141)-(240,161).
+        self.assertEqual(
+            {region["id"]: (region["path"], region["box"]) for region in asset["regions"]},
+            {
+                "prompt_save": ([1], [8, 113, 241, 21]),
+                "prompt_prometheus": ([1], [0, 141, 241, 21]),
+                "prompt_yes": ([1], [65, 213, 65, 17]),
+                "prompt_no": ([1], [130, 213, 65, 17]),
+            },
+        )
 
     def test_ui_labels_keep_every_row_of_the_text(self):
         _, _, ImageFont = loc_art.require_pillow()

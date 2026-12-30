@@ -22,11 +22,17 @@ import loc_csv
 import mrg
 
 
-LOCALES = ("en", "es-MX", "pt-BR", "zh-Hans", "fr", "de", "hu", "uk")
+LOCALES = ("en", "es-MX", "pt-BR", "pt-PT", "zh-Hans", "fr", "de", "hu", "uk")
 WIDTH = 512
 HEIGHT = 128
 # The game draws rows 0-60 as the title and rows 61-107 as the stage label.
 TITLE_HEIGHT = 60
+# The original titles sit in a soft blue glow that fades out within nine pixels.
+TITLE_GLOW_COLOR = (0, 127, 252)
+TITLE_GLOW_BLUR = 4
+TITLE_GLOW_GAIN = 1.15
+TITLE_GLOW_LIMIT = 0.45
+TITLE_GLOW_MARGIN = 9
 IMAGE_SIZE = WIDTH * HEIGHT // 2
 PALETTE_COLORS = 16
 PSMT4 = 4
@@ -389,7 +395,7 @@ def fit_title_font(
     stroke: int,
     variation: str | None = None,
     available_width: int = WIDTH - 32,
-    available_height: int = TITLE_HEIGHT - 8,
+    available_height: int = TITLE_HEIGHT - 2 * TITLE_GLOW_MARGIN,
 ):
     Image, ImageDraw, ImageFont = require_pillow()
     probe = Image.new("L", (WIDTH, HEIGHT), 0)
@@ -407,8 +413,26 @@ def fit_title_font(
     raise ValueError(f"title does not fit at the minimum font size {minimum}")
 
 
+def title_glow_index(
+    palette: list[tuple[int, int, int, int]], coverage: int, spread: int
+) -> int:
+    """Return the palette entry closest to white text over its own blue glow."""
+    text = coverage / 255
+    glow = (1 - text) * min(TITLE_GLOW_LIMIT, TITLE_GLOW_GAIN * spread / 255)
+    target = [255 * text + channel * glow for channel in TITLE_GLOW_COLOR]
+    target.append(255 * (text + glow))
+
+    def distance(index: int) -> float:
+        *color, alpha = palette[index]
+        entry = [channel * alpha / 255 for channel in color] + [alpha]
+        return sum((have - want) ** 2 for have, want in zip(entry, target))
+
+    return min(range(len(palette)), key=distance)
+
+
 def render_title_indices(
     source: bytes,
+    palette: list[tuple[int, int, int, int]],
     text: str,
     font_path: Path,
     face_index: int = 0,
@@ -419,6 +443,8 @@ def render_title_indices(
 ) -> bytes:
     """Redraw the title cell of the source indices; the stage label below it stays."""
     Image, ImageDraw, _ = require_pillow()
+    from PIL import ImageFilter
+
     text = text.replace("\\n", "\n")
     image = Image.new("L", (WIDTH, TITLE_HEIGHT), 0)
     draw = ImageDraw.Draw(image)
@@ -433,7 +459,10 @@ def render_title_indices(
         (x, y), text, font=font, fill=255, spacing=spacing,
         align="center", stroke_width=stroke, stroke_fill=255,
     )
-    title = bytes(min(15, (value + 8) // 17) for value in image.tobytes())
+    spread = image.filter(ImageFilter.GaussianBlur(TITLE_GLOW_BLUR))
+    pixels = list(zip(image.tobytes(), spread.tobytes()))
+    lookup = {pair: title_glow_index(palette, *pair) for pair in set(pixels)}
+    title = bytes(lookup[pair] for pair in pixels)
     return title + source[len(title):]
 
 
@@ -1062,6 +1091,7 @@ def cmd_render(args: argparse.Namespace) -> int:
             source = decode_indices(
                 original[start:start + layout["image_size"]], not args.high_nibble_first
             )
+            palette = title_palette(original, layout)
             for locale in locales:
                 text = row.get(locale, "").strip()
                 if not text:
@@ -1072,6 +1102,7 @@ def cmd_render(args: argparse.Namespace) -> int:
                 try:
                     indices = render_title_indices(
                         source,
+                        palette,
                         text,
                         font_path,
                         face,

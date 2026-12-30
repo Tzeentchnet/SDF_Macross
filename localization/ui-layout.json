@@ -108,6 +108,17 @@
         {"path": [2, 21], "id": "summary_17", "box": [0, 300, 450, 50], "background": 1, "foreground": 15, "max_size": 17, "min_size": 9, "padding": 2, "wrap": true, "max_lines": 3, "align": "left"},
         {"path": [2, 21], "id": "summary_18", "box": [0, 350, 450, 50], "background": 1, "foreground": 15, "max_size": 17, "min_size": 9, "padding": 2, "wrap": true, "max_lines": 3, "align": "left"}
       ]
+    },
+    {
+      "source": "RSLT.MRG",
+      "output": "RSLT.MRG",
+      "compression": "none",
+      "regions": [
+        {"path": [1], "id": "prompt_save", "box": [8, 113, 241, 21], "background": 217, "foreground": 232, "max_size": 18, "min_size": 8},
+        {"path": [1], "id": "prompt_prometheus", "box": [0, 141, 241, 21], "background": 217, "foreground": 232, "max_size": 18, "min_size": 8},
+        {"path": [1], "id": "prompt_yes", "box": [65, 213, 65, 17], "background": 217, "foreground": 232, "max_size": 15, "min_size": 8},
+        {"path": [1], "id": "prompt_no", "box": [130, 213, 65, 17], "background": 217, "foreground": 232, "max_size": 15, "min_size": 8}
+      ]
     }
   ]
 }
