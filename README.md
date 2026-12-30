@@ -60,8 +60,8 @@ unreviewed machine drafts. The localization guide lists the
 
 ![The same tutorial briefing line in all nine languages](docs/images/localization-briefing.png)
 
-The same tutorial briefing line in all nine languages. In several of the drafts,
-long lines do not fit the box yet and lose their ending.
+The same tutorial briefing line in all nine languages. Many other lines are
+still rough, and some of them split a word at the end of a row.
 
 ## Documentation
 

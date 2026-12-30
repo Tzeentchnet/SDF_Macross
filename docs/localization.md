@@ -105,7 +105,9 @@ python .\tools\loc_mt.py strings `
 A human translator can instead add the `it` column with a UTF-8 CSV editor.
 Keep every `key` unchanged. Preserve printf conversions and intentional line
 breaks, leave persistent save identifiers `t06.0017` through `t06.0023`
-empty, and treat every machine-produced row as a draft requiring review.
+empty. Also leave empty the labels that are already English in the game, such
+as `PAUSE` and `RETRY`: the game then shows its own, and their font has no
+accented letters. Treat every machine-produced row as a draft requiring review.
 Use an override table for hand-fitted executable strings and compact UI text
 so repeatable generation does not overwrite editorial work.
 
