@@ -910,7 +910,8 @@ def render_ui_region(
     text_y = (
         padding - bounds[1]
         if region.get("valign") == "top"
-        else (region_height - rendered_height) / 2 - bounds[1]
+        # Pillow loses the top row of the glyphs at a negative half-pixel offset.
+        else (region_height - rendered_height) // 2 - bounds[1]
     )
     draw.multiline_text(
         (text_x, text_y),

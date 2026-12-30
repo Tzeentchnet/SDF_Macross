@@ -703,6 +703,51 @@ class StageTitleTests(unittest.TestCase):
         regions = [memory_assets[key]["regions"] for key in expected]
         self.assertTrue(all(region_set == regions[0] for region_set in regions[1:]))
 
+    def test_ui_labels_keep_every_row_of_the_text(self):
+        _, _, ImageFont = loc_art.require_pillow()
+        palette = [(value * 17,) * 3 + (255,) for value in range(16)]
+        with tempfile.TemporaryDirectory() as temporary_name:
+            font_path = Path(temporary_name) / "font.ttf"
+            font_path.write_bytes(ImageFont.load_default(20).font_bytes)
+            heights = set()
+            for box_height in (31, 32):
+                indices = bytearray([1] * (128 * box_height))
+                region = {"id": "label", "box": [0, 0, 128, box_height], "background": 1,
+                          "foreground": 15, "max_size": 22, "min_size": 22}
+                loc_art.render_ui_region(
+                    indices, 128, box_height, palette, region, "Drop Out", font_path, 0, None)
+                rows = [y for y in range(box_height)
+                        if any(value != 1 for value in indices[y * 128:(y + 1) * 128])]
+                heights.add(rows[-1] - rows[0] + 1)
+            self.assertEqual(len(heights), 1, "the label lost a row at one box height")
+
+    def test_menu_label_boxes_match_the_game_texture_cells(self):
+        assets = loc_art.read_ui_manifest(ROOT / "localization" / "ui-layout.json")
+        regions = next(asset for asset in assets if asset["output"] == "MENU_AUTH.CMP")["regions"]
+        boxes = {}
+        for region in regions:
+            boxes.setdefault(tuple(region["path"]), {}).setdefault(region["id"], []).append(region["box"])
+
+        # The menu draws each label from a fixed cell; text outside it is cut off.
+        self.assertEqual(boxes[(2, 15)]["player_data"], [[0, 148, 246, 32]])
+        self.assertEqual(boxes[(2, 16)]["stories"], [[0, 32, 148, 32], [0, 92, 228, 28]])
+        self.assertEqual(boxes[(2, 18)]["great_escape"], [[188, 128, 187, 32]])
+        self.assertEqual(boxes[(2, 20)]["summary_10"], [[0, 459, 450, 50]])
+
+        # Row 120 of this texture starts the bar drawn behind every menu entry.
+        for group in boxes[(2, 16)].values():
+            for _x, y, _width, height in group:
+                self.assertLessEqual(y + height, 120)
+
+        for path, groups in boxes.items():
+            placed = [box for group in groups.values() for box in group]
+            for index, (ax, ay, aw, ah) in enumerate(placed):
+                for bx, by, bw, bh in placed[index + 1:]:
+                    self.assertFalse(
+                        ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah,
+                        f"{path}: {(ax, ay, aw, ah)} overlaps {(bx, by, bw, bh)}",
+                    )
+
     def test_cricmp_encoder_rejects_non_round_tripping_output(self):
         with tempfile.TemporaryDirectory() as temporary_name:
             temporary = Path(temporary_name)
