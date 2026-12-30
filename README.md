@@ -58,6 +58,11 @@ unreviewed machine drafts. The localization guide lists the
 [other languages](docs/localization.md#included-mods) and explains how to
 [add or correct one](docs/localization.md#tutorial-add-a-language).
 
+![The same tutorial briefing line in all nine languages](docs/images/localization-briefing.png)
+
+The same tutorial briefing line in all nine languages. In several of the drafts,
+long lines do not fit the box yet and lose their ending.
+
 ## Documentation
 
 For players:
