@@ -7,7 +7,7 @@
 | Vulkan renderer | Recommended; deterministic GS memory ordering and 59.9 FPS on the tested main menu and opening movie; final Mission 2 revalidation is pending |
 | Output upscaling | FSR 1 EASU + RCAS or linear scaling on Vulkan. The default, 1x with FSR 1, is [too low for large windows](recomp-issues.md#picture-quality-and-fsr-1) |
 | Graphics cards | NVIDIA, and integrated AMD at 1x; Intel is untested |
-| Settings | In a window before the game, and in [a menu over the running game](running.md#the-menu-in-the-game) with both renderers. Tested with a keyboard, a mouse and a simulated controller, not yet with a real one |
+| Settings | In a window before the game, and in [a menu over the running game](settings.md) with both renderers. Tested with a keyboard, a mouse and a simulated controller, not yet with a real one |
 | Widescreen | Optional 16:9: switches on the game's own widescreen mode, which widens the 3D view; 2D menus and HUD panels stay stretched |
 | Audio | Adaptive slow-host pacing plus ordered SPU2 block-transfer capture; the tested menu and opening movie hold full-speed audio |
 | Original Japanese image | Reaches a bounded 600-frame compatibility run |

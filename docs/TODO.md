@@ -10,7 +10,7 @@ framework.
 
 ## 1. In-game settings menu
 
-[The menu](running.md#the-menu-in-the-game) works with both renderers. Left to
+[The menu](settings.md) works with both renderers. Left to
 do:
 
 - [ ] Try it with real controllers: Start with Select, the touchpad button, and

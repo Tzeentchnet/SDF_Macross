@@ -5,7 +5,7 @@ This file is the archive for finished tasks. Active work belongs in
 
 ## 2026-12-30 - In-game settings menu
 
-- [x] Added [a menu over the running game](running.md#the-menu-in-the-game),
+- [x] Added [a menu over the running game](settings.md),
   opened with Escape, Start and Select together, or a PlayStation controller's
   touchpad button. It holds the game and its sound between two frames, and time
   spent in it does not count as time played.

@@ -8,7 +8,7 @@ your own disc image, using the
 [`ps-recomp` framework](docs/framework-selection.md) and its Vulkan renderer.
 No game files are included here.
 
-This is a research-stage project, and the whole game has not been confirmed to
+Note that the whole game has not been confirmed to
 work. See [Current status](docs/status.md).
 
 ## Install with RecompLauncher
@@ -41,7 +41,9 @@ RecompLauncher also installs new versions. To do without it, see
 Resolution, upscaling, 16:9, fullscreen and language are in the game's
 settings in RecompLauncher. While you play, **Escape** opens the same settings
 over the game, and so do **Start** and **Select** held together on a controller.
-[Options](docs/running.md#options) explains each setting.
+[The settings menu](docs/settings.md) explains each setting, with pictures.
+
+![The settings menu over the game](docs/images/ui/game-menu.png)
 
 Some starts take a few minutes: the game is built again after an update, or to
 speed up graphics code it met for the first time while you played.
@@ -69,6 +71,7 @@ still rough.
 For players:
 
 - [Manual installation](docs/installation.md)
+- [The settings menu](docs/settings.md)
 - [Options, command line and logs](docs/running.md)
 - [Current status](docs/status.md)
 - [Translate the game yourself](docs/translating.md)
