@@ -203,7 +203,10 @@ main :: proc() {
 				}
 			}
 		}
-		if !found {fmt.eprintfln("loc: no localization mod '%s' in %s; using the disc's text", run.cfg.loc, filepath.join({l.root, "localization"}))}
+		if !found {
+			dir, _ := filepath.join({l.root, "localization"}, context.temp_allocator)
+			fmt.eprintfln("loc: no localization mod '%s' in %s; using the disc's text", run.cfg.loc, dir)
+		}
 	}
 	if run.cfg.system_english && run.export == "" && run.cfg.loc != SYSTEM_MOD_ID {
 		found := false
