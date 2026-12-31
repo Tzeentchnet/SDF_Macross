@@ -16,7 +16,8 @@ work. See [Current status](docs/status.md).
 You need:
 
 - Windows 10 or 11, 64-bit
-- A graphics card with a current driver that supports Vulkan 1.3
+- Graphics with a current driver that supports Vulkan 1.3. Graphics built into
+  the processor can be enough ([Speed](#speed)).
 - [Python 3](https://www.python.org/downloads/) (tick **Add python.exe to
   PATH** in its installer) and [Git](https://git-scm.com/download/win), which
   building the game uses
@@ -33,7 +34,9 @@ Then:
    and builds the game, which takes a few minutes.
 4. Press **Play**.
 
-RecompLauncher also installs new versions. To do without it, see
+RecompLauncher also installs new versions. The
+[release notes](https://github.com/Tzeentchnet/SDF_Macross/releases) say what
+each one changes. To do without RecompLauncher, see
 [Manual installation](docs/installation.md).
 
 ## Playing
@@ -52,6 +55,20 @@ If something goes wrong, the **Logs** button under the settings opens the logs
 of the last runs. Include the newest one when you
 [report a problem](https://github.com/Tzeentchnet/SDF_Macross/issues). Logs can
 contain folder paths, so look through them before you post them.
+
+### Speed
+
+The game is meant to run at 59.94 frames per second, as on the PlayStation 2.
+When your PC cannot keep up, the game and its sound slow down. If that happens,
+[choose a lower render preset](docs/settings.md#which-picture-settings-to-choose).
+
+Two graphics chips have been measured with v0.1.7, in the first mission and with
+a fast processor:
+
+| Graphics | Full speed at |
+|---|---|
+| AMD Radeon built into a Ryzen 7 9800X3D | 1x (**Performance**, the default), not 2x |
+| GeForce RTX 5070 | 1x and 4x |
 
 ## Languages
 
