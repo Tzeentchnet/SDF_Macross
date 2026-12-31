@@ -205,7 +205,7 @@ pods no espaço. Tenham muito cuidado!",没有证实敌人战斗机在太空中�
 Weltraum ist unbestimmt.","Az ellenséges hadjárművek mozgása még nem
 erősült meg a világűrben.","Невідомо, чи рухаються ворожі бойові пади в
 космосі. Будьте обережні!",UNREVIEWED MACHINE TRANSLATION
-t00.0031,000bbc,081032,1,485,,,Over!,¡Cambio!,Câmbio!,É tudo!,完毕!,Terminé !,Ende!,Vége!,Кінець!,HUD / radio / order vocabulary; UNREVIEWED MACHINE TRANSLATION
+t00.0031,000bbc,081032,1,485,,,That's all!,¡Eso es todo!,Isso é tudo!,É tudo!,就这些!,C'est tout !,Das ist alles!,Ennyi!,Це все!,HUD / radio / order vocabulary; UNREVIEWED MACHINE TRANSLATION
 t00.0032,000bcc,081086,1,486,,,"20090801, 0904 standard time.
 Briefing begins.",2009 0801 hora estándar 0904 hace un informe.,2009 0801 horário padrão 0904.,"20090801, 0904, hora padrão.
 Início do briefing.",现在我们要做一个简报.,"Nous allons faire une présentation en temps
@@ -992,7 +992,7 @@ t00.0130,0027d4,081011,1,584,,,"and Major Focker's flight vanished in the
 rings after a fight.","Además, en el ring de Saturno, los mayores
 Focker se perdieron después de la batalla.","O que os Maiores Focker perderam no Anel de
 Saturno depois da batalha?","E o grupo do Major Focker desapareceu nos
-anéis de Saturno depois de um combate.","在土星环上,福克少将在战斗结束后失去了多少东西.","et le groupe du major Focker a disparu dans les
+anéis de Saturno depois de um combate.","此外,福克少校等人在土星环内交战后失踪了.","et le groupe du major Focker a disparu dans les
 anneaux après un combat.","Und in dem Saturn-Ring, in dem Major Focker
 nach dem Kampf verloren gehen wollte.","És azt is, hogy a Focker őrnagyok elvesztették
 a bolygó gyűrűjében a háború után.","А також про те, що майор Фоккер у Сатурнському
@@ -1028,8 +1028,8 @@ t00.0134,002918,081011,1,588,,,"and since combat is possible on this sortie,
 you were chosen to fly it, Lieutenant.","y como puede haber combate, lo elegimos a usted
 para pilotarlo, teniente.","e como pode haver combate, você foi escolhido
 para pilotá-lo, tenente.","E, como pode haver combate nesta missão,
-a escolha recaiu sobre si, alferes.","由于在任务中可能发生战斗的可能性,中尉被选
-为飞行员.","Il a été élu pilote en raison de l'hypothèse
+a escolha recaiu sobre si, alferes.","而且考虑到任务中可能发生战斗,
+所以选定少尉担任飞行员.","Il a été élu pilote en raison de l'hypothèse
 qu'il y aurait des combats pendant la mission.","und da es zum Kampf kommen kann, wurden Sie als
 Pilot gewählt, Leutnant.","és mivel harc is várható, önt választottuk
 pilótának, hadnagy.","а що в цьому вильоті можливий бій, пілотом
@@ -1154,7 +1154,7 @@ t00.0148,002de0,081009,1,602,,,"I trust your flying, Lieutenant -- but
 drive carefully, please.","Confío en su pilotaje, teniente, pero conduzca
 con cuidado, por favor.","Confio na sua pilotagem, tenente, mas dirija
 com cuidado, por favor.","Confio na sua perícia, alferes, mas
-conduza com cuidado, por favor.","我相信中尉你的技术,不过请小心驾驶.","Je me fie à votre pilotage, lieutenant, mais
+conduza com cuidado, por favor.","我相信少尉你的技术,不过请小心驾驶.","Je me fie à votre pilotage, lieutenant, mais
 conduisez prudemment, svp.","Ich vertraue Ihrem Können, Leutnant, aber
 fahren Sie bitte vorsichtig.","Bízom a tudásában, hadnagy, de kérem, vezessen
 óvatosan.","Я вірю у вашу майстерність, лейтенанте, але
@@ -5708,7 +5708,7 @@ ici !",Das ist gefährlich!,Veszélyes itt maradni!,Це небезпечно!,U
 t01.0384,009fa0,060194,0,1064,t01.0381,,Cat's Eye is hit!,¡Le dieron al Cat's Eye!,Atingiram o Cat's Eye!,Cat's Eye atingido!,猫眼中弹!,Le Cat's Eye est touché !,Cat's Eye getroffen!,Találat a Cat's Eye-on!,Cat's Eye підбито!,UNREVIEWED MACHINE TRANSLATION
 t01.0385,009fe0,060176,0,1065,,,"Captain, she won't hold!","¡Capitán, no puedes quedarte
 con él!","Capitão, não posso ficar com
-isto!","Capitão, assim não aguenta!","总裁,我们不能把它留下来!","Capitaine, je ne peux pas le
+isto!","Capitão, assim não aguenta!","队长,这样下去撑不住了!","Capitaine, je ne peux pas le
 garder !","Captain, ich kann sie nicht
 behalten.","Kapitány, nem lehet itt
 maradni!","Капитане, я не маю цього!",UNREVIEWED MACHINE TRANSLATION
@@ -6152,7 +6152,7 @@ melhor irmos?",你不认为我们应该去吗?,"Capitaine X, ne serait-il
 pas préférable de partir ?","Captain X, ist es nicht
 besser, dass wir gehen?","X százados, nem kéne
 mennünk?","Капітан Х, чи не краще йти?",UNREVIEWED MACHINE TRANSLATION
-t01.0439,00a95c,080   ,0,1119,,,"Captain, is that okay?","Capitán X, ¿está bien?","Capitão X, está bem?","Capitão, tem a certeza?","士,你好吗?","Capitaine X, vous voulez
+t01.0439,00a95c,080   ,0,1119,,,"Captain, is that okay?","Capitán X, ¿está bien?","Capitão X, está bem?","Capitão, tem a certeza?","队长,这样好吗?","Capitaine X, vous voulez
 bien ?","Captain X, ist das in
 Ordnung?","X százados, rendben?","Капітан Х, добре?",UNREVIEWED MACHINE TRANSLATION
 t01.0440,00a97c,080   ,0,1120,,,"Honestly. What are they
@@ -6185,7 +6185,7 @@ t01.0443,00aa0c,080   ,0,1123,,,Captain!,¡El Capitán X!,Capitão X!,Capitão!,
 t01.0444,00aa1c,080   ,0,1124,,,Can't you take an order?,"¿No escuchas las órdenes del
 jefe?","Não consegues ouvir as
 ordens do Comandante?","Não acatam a ordem
-de um superior?",你不听上校的命令吗?,"Vous n'obéissez pas aux
+de um superior?",你连上级的命令都不听吗?,"Vous n'obéissez pas aux
 ordres de l'officier ?","Hören Sie nicht auf die
 Befehle des Obersten?",Nem hallod a parancsot?,"Ви не можете послухати
 накази начальника?",UNREVIEWED MACHINE TRANSLATION
@@ -6278,8 +6278,8 @@ t01.0456,00ac28,080013,0,1136,,,"Lieutenant, Sergeants --
 thank you.","Teniente, sargento, gracias.
 Me ayudó.","Tenente, sargento, obrigado.
 Ajudou-me.","Alferes, sargentos,
-obrigada. Salvaram-me.","谢谢你们,中尉,中士.
-我有助于你.","Le lieutenant, le sergent,
+obrigada. Salvaram-me.","少尉,中士,谢谢你们.
+得救了.","Le lieutenant, le sergent,
 merci.
 Ça m'a aidé.","Lieutenant, Sergeant, vielen
 Dank.
@@ -6531,7 +6531,7 @@ não é suficientemente
 ajustado para o sistema de
 controle de armas.","O controlo de tiro do
 seu aparelho não está
-bem afinado, tenente.",飞行员的飞机没有足够的调整.,"L'avion du lieutenant n'est
+bem afinado, tenente.","中尉,你的火控系统还没调整好.","L'avion du lieutenant n'est
 pas assez adapté au système
 de contrôle des armes.","Die Flugzeuge des
 Lieutenants sind nicht
@@ -6563,7 +6563,7 @@ de armas adecuado.","O avião do Major não tem um
 sistema de controle de armas
 adequado.","O controlo de tiro do
 seu aparelho não está
-bem afinado, major.",校长的飞机没有足够的调整.,"L'avion du major n'est pas
+bem afinado, major.","少校,你的火控系统还没调整好.","L'avion du major n'est pas
 assez adapté au système de
 contrôle des armes.","Die Flugzeuge des Major sind
 nicht ausreichend angepasst,
@@ -6774,8 +6774,8 @@ Regreso ya.","Púrpura 3. Peguei a cápsula
 da tenente Hayase.
 Retornando.","Aqui Purple 3. Tenho o
 pod da Tenente Hayase.
-Vou regressar.","这里是紫色3号. 已接到早濑中
-尉的救生舱,正在返航.","Purple 3. J'ai la capsule du
+Vou regressar.","这里是紫色3号. 已接到
+早濑中尉的救生舱,正在返航.","Purple 3. J'ai la capsule du
 lieutenant Hayase. Je
 rentre.","Purple 3. Ich habe Lt.
 Hayases Kapsel. Kehre
@@ -6883,8 +6883,8 @@ al teniente Ichijo...","Dizem que, para conseguir,
 ela beijou o tenente
 Ichijo...","Dizem que, para
 isso, teve de beijar
-o Tenente Ichijo...","听说她为此还吻了一条中
-尉......","Il paraît que pour ça, elle
+o Tenente Ichijo...","听说她为此
+还吻了一条中尉......","Il paraît que pour ça, elle
 a embrassé le lieutenant
 Ichijo...","Angeblich hat sie dafür Lt.
 Ichijo geküsst...","Azt beszélik, ehhez
@@ -6900,9 +6900,9 @@ ascendieron juntos!","O q-quê?! A minha capitã...
 Imperdoável. E foram
 promovidos juntos!","O q-quê?! A minha capitã...!
 Imperdoável! E ainda foram
-promovidos juntos!","什......什么?! 我的上
-尉......不可原谅. 而且两人还
-一起升职了!","Qu... quoi ?! Ma
+promovidos juntos!","什......什么?!
+我的上尉......不可原谅.
+而且两人还一起升职了!","Qu... quoi ?! Ma
 capitaine... Impardonnable.
 Et promus ensemble, en plus
 !","W-was?! Meine Captain...
@@ -7090,7 +7090,7 @@ t01.0524,00bb10,080178,0,1204,,,No good! We won't make it,¡Es inútil! No llega
 conseguir",Não dá! Não vamos a tempo!,不行! 来不及了,"Rien à faire ! On n'y
 arrivera pas","Zwecklos! Wir schaffen es
 nicht",Hiába! Nem érünk oda,Марно! Не встигнемо,UNREVIEWED MACHINE TRANSLATION
-t01.0525,00bb30,080179,0,1205,,,Captain! You're alive,"¡Capitán, está bien!","Capitão, está bem!",Capitão! Está são e salvo!,"校长,你安全吗?","Capitaine, vous êtes en
+t01.0525,00bb30,080179,0,1205,,,Captain! You're alive,"¡Capitán, está bien!","Capitão, está bem!",Capitão! Está são e salvo!,队长! 你没事太好了!,"Capitaine, vous êtes en
 sécurité !","Captain, Sie sind sicher!","Kapitány, biztos vagyok
 benne, hogy biztonságban
 vagy!","Капитане, ви в безпеці!",UNREVIEWED MACHINE TRANSLATION
@@ -7164,8 +7164,8 @@ hatch you can get out of?!","Capitán, ¿no hay otro hatch
 que pueda escapar?","Capitão, não há outro hatch
 que possa escapar?","Capitão! Não há
 outra comporta por
-onde possa sair?!","校长,有没有其他可以逃脱
-的哈奇吗?","Capitaine, n'y a-t-il pas
+onde possa sair?!","队长! 没有其他能逃出去的
+舱口了吗?!","Capitaine, n'y a-t-il pas
 d'autre puce qui puisse
 s'échapper ?","Captain, gibt es keinen
 anderen Hutch, der hier
@@ -7220,7 +7220,7 @@ legyél!","Брюсе! Опануй себе!
 допоможемо!",UNREVIEWED MACHINE TRANSLATION
 t01.0538,00bdc4,080194,0,1218,,,"Captain! Get out of there,
 fast!","¡Capitán, salgan de aquí
-ahora mismo!","Capitão, vamos embora!","Capitão! Saia daí, depressa!","警长,请赶紧离开!","Capitaine, dépêchez-vous de
+ahora mismo!","Capitão, vamos embora!","Capitão! Saia daí, depressa!",队长! 请赶快脱离!,"Capitaine, dépêchez-vous de
 sortir.","Captain, gehen Sie sofort
 raus!","Kapitány, menjen el!","Капитане, виїжджайте!",UNREVIEWED MACHINE TRANSLATION
 t01.0539,00bdf0,081   ,1,1219,,,[Emergency!],¡Existe una emergencia!,"""Existe uma emergência!",[Emergência!],"""紧急情况发生了!","""Il y a une situation
@@ -7314,9 +7314,9 @@ t01.0549,00bfb0,080090,0,1229,,,Main gun!,¡Tirar con el cañón!,Lançamento pr
 principal !","Schießen Sie die
 Hauptkanone!",Fegyverek!,Випустить головну гармату!,HUD / radio / order vocabulary; UNREVIEWED MACHINE TRANSLATION
 t01.0550,00bfc4,080181,0,1230,,,"Captain, respond! Captain!","¡Capitán, quiero una
-respuesta!","Capitão, responda! Capitão!","Capitão, responda! Capitão!","警长,请响应!","Capitaine, réponds-moi !","Captain, bitte antworten!","Kapitány, válaszoljon!","Капитане, будь ласка,
+respuesta!","Capitão, responda! Capitão!","Capitão, responda! Capitão!","队长,请回答! 队长!","Capitaine, réponds-moi !","Captain, bitte antworten!","Kapitány, válaszoljon!","Капитане, будь ласка,
 відповідайте!",UNREVIEWED MACHINE TRANSLATION
-t01.0551,00bfe8,080194,0,1231,,,Captain!,¡El capitán!,Capitão!,Capitão!,总司令!,Le capitaine !,Kommandant!,Kapitány!,Капитане!,UNREVIEWED MACHINE TRANSLATION
+t01.0551,00bfe8,080194,0,1231,,,Captain!,¡El capitán!,Capitão!,Capitão!,队长!,Le capitaine !,Kommandant!,Kapitány!,Капитане!,UNREVIEWED MACHINE TRANSLATION
 t01.0552,00bff8,080181,0,1232,,,You're alive!,¡Estás vivo!,Você está vivo!,Está são e salvo!,你还活着!,Tu es vivant !,Du lebst!,Élsz!,Ти живий!,UNREVIEWED MACHINE TRANSLATION
 t01.0553,00c010,080171,0,1233,,,No enemy ships pursuing.,"No hay ningún buque enemigo
 detrás de nosotros.","Não há nenhum navio inimigo
@@ -7449,8 +7449,8 @@ Major Focker, afaste-as do
 Macross.","Forças inimigas a
 aproximar-se! Major
 Focker, mantenha-as
-longe do Macross.","福克少将,不要让敌人接近
-马克罗斯.","Unités ennemies en approche
+longe do Macross.","敌战斗部队接近! 福克少校,
+不要让敌人接近马克罗斯.","Unités ennemies en approche
 ! Major Focker, tenez-les
 loin du Macross.","Fallen Sie in die Nähe,
 Major Focker, und verhindern
@@ -7747,7 +7747,8 @@ dropping. You all right?","Mayor Focker, el cuello está
 abajo. ¿Está bien?","Major Focker, o pescoço está
 a cair.","Major Focker, o seu
 nariz está a descair.
-Está tudo bem?","福克少将,飞机子下降了.","Major Focker, votre nez
+Está tudo bem?","福克少校,机头在往下掉.
+你没事吧?","Major Focker, votre nez
 pique. Tout va bien ?","Major Focker, die Knie ist
 runter.","Focker őrnagy, a csípő
 lecsapott. Rendben?","Майоре Фоккер, з'їжджаю.",UNREVIEWED MACHINE TRANSLATION
@@ -8337,7 +8338,8 @@ t01.0660,00d3b0,080063,0,1340,,,"No good! I'm not going to
 make it-- aaagh--!","¡No, Capitán, no está en
 tiempo!","Não, Capitão, não está a
 chegar.","Não dá! Capitão, não
-vou a tempo! Aaaah!","没有,船长,没有时间.","Ce n'est pas le cas,
+vou a tempo! Aaaah!","不行! 队长,来不及了......
+哇啊!","Ce n'est pas le cas,
 capitaine.","Nein, Captain, das ist nicht
 der richtige Zeitpunkt.","Nem, kapitány, nem érünk
 ide.","Не! Капитане, я не вчасно.",UNREVIEWED MACHINE TRANSLATION
@@ -8369,7 +8371,7 @@ t01.0664,00d458,080189,0,1344,,,Then the Macross--,"Entonces, Macross...","Entã
 dire, c'est que Macross...","Dann muss ich sagen, dass
 Macross...",Akkor Macross...,Тоді Макрос...,UNREVIEWED MACHINE TRANSLATION
 t01.0665,00d474,080022,0,1345,,,Run!,¡Corran!,Fujam!,Fujam!,快跑!,Fuyez !,Lauft!,Fussatok!,Тікайте!,UNREVIEWED MACHINE TRANSLATION
-t01.0666,00d488,080178,0,1346,,,Captain! Hurry! Captain!,¡Capitán! ¡Rápido! ¡Capitán!,"Capitão, depressa!",Capitão! Depressa! Capitão!,"警长,请赶紧!","Le capitaine,
+t01.0666,00d488,080178,0,1346,,,Captain! Hurry! Captain!,¡Capitán! ¡Rápido! ¡Capitán!,"Capitão, depressa!",Capitão! Depressa! Capitão!,队长! 请快点! 队长!,"Le capitaine,
 dépêchez-vous !","Captain, schnell!","Kapitány, gyorsan, kapitány!",Капітане! Швидше! Капітане!,UNREVIEWED MACHINE TRANSLATION
 t01.0667,00d4ac,080189,0,1347,,,"No! The Captain won't
 make it!",¡No! ¡El capitán no llegará!,"Não! O capitão não vai
@@ -9653,8 +9655,8 @@ reacción!","Capitão, vamos regressar.
 Vamos esmagá-los com uma
 bala de reação!","Capitão, regressemos.
 Vamos esmagá-los com
-ogivas de reação!","校长,我们要回去. 我们要用反
-弹击他们!","Capitaine, retournons. Je
+ogivas de reação!","队长,返航吧.
+用反应弹把他们彻底消灭!","Capitaine, retournons. Je
 les écraserai avec une balle
 de réaction.","Captain, zurück! Ich werde
 sie mit einer Reaktionskugel
@@ -12508,7 +12510,7 @@ Schiff innerhalb von fünf
 Minuten erfassen.","Az ellenséges hajót öt perc
 múlva kapják meg.","Знайдіть ворожний корабель
 протягом п'яти хвилин.",UNREVIEWED MACHINE TRANSLATION
-t01.1086,0121b4,080013,0,1766,,,Counting on you.,"Qué bueno, teniente.","Bem-vindo, Tenente.","Conto consigo, alferes.","我很高兴,中尉.","C'est très bien, commandant.","Schön, dass Sie hier sind,
+t01.1086,0121b4,080013,0,1766,,,Counting on you.,"Qué bueno, teniente.","Bem-vindo, Tenente.","Conto consigo, alferes.","请多关照,少尉.","C'est très bien, commandant.","Schön, dass Sie hier sind,
 Lieutenant.","Örülök, hogy találkoztunk,
 hadnagy.","Приємно, лейтенант.",UNREVIEWED MACHINE TRANSLATION
 t01.1087,0121cc,080015,0,1767,,,Enemy sighted,"¡Los aviones enemigos están
@@ -12556,7 +12558,8 @@ el teniente también está
 bien.","Eu também estou a navegar.
 Bem-vindo ao Tenente.","Sofremos alguns danos. Eu
 trato bem da navegação; faça
-também a sua parte, alferes.",我也可以去导航.,"J'ai été un peu touché. Je
+também a sua parte, alferes.","被打中了几下. 我会好好领航,
+少尉也拜托了.","J'ai été un peu touché. Je
 vais naviguer, et vous êtes
 les bienvenus, lieutenant.","Ich bin ein bisschen
 verrückt. Ich navigiere
@@ -15973,8 +15976,7 @@ t01.1444,016394,080018,0,2124,,,"Major Focker has a word
 for you.","Por último, quiero hablar
 con el mayor Focker.","Por fim, quero falar com o
 Major Focker.","Para terminar, umas
-palavras do Major Focker.","最后,我想讲一个关于福克少将
-的故事.","Pour terminer, j'aimerais
+palavras do Major Focker.","最后,请福克少校讲话.","Pour terminer, j'aimerais
 vous parler du major Focker.","Zum Abschluss möchte ich
 Ihnen von Major Focker
 erzählen.","Focker őrnagy mondani
@@ -16049,7 +16051,7 @@ die richtige Form.","Mindig a legmegfelelőbb
 formába változtass!","Знайдіть, що ви завжди
 намагаєтеся змінити його на
 найкращу форму.",UNREVIEWED MACHINE TRANSLATION
-t01.1449,0164d0,080018,0,2129,,,"Thank you, Major.","Mayor, muchas gracias.","Major, obrigado.","Obrigada, major.","校长,谢谢您.",Je vous remercie.,"Major, vielen Dank.","Őrnagy, köszönöm.","Майор, дякую.",UNREVIEWED MACHINE TRANSLATION
+t01.1449,0164d0,080018,0,2129,,,"Thank you, Major.","Mayor, muchas gracias.","Major, obrigado.","Obrigada, major.","少校,谢谢您.",Je vous remercie.,"Major, vielen Dank.","Őrnagy, köszönöm.","Майор, дякую.",UNREVIEWED MACHINE TRANSLATION
 t01.1450,0164f8,080018,0,2130,,,That ends the training.,"Eso es lo que terminará el
 entrenamiento.","O treinamento termina com
 isso.",E assim termina o treino.,这将结束训练.,"C'est la fin de
@@ -16974,22 +16976,17 @@ t02.0030,017c14,021183,1,2229,,,"I've followed your record for some
 time now!",¡Sigo sus hazañas desde hace mucho!,Já acompanho os seus feitos há muito tempo!,"Já há muito que acompanho os
 seus feitos, capitão!",我早就在关注队长的出色表现了!,Je suis vos exploits depuis longtemps !,Ich verfolge Ihre Erfolge schon lange!,Már régóta követem a sikereit!,Я вже давно стежу за вашими успіхами!,UNREVIEWED MACHINE TRANSLATION
 t02.0031,017c48,081009,1,2230,,,"Quite a record. Your promotion is
-confirmed: First Lieutenant, today.","Es un gran logro de la guerra.
-A partir de hoy eres teniente.","É uma batalha de mérito.
-A partir de hoje, você é um tenente.","Tem uma bela folha de serviço. A promoção
-foi aprovada: hoje passa a tenente.","我决定升职.
-从今天开始,你是中尉.","J'ai décidé d'obtenir une promotion.
-Vous êtes lieutenant à partir d'aujourd'hui.","Eine beachtliche Bilanz. Ihre Beförderung ist
-bestätigt: ab heute Oberleutnant.","Ez egyfajta hadművelet.
-Ma már hadnagy vagy.","Це був неймовірний бійний успіх.
-З цього дня ти лейтенант.",UNREVIEWED MACHINE TRANSLATION
-t02.0032,017c94,081009,1,2231,,,Your craft becomes the VF-1S.,El avión también será VF-1S.,O avião também será VF-1S.,O seu aparelho passa a ser o VF-1S.,这将是VF-1S的飞机.,Il sera aussi VF-1S.,Das Flugzeug wird VF-1S.,Egy VF-1S lesz.,Це буде VF-1S.,UNREVIEWED MACHINE TRANSLATION
-t02.0033,017cb8,081009,1,2232,,,Keep guarding the Macross well.,"De ahora en adelante, pedimos la protección de
-Macross.","A partir de agora, vou pedir a escolta de
-Macross.",Continue a proteger bem o Macross.,"从现在开始,我需要马克罗斯的护卫.","Je vous demanderai d'aller de l'avant à la
-garde de Macross.","Von nun an bitten wir uns um den Schutz von
-Macross.",Mostantól Macross védelmét kérem.,"З цього часу я буду вимагати від Макроса
-охорону.",UNREVIEWED MACHINE TRANSLATION
+confirmed: First Lieutenant, today.","Buen historial. Su ascenso está confirmado:
+desde hoy es teniente.","Um belo histórico. Promoção confirmada:
+a partir de hoje, você é primeiro-tenente.","Tem uma bela folha de serviço. A promoção
+foi aprovada: hoje passa a tenente.","战绩相当不错. 你的晋升已经决定了.
+从今天起,你就是中尉.","Un beau palmarès. Promotion confirmée :
+vous êtes lieutenant dès aujourd'hui.","Eine beachtliche Bilanz. Ihre Beförderung ist
+bestätigt: ab heute Oberleutnant.","Szép teljesítmény. Előléptetését jóváhagyták:
+mától hadnagy.","Гарний послужний список. Підвищення
+затверджено: відсьогодні ви лейтенант.",UNREVIEWED MACHINE TRANSLATION
+t02.0032,017c94,081009,1,2231,,,Your craft becomes the VF-1S.,Su avión también pasa a ser el VF-1S.,Seu avião também passa a ser o VF-1S.,O seu aparelho passa a ser o VF-1S.,你的座机也将换成VF-1S.,Vous passez aussi sur le VF-1S.,Als Flugzeug bekommen Sie nun den VF-1S.,A gépe is új lesz: egy VF-1S.,Ваш літак теж зміниться: це буде VF-1S.,UNREVIEWED MACHINE TRANSLATION
+t02.0033,017cb8,081009,1,2232,,,Keep guarding the Macross well.,Siga protegiendo bien el Macross.,Continue protegendo bem o Macross.,Continue a proteger bem o Macross.,今后也请好好护卫马克罗斯.,Continuez à bien protéger le Macross.,Beschützen Sie die Macross auch weiterhin gut.,Továbbra is vigyázzon jól a Macrossra.,І надалі надійно охороняйте Макрос.,UNREVIEWED MACHINE TRANSLATION
 t02.0034,017cf0,081009,1,2233,,,"A splendid record. Your promotion is confirmed.
 You're a Captain as of today.","Un historial espléndido. Su ascenso está
 confirmado: desde hoy es capitán.","Um histórico esplêndido. Promoção confirmada: a
@@ -16999,10 +16996,8 @@ vous êtes capitaine dès aujourd'hui.","Eine glänzende Bilanz. Ihre Beförderu
 bestätigt: Sie sind ab heute Hauptmann.","Remek teljesítmény. Előléptetését jóváhagyták:
 mától százados.","Блискучий послужний список. Підвищення
 затверджено: відсьогодні ви капітан.",UNREVIEWED MACHINE TRANSLATION
-t02.0035,017d44,081009,1,2234,,,Please go on guarding the Macross.,"A partir de ahora, saludaré a los guardias de
-Macross.","A partir de agora, dêem as boas-vindas à guarda
-de Macross.","Continue, por favor, a proteger o Macross.","从现在开始,我们要欢迎马克罗斯的护卫.","Désormais, je vous souhaite la bienvenue à la
-garde de Macross.",Von nun an begrüße ich den Schutz von Macross.,Továbbra is köszönjük Macross védelmét.,Відтепер я вітаю охоронника Макроса.,UNREVIEWED MACHINE TRANSLATION
+t02.0035,017d44,081009,1,2234,,,Please go on guarding the Macross.,"Por favor, siga protegiendo el Macross.","Por favor, continue protegendo o Macross.","Continue, por favor, a proteger o Macross.",今后也请继续护卫马克罗斯.,Merci de continuer à protéger le Macross.,"Bitte beschützen Sie die Macross auch
+weiterhin.","Kérem, továbbra is védje a Macrosst.","Будь ласка, і надалі охороняйте Макрос.",UNREVIEWED MACHINE TRANSLATION
 t02.0036,017d84,081009,1,2235,,,"Congratulations. Your promotion is
 confirmed. You are a Major as of today.","Felicidades. Su ascenso está confirmado: desde
 hoy es mayor.","Parabéns. Promoção confirmada: a partir de
@@ -17016,8 +17011,8 @@ t02.0037,017dd8,081009,1,2236,,,"Thanks to you, Major, the Macross has come
 this far safely. Please go on as you have.","Gracias a usted, mayor, el Macross ha llegado a
 salvo hasta aquí. Siga así.","Graças a você, major, o Macross chegou até aqui
 em segurança. Continue assim.","Foi graças a si, major, que o Macross chegou
-aqui a salvo. Continuamos a contar consigo.","由于少将,马克罗斯可以安全地到达这里. 接下来,我
-会问你.","Grâce à vous, major, le Macross est arrivé
+aqui a salvo. Continuamos a contar consigo.","多亏了少校,马克罗斯才能平安来到这里.
+今后也请多多关照.","Grâce à vous, major, le Macross est arrivé
 jusqu'ici sans encombre. Continuez ainsi.","Dank Ihnen, Major, ist die Macross sicher so
 weit gekommen. Machen Sie weiter so.","Önnek hála, őrnagy, a Macross épségben jutott
 idáig. Folytassa így.","Завдяки вам, майоре, Макрос дістався сюди
@@ -17035,8 +17030,8 @@ t02.0039,017e80,081092,1,2238,,,"You are a Lieutenant Colonel as of today.
 Serve the Macross and the U.N. Forces well.","Desde hoy es teniente coronel. Sirva bien al
 Macross y a las fuerzas de la ONU.","A partir de hoje, é tenente-coronel. Sirva bem
 ao Macross e às forças da ONU.","A partir de hoje é tenente-coronel. Continue a
-servir bem o Macross e as Forças Unificadas.","你是今天的中校. 为了马克罗斯和马克罗斯,你必须坚
-持下去.","Vous êtes lieutenant-colonel dès aujourd'hui.
+servir bem o Macross e as Forças Unificadas.","从今天起,你就是中校了.
+今后也要为马克罗斯和联合军好好干.","Vous êtes lieutenant-colonel dès aujourd'hui.
 Servez bien le Macross et l'ONU.","Ab heute sind Sie Oberstleutnant. Dienen Sie
 der Macross und den UN-Streitkräften gut.","Mától alezredes. Szolgálja jól a Macrosst és az
 ENSZ erőit.","Відсьогодні ви підполковник. Служіть гідно
@@ -17224,8 +17219,8 @@ t02.0063,018548,081150,1,2262,,,"Lieutenant! Good work out there.
 Heard you collect the cards?","Teniente, voy a darte un buen descanso.
 He oído que está recogiendo camiones.","Teniente, vou dar-lhe um salto até ao fim.
 Ouvi dizer-lhe que estava a apanhar um camião.","Alferes! Bom trabalho! Ouvi
-dizer que coleciona os cromos...","士,我会再见到你.
-我听说他们正在车.","Lieutenant ! Beau travail. Il paraît que vous
+dizer que coleciona os cromos...","少尉! 辛苦了.
+听说你在收集卡片?","Lieutenant ! Beau travail. Il paraît que vous
 collectionnez les cartes ?","Lieutenant, ich will Sie bis zum Ende bitten.
 Ich habe gehört, sie holen ihre Trucks.","Őrnagy. Kicsit fáradt vagyok.
 Hallottam, hogy egy csomagtartót gyűjtök.","Лейтенант, я хочу, щоб ви побачили.
@@ -17327,22 +17322,22 @@ sobre o vídeo promocional.","现在我们要去,我们有个宣传视频会议.
 Video-Promotions-Meeting.","Ha már mennünk kell, videóközvetítésre van
 szükségünk.","О, якщо я піду, я маю промо-від'єву.",UNREVIEWED MACHINE TRANSLATION
 t02.0076,018908,081103,1,2275,,,"Bye then! Work hard, Lieutenant!","Entonces, el teniente también debe hacer su
-trabajo.","Então, o tenente deve fazer o seu trabalho.","Então, bom trabalho também para si, tenente!","所以,中尉也应该做好自己的工作.","Alors, le lieutenant doit faire son travail.",Dann muss der Leutnant seine Arbeit machen.,"Akkor a hadnagynak is meg kell tennie a
+trabajo.","Então, o tenente deve fazer o seu trabalho.","Então, bom trabalho também para si, tenente!",那再见啦! 中尉也要加油哦!,"Alors, le lieutenant doit faire son travail.",Dann muss der Leutnant seine Arbeit machen.,"Akkor a hadnagynak is meg kell tennie a
 munkáját.","Так що, лейтенант, зробіть свою роботу.",UNREVIEWED MACHINE TRANSLATION
 t02.0077,018938,081103,1,2276,,,"Bye then! Work hard, Captain!","¡Adiós! ¡Esfuércese, capitán!","Tchau! Bom trabalho, capitão!","Então, bom trabalho também para si, capitão!",那再见啦! 上尉也要加油哦!,"Au revoir ! Bon courage, capitaine !","Bis dann! Viel Erfolg, Hauptmann!","Viszlát! Hajrá, százados!","Бувайте! Старайтеся, капітане!",UNREVIEWED MACHINE TRANSLATION
 t02.0078,018968,081103,1,2277,,,"Bye then! Work hard, Major!","Entonces, el teniente también debe hacer su
-trabajo.","Então, o Major tem de fazer o seu trabalho.","Então, bom trabalho também para si, major!","那么,少将要做好自己的工作.","Alors, le major doit faire son travail.",Dann muss der Major seine Arbeit machen.,Akkor a tábornok is igyekezzen.,"Так, майор також зробить свою роботу.",UNREVIEWED MACHINE TRANSLATION
+trabajo.","Então, o Major tem de fazer o seu trabalho.","Então, bom trabalho também para si, major!",那再见啦! 少校也要加油哦!,"Alors, le major doit faire son travail.",Dann muss der Major seine Arbeit machen.,Akkor a tábornok is igyekezzen.,"Так, майор також зробить свою роботу.",UNREVIEWED MACHINE TRANSLATION
 t02.0079,018998,081103,1,2278,,,"Bye then! Work hard, Lt. Colonel!","Entonces, el teniente también debe hacer su
 trabajo.","Então, o tenente também deve fazer o seu
 trabalho.","Então, bom trabalho também para
-si, tenente-coronel!","那么,中校也应该做好自己的工作.","Alors, le lieutenant doit faire son travail.",Dann muss der Oberst seine Arbeit machen.,"Akkor a hadnagynak is meg kell tennie a
+si, tenente-coronel!",那再见啦! 中校也要加油哦!,"Alors, le lieutenant doit faire son travail.",Dann muss der Oberst seine Arbeit machen.,"Akkor a hadnagynak is meg kell tennie a
 munkáját.",Тоді і лейтенант буде працювати.,UNREVIEWED MACHINE TRANSLATION
 t02.0080,0189c8,081103,1,2279,,,"Bye then! Work hard, Colonel!","Entonces, el coronel también debe hacer su
-trabajo.","Então, o coronel deve fazer o seu trabalho.","Então, bom trabalho também para si, coronel!","那么,校长也应该做好自己的工作.","Alors, le colonel doit faire son travail.",Dann muss der Colonel seine Arbeit machen.,"Akkor a koronernek is meg kell tennie a
+trabajo.","Então, o coronel deve fazer o seu trabalho.","Então, bom trabalho também para si, coronel!",那再见啦! 上校也要加油哦!,"Alors, le colonel doit faire son travail.",Dann muss der Colonel seine Arbeit machen.,"Akkor a koronernek is meg kell tennie a
 munkáját.",Тоді і полковник зробить свою роботу.,UNREVIEWED MACHINE TRANSLATION
-t02.0081,0189f8,081151,1,2280,,,Lieutenant! Amazing record!,"Teniente, tienes buenas calificaciones.","Tenente, você tem um bom desempenho.","Tenente, que resultados incríveis!","副中尉,你得到了很好的成绩.","C'est une bonne note, lieutenant.","Lieutenant, das ist ein tolles Ergebnis.","Hadnagy, ez jó eredmény.","Лейтенант, це дуже хороші результати.",UNREVIEWED MACHINE TRANSLATION
-t02.0082,018a1c,081151,1,2281,,,Captain! Amazing record!,"Capitán, usted tiene buenas calificaciones.","Capitão, é um bom desempenho.","Capitão, que resultados incríveis!","士,你得到了很好的成绩.","C'est une bonne note, Capitaine.","Captain, das ist ein tolles Ergebnis.","Kapitány, ez jó eredmény.","Капітан, це дуже хороші результати.",UNREVIEWED MACHINE TRANSLATION
-t02.0083,018a40,081151,1,2282,,,Major! Amazing record!,"Es un buen grado, teniente.","É uma boa nota, Major.","Major, que resultados incríveis!","少佐,你有个好的成绩.",C'est une bonne note.,"Sie haben gute Leistungen, Major.","Őrnagy, ez nagyon jó eredmény.","Це дуже хороші результати, майор.",UNREVIEWED MACHINE TRANSLATION
+t02.0081,0189f8,081151,1,2280,,,Lieutenant! Amazing record!,"Teniente, tienes buenas calificaciones.","Tenente, você tem um bom desempenho.","Tenente, que resultados incríveis!",中尉! 战绩惊人!,"C'est une bonne note, lieutenant.","Lieutenant, das ist ein tolles Ergebnis.","Hadnagy, ez jó eredmény.","Лейтенант, це дуже хороші результати.",UNREVIEWED MACHINE TRANSLATION
+t02.0082,018a1c,081151,1,2281,,,Captain! Amazing record!,"Capitán, usted tiene buenas calificaciones.","Capitão, é um bom desempenho.","Capitão, que resultados incríveis!",上尉! 战绩惊人!,"C'est une bonne note, Capitaine.","Captain, das ist ein tolles Ergebnis.","Kapitány, ez jó eredmény.","Капітан, це дуже хороші результати.",UNREVIEWED MACHINE TRANSLATION
+t02.0083,018a40,081151,1,2282,,,Major! Amazing record!,"Es un buen grado, teniente.","É uma boa nota, Major.","Major, que resultados incríveis!",少校! 战绩惊人!,C'est une bonne note.,"Sie haben gute Leistungen, Major.","Őrnagy, ez nagyon jó eredmény.","Це дуже хороші результати, майор.",UNREVIEWED MACHINE TRANSLATION
 t02.0084,018a64,081151,1,2283,,,Lt. Colonel! Amazing record!,¡Teniente coronel! ¡Un historial asombroso!,Tenente-coronel! Que histórico incrível!,"Tenente-coronel, que resultados incríveis!",中校! 战绩惊人!,Lieutenant-colonel ! Quel palmarès !,Oberstleutnant! Eine erstaunliche Bilanz!,Alezredes! Bámulatos eredmény!,Підполковнику! Дивовижний послужний список!,UNREVIEWED MACHINE TRANSLATION
 t02.0085,018a88,081151,1,2284,,,Colonel! Amazing record!,¡Coronel! ¡Un historial asombroso!,Coronel! Que histórico incrível!,"Coronel, que resultados incríveis!",上校! 战绩惊人!,Colonel ! Quel palmarès !,Oberst! Eine erstaunliche Bilanz!,Ezredes! Bámulatos eredmény!,Полковнику! Дивовижний послужний список!,UNREVIEWED MACHINE TRANSLATION
 t02.0086,018aac,081150,1,2285,,,"Oh, look at this one -- they say
@@ -17356,20 +17351,20 @@ Das ist das Flugzeug der Zukunft.","Ó, nézzétek! Itt van!
 A jövő gépe.","О, ось, подивіться. Ось це.
 Це літак майбутнього.",UNREVIEWED MACHINE TRANSLATION
 t02.0087,018ae8,081150,1,2286,,,"For someone like you,
-Lieutenant.",Un tipo como el teniente puede estar a bordo.,É um tipo como o tenente que está a bordo.,Deve ser para alguém como o tenente.,你可能会遇到像中尉这样的人.,Il y a quelqu'un comme le lieutenant à bord.,Einer wie der Leutnant ist dabei.,"Úgy gondolom, hogy egy hadnagy lesz a
+Lieutenant.",Un tipo como el teniente puede estar a bordo.,É um tipo como o tenente que está a bordo.,Deve ser para alguém como o tenente.,很适合中尉你这样的人.,Il y a quelqu'un comme le lieutenant à bord.,Einer wie der Leutnant ist dabei.,"Úgy gondolom, hogy egy hadnagy lesz a
 fedélzeten.","Я думаю, що на ньому їдуть такі люди, як
 лейтенант.",UNREVIEWED MACHINE TRANSLATION
 t02.0088,018b10,081150,1,2287,,,"For someone like you,
 Captain.","Para alguien como usted, capitán.","Para alguém como você, capitão.",Deve ser para alguém como o capitão.,很适合上尉你这样的人.,"Pour quelqu'un comme vous, capitaine.","Für jemanden wie Sie, Hauptmann.","Olyasvalakinek, mint ön, százados.","Для такої людини, як ви, капітане.",UNREVIEWED MACHINE TRANSLATION
 t02.0089,018b38,081150,1,2288,,,"For someone like you,
-Major.",¿Qué pasa con alguien como el teniente?,Um cavalheiro como o Major está a bordo.,Deve ser para alguém como o major.,你会看到一个像少佐这样的人.,Il y a des gens comme le major à bord.,"Ich glaube, ein Mann wie der Major ist hier.","Úgy gondolom, ez egy olyan ember, mint a
+Major.",¿Qué pasa con alguien como el teniente?,Um cavalheiro como o Major está a bordo.,Deve ser para alguém como o major.,很适合少校你这样的人.,Il y a des gens comme le major à bord.,"Ich glaube, ein Mann wie der Major ist hier.","Úgy gondolom, ez egy olyan ember, mint a
 hadnagy.","Я думаю, що тут їдуть люди, такі як майор.",UNREVIEWED MACHINE TRANSLATION
 t02.0090,018b60,081150,1,2289,,,"For someone like you,
-Lt. Colonel",¿Qué pasa con alguien como el teniente coronel?,Um tipo como o Coronel está a bordo.,Deve ser para alguém como o tenente-coronel.,像上校这样的人会上车.,Il y a quelqu'un comme le lieutenant à bord.,Einer wie der Oberst ist dabei.,"Úgy gondolom, hogy egy hadnagy lesz a
+Lt. Colonel",¿Qué pasa con alguien como el teniente coronel?,Um tipo como o Coronel está a bordo.,Deve ser para alguém como o tenente-coronel.,很适合中校你这样的人.,Il y a quelqu'un comme le lieutenant à bord.,Einer wie der Oberst ist dabei.,"Úgy gondolom, hogy egy hadnagy lesz a
 fedélzetén.","Я думаю, що на ньому їдуть такі люди, як
 лейтенант.",UNREVIEWED MACHINE TRANSLATION
 t02.0091,018b88,081150,1,2290,,,"For someone like you,
-Colonel.",Un hombre como el coronel está a bordo.,Um homem como o Coronel está a bordo.,Deve ser para alguém como o coronel.,像上校这样的人会上车.,Il y a quelqu'un comme le colonel à bord.,Ein Mann wie der Kolonel ist da.,"Úgy gondolom, ez egy olyan ember, mint a
+Colonel.",Un hombre como el coronel está a bordo.,Um homem como o Coronel está a bordo.,Deve ser para alguém como o coronel.,很适合上校你这样的人.,Il y a quelqu'un comme le colonel à bord.,Ein Mann wie der Kolonel ist da.,"Úgy gondolom, ez egy olyan ember, mint a
 hadnagy.","Я думаю, що на ньому їдуть такі люди, як
 полковник.",UNREVIEWED MACHINE TRANSLATION
 t02.0092,018bb0,081151,1,2291,,,"Here, take it.","Tome, es suya.","Aqui, pegue.","Aqui tem, faça favor.","来,拿着.","Tenez, prenez-la.","Hier, nehmen Sie.","Tessék, az öné.","Ось, візьміть.",UNREVIEWED MACHINE TRANSLATION
@@ -17396,7 +17391,7 @@ t02.0096,018c78,081009,1,2295,,,"Perhaps the right craft for a pilot
 as gifted as you, Lieutenant.","Tal vez sea un avión para un piloto de gran
 talento como el teniente.","Talvez seja o melhor avião para um piloto tão
 talentoso como um capitão.","Talvez seja o aparelho certo para um
-piloto tão talentoso como o tenente.",飞行员的机型可能像中尉那样才华横溢.,"C'est peut-être l'avion idéal pour un pilote
+piloto tão talentoso como o tenente.",也许正适合像中尉这样才华出众的飞行员.,"C'est peut-être l'avion idéal pour un pilote
 aussi talentueux que le lieutenant.","Vielleicht die richtige Maschine für ein Talent
 wie Sie, Leutnant.","Talán ez illik egy olyan tehetséges pilótához,
 mint ön, hadnagy.","Це може бути літак для пілотів з таким чудовим
@@ -17414,7 +17409,7 @@ t02.0098,018d28,081009,1,2297,,,"Perhaps the right craft for a pilot
 as gifted as you, Major.","Quizá sea la nave ideal para un piloto tan
 talentoso como usted, mayor.","Talvez seja o melhor avião para um piloto com
 talentos extraordinários, como um major.","Talvez seja o aparelho certo para um
-piloto tão talentoso como o major.","这可能是飞行员,像少将一样才华横溢的飞机.","C'est peut-être l'avion idéal pour un pilote
+piloto tão talentoso como o major.",也许正适合像少校这样才华出众的飞行员.,"C'est peut-être l'avion idéal pour un pilote
 aussi talentueux que le major.","Vielleicht ist es das beste Flugzeug für einen
 Piloten mit großartigen Talenten wie ein Major.","Lehet, hogy ez egy olyan repülőgép, amelyik a
 pilóták számára alkalmas, mint egy őrnagy.","Це може бути літак для пілотів з таким чудовим
@@ -17423,7 +17418,7 @@ t02.0099,018d80,081009,1,2298,,,"Perhaps the right craft for a pilot
 as gifted as you, Lt. Colonel.","Puede ser un avión para pilotos con talentos
 como el teniente coronel.","Talvez seja o melhor avião para um piloto com
 talentos extraordinários, como o coronel.","Talvez seja o aparelho certo para um piloto
-tão talentoso como o tenente-coronel.","像上校这样的飞行员,这可能是最适合的飞机.","C'est peut-être l'avion idéal pour un pilote
+tão talentoso como o tenente-coronel.",也许正适合像中校这样才华出众的飞行员.,"C'est peut-être l'avion idéal pour un pilote
 aussi talentueux que le lieutenant-colonel.","Vielleicht die richtige Maschine für ein Talent
 wie Sie, Oberstleutnant.","Talán ez illik egy olyan tehetséges pilótához,
 mint ön, alezredes.","Це може бути літак для пілотів з таким чудовим
@@ -17432,7 +17427,7 @@ t02.0100,018dd8,081009,1,2299,,,"Perhaps the right craft for a pilot
 as gifted as you, Colonel.","Puede ser un avión adecuado para un piloto con
 un gran talento como el coronel.","Talvez seja um avião adequado para um piloto
 com talentos extraordinários, como o coronel.","Talvez seja o aparelho certo para um
-piloto tão talentoso como o coronel.",飞行员可能会像上校一样有着优秀的天赋.,"C'est peut-être l'avion idéal pour un pilote
+piloto tão talentoso como o coronel.",也许正适合像上校这样才华出众的飞行员.,"C'est peut-être l'avion idéal pour un pilote
 aussi talentueux que le colonel.","Vielleicht die richtige Maschine für ein Talent
 wie Sie, Oberst.","Talán ez illik egy olyan tehetséges pilótához,
 mint ön, ezredes.","Це може бути літак для пілотів з таким чудовим
@@ -17504,11 +17499,11 @@ bestimmt auch gelobt.","Végre sikerült. Gratulálok. Szerintem Roy is
 megdicsérte volna.","Нарешті вдалося. Вітаю. Думаю, Рой теж похвалив
 би вас.",UNREVIEWED MACHINE TRANSLATION
 t02.0110,0190d0,081103,1,2309,,,Thanks for cheering!,Gracias por su apoyo.,Obrigado pelo apoio.,Obrigada pelo apoio de sempre.,谢谢你一直支持我.,Merci de toujours m'avoir soutenue.,Danke für die Unterstützung.,Köszönjük a támogatást.,Завжди дякую за підтримку.,UNREVIEWED MACHINE TRANSLATION
-t02.0111,0190f0,081103,1,2310,,,"Busy too, Lieutenant!",El teniente también es muy activo.,O tenente também é muito ativo.,O tenente também não para!,你的中尉也很有活力.,Le lieutenant est aussi très actif.,Der Lieutenant ist auch sehr aktiv.,A hadnagy is nagyon aktív.,Лейтенант теж дуже активний.,"Minmay's rank-vocative set, 1783-1787. Lieutenant Colonel abbreviates to 'Lt. Colonel' on the 22-byte slot.; UNREVIEWED MACHINE TRANSLATION"
-t02.0112,01910c,081103,1,2311,,,"Busy too, Captain!",El capitán también es muy activo.,O Capitão também é muito ativo.,O capitão também não para!,他也很有活力.,Le capitaine est aussi très actif.,Der Kapitän ist auch sehr aktiv.,A kapitány is nagyon aktív.,Капітан теж дуже активний.,UNREVIEWED MACHINE TRANSLATION
-t02.0113,019128,081103,1,2312,,,"Busy too, Major!",El teniente también es muy activo.,O Major também é muito ativo.,O major também não para!,他也很有活力.,Il est aussi très actif.,Sie sind auch sehr aktiv.,Az őrnagy is nagyon aktív.,І майор дуже активний.,UNREVIEWED MACHINE TRANSLATION
-t02.0114,019144,081103,1,2313,,,"Busy too, Lt. Colonel",El teniente también es muy activo.,O Coronel também é muito ativo.,O tenente-coronel também não para!,校长也很有活力.,Le lieutenant est aussi très actif.,Der Oberst ist auch sehr aktiv.,A hadnagy is nagyon aktív.,"Так, і лейтенант дуже активний.",UNREVIEWED MACHINE TRANSLATION
-t02.0115,019160,081103,1,2314,,,"Busy too, Colonel!","¡Usted también está ocupado, coronel!","Também ocupado, coronel!",O coronel também não para!,上校您也很忙啊!,"Occupé vous aussi, colonel !","Auch viel zu tun, Oberst!","Ön is elfoglalt, ezredes!","Ви теж зайняті, полковнику!",UNREVIEWED MACHINE TRANSLATION
+t02.0111,0190f0,081103,1,2310,,,"Busy too, Lieutenant!",El teniente también es muy activo.,O tenente também é muito ativo.,O tenente também não para!,中尉你也表现得很出色呢.,Le lieutenant est aussi très actif.,Der Lieutenant ist auch sehr aktiv.,A hadnagy is nagyon aktív.,Лейтенант теж дуже активний.,"Minmay's rank-vocative set, 1783-1787. Lieutenant Colonel abbreviates to 'Lt. Colonel' on the 22-byte slot.; UNREVIEWED MACHINE TRANSLATION"
+t02.0112,01910c,081103,1,2311,,,"Busy too, Captain!",El capitán también es muy activo.,O Capitão também é muito ativo.,O capitão também não para!,上尉你也表现得很出色呢.,Le capitaine est aussi très actif.,Der Kapitän ist auch sehr aktiv.,A kapitány is nagyon aktív.,Капітан теж дуже активний.,UNREVIEWED MACHINE TRANSLATION
+t02.0113,019128,081103,1,2312,,,"Busy too, Major!",El teniente también es muy activo.,O Major também é muito ativo.,O major também não para!,少校你也表现得很出色呢.,Il est aussi très actif.,Sie sind auch sehr aktiv.,Az őrnagy is nagyon aktív.,І майор дуже активний.,UNREVIEWED MACHINE TRANSLATION
+t02.0114,019144,081103,1,2313,,,"Busy too, Lt. Colonel",El teniente también es muy activo.,O Coronel também é muito ativo.,O tenente-coronel também não para!,中校你也表现得很出色呢.,Le lieutenant est aussi très actif.,Der Oberst ist auch sehr aktiv.,A hadnagy is nagyon aktív.,"Так, і лейтенант дуже активний.",UNREVIEWED MACHINE TRANSLATION
+t02.0115,019160,081103,1,2314,,,"Busy too, Colonel!","¡Usted también está ocupado, coronel!","Também ocupado, coronel!",O coronel também não para!,上校你也表现得很出色呢.,"Occupé vous aussi, colonel !","Auch viel zu tun, Oberst!","Ön is elfoglalt, ezredes!","Ви теж зайняті, полковнику!",UNREVIEWED MACHINE TRANSLATION
 t02.0116,01917c,081103,1,2315,,,"A fan gave me this. They say it's
 really rare!","Me lo dieron los fans, pero me dijeron que era
 muy raro.","Recebi isto de fãs, mas eles disseram que era
@@ -17612,7 +17607,7 @@ Bewahren Sie sie gut auf.","Biztos vagyok benne, hogy megvédi a gépet.
 Nagyon fontosnak tartom.","Я впевнений, що він захистить і ваш літак.
 Це дуже важливо.",UNREVIEWED MACHINE TRANSLATION
 t02.0130,019544,081009,1,2329,,,"Splendid record, Captain.","Un historial espléndido, capitán.","Um histórico esplêndido, capitão.","Que resultados magníficos, capitão.","战绩出色,上尉.","Un palmarès splendide, capitaine.","Eine glänzende Bilanz, Hauptmann.","Remek teljesítmény, százados.","Блискучий послужний список, капітане.",UNREVIEWED MACHINE TRANSLATION
-t02.0131,019568,081009,1,2330,,,"Splendid record, Major.","Es un buen resultado, mayor.","É um resultado fantástico, Major.","Que resultados magníficos, major.","你的成绩很棒,少将.","C'est une excellente note, Major.","Das ist eine tolle Leistung, Major.","Csodálatos eredmény, őrnagy.","Видатні результати, майоре.",UNREVIEWED MACHINE TRANSLATION
+t02.0131,019568,081009,1,2330,,,"Splendid record, Major.","Es un buen resultado, mayor.","É um resultado fantástico, Major.","Que resultados magníficos, major.","你的成绩很棒,少校.","C'est une excellente note, Major.","Das ist eine tolle Leistung, Major.","Csodálatos eredmény, őrnagy.","Видатні результати, майоре.",UNREVIEWED MACHINE TRANSLATION
 t02.0132,01958c,081009,1,2331,,,"Splendid record, Lt. Colonel.","Tiene un buen rendimiento, teniente.","É um resultado fantástico, Coronel.","Que resultados magníficos, tenente-coronel.","你的成绩很棒,中校.","C'est une bonne note, lieutenant.","Das ist eine tolle Leistung, Lieutenant.","Csodálatos eredmény, ezredes.","Видатні результати, лейтенант.",UNREVIEWED MACHINE TRANSLATION
 t02.0133,0195b0,081009,1,2332,,,"Splendid record, Colonel.","Un historial espléndido, coronel.","Um histórico esplêndido, coronel.","Que resultados magníficos, coronel.","战绩出色,上校.","Un palmarès splendide, colonel.","Eine glänzende Bilanz, Oberst.","Remek teljesítmény, ezredes.","Блискучий послужний список, полковнику.",UNREVIEWED MACHINE TRANSLATION
 t02.0134,0195d4,081162,1,2333,,,"Good work on the mission.
@@ -20812,8 +20807,8 @@ herido y muerto en un combate con Zentradi.","Em 5 de dezembro de 2009, o piloto
 da Terra, Major Roy Focker, foi ferido e morto em
 combate com Zentradi.","A 5 de dezembro de 2009, o Major Roy
 Focker, piloto das Forças Unificadas, foi
-ferido em combate com os Zentradi e morreu.","2009年12月5日,地球联合军飞行员罗伊·福克少将在与杰特拉帝
-的战斗中受伤死亡.","Le 5 décembre 2009, le pilote de l'armée de la Terre, le
+ferido em combate com os Zentradi e morreu.","2009年12月5日,地球联合军飞行员罗伊·福克少校
+在与杰特拉帝的战斗中受伤死亡.","Le 5 décembre 2009, le pilote de l'armée de la Terre, le
 major Roy Focker, est mort blessé dans un combat contre
 Zentradi.","Am 5. Dezember 2009 wurde Major Roy Focker, Pilot der
 Gewerkschaft der Erde, bei einem Kampf gegen Zentradi
@@ -21308,8 +21303,8 @@ instarlos a acoger a los desertores y hablar de paz con
 ellos.","Ela partiu em segredo para a Terra, para pedir ao QG que
 acolhesse os desertores e falasse de paz com eles.","Partiu para a Terra em segredo, para
 propor ao quartel-general o acolhimento
-dos desertores e negociações de paz.","这位船长访问了联军总部, 秘密地前往地球, 为了接受难民和与
-杰特拉帝进行和平谈判.","Elle partit en secret pour la Terre afin de presser le
+dos desertores e negociações de paz.","上尉为了前往联军总部,建议接纳流亡者并与杰特拉帝和谈,
+极其秘密地启程前往地球.","Elle partit en secret pour la Terre afin de presser le
 QG d'accueillir les transfuges et de parler de paix avec
 eux.","Sie flog heimlich zur Erde, um das Hauptquartier zu
 drängen, die Überläufer aufzunehmen und mit ihnen über
@@ -21387,7 +21382,8 @@ contrario, se enamoró del teniente.","Ela entrou em Macau para se vingar da der
 com o Tenente Maximilian, mas, ao contrário,
 apaixonou-se por ele.","Infiltrara-se no Macross para se vingar
 da derrota em combate com o tenente,
-mas acabou por se apaixonar por ele.","她说她潜入了马克罗斯,为了报复麦克西米兰中尉的战斗中失败.","Elle s'est infiltrée chez Macross pour se venger de sa
+mas acabou por se apaixonar por ele.","据说她为了报败给马克西米利安中尉之仇而潜入马克罗斯,
+却反而与中尉坠入了爱河.","Elle s'est infiltrée chez Macross pour se venger de sa
 défaite au combat contre le lieutenant Maximilien, alors
 qu'elle était tombée amoureuse du lieutenant.","Sie soll sich bei Maccros eingedrungen haben, um sich
 für ihre Niederlage im Kampf gegen Leutnant Maximilian
@@ -22163,8 +22159,8 @@ without leave.","Todo empezó cuando el teniente Hikaru Ichijo, del cuerpo
 Valkyrie, tomó un VT-1 de entrenamiento sin permiso.","Tudo começou quando o tenente Hikaru Ichijo, do corpo
 Valkyrie, pegou um VT-1 de treino sem permissão.","Tudo começou quando o Alferes
 Hikaru Ichijo, dos Valkyrie, usou
-sem autorização um VT-1 de treino.","事情的起因是巴尔基利队的一条辉中尉擅自开走了一架VT-1教练
-机.","Tout commença quand le lieutenant Hikaru Ichijo, du
+sem autorização um VT-1 de treino.","事情的起因是巴尔基利队的一条辉少尉
+擅自开走了一架VT-1教练机.","Tout commença quand le lieutenant Hikaru Ichijo, du
 corps Valkyrie, prit un VT-1 d'entraînement sans
 autorisation.","Es begann damit, dass Lt. Hikaru Ichijo vom
 Valkyrie-Korps ohne Erlaubnis einen VT-1-Trainer nahm.","Azzal kezdődött, hogy Hikaru Ichijo hadnagy, a
@@ -22243,7 +22239,7 @@ t04.0212,023010,081   ,1,212,,,"And all five, the Major included, were
 lost.","Y todos los cinco, incluido el mayor que acudió al
 lugar, perdieron la noticia.","E todos os cinco homens, incluindo o Major que foi ao
 local, desapareceram.","E os cinco, incluindo o major, que
-acorrera ao local, desapareceram.","五个人,包括警长,都失踪了.","Et tous les cinq, y compris le major qui s'est précipité
+acorrera ao local, desapareceram.","于是,包括赶往现场的少校在内,五个人全都失踪了.","Et tous les cinq, y compris le major qui s'est précipité
 sur les lieux, ont disparu.","Und alle fünf, einschließlich der Major, die vor Ort
 waren, wurden nicht mehr informiert.","És az öt ember, köztük a tábornok is, akik a helyszínre
 mentek, eltűntek.","І всі п'ять людей, в тому числі майор, зникли з
@@ -22648,8 +22644,8 @@ teniente Hikaru Ichijo.","E lá, à espera do Macross, estavam dois dos cinco
 perdidos em Saturno: a capitã Misa Hayase e o tenente
 Hikaru Ichijo.","Ali receberam-nos dois dos cinco
 desaparecidos em Saturno: a Capitã
-Misa Hayase e o Alferes Hikaru Ichijo.","在那里迎接马克罗斯的,是在土星失踪的五人中的两人:早濑未沙
-上尉和一条辉中尉.","Et là, pour accueillir le Macross, se trouvaient deux
+Misa Hayase e o Alferes Hikaru Ichijo.","在那里迎接马克罗斯的,是在土星失踪的五人中的两人:
+早濑未沙上尉和一条辉少尉.","Et là, pour accueillir le Macross, se trouvaient deux
 des cinq disparus de Saturne : le capitaine Misa Hayase
 et le lieutenant Hikaru Ichijo.","Und dort empfingen die Macross zwei der fünf, die am
 Saturn verschollen waren: Captain Misa Hayase und Lt.
@@ -22688,8 +22684,8 @@ The Major fell.","En esa confusión escaparon el mayor Focker, la capitana
 Hayase y el teniente Ichijo. El mayor cayó.","Naquela confusão, o major Focker, a capitã Hayase e o
 tenente Ichijo fugiram. O major tombou.","No meio da confusão, o Major Focker, a
 Capitã Hayase e o Alferes Ichijo tentaram
-fugir. O major morreu em combate.","混乱之中,福克少校,早濑上尉和一条中尉逃了出来. 少校阵亡
-了.","Dans cette confusion, le major Focker, le capitaine
+fugir. O major morreu em combate.","混乱之中,福克少校,早濑上尉和一条少尉逃了出来.
+少校阵亡了.","Dans cette confusion, le major Focker, le capitaine
 Hayase et le lieutenant Ichijo s'évadèrent. Le major
 tomba.","In dem Durcheinander gelang Major Focker, Captain Hayase
 und Lt. Ichijo die Flucht. Der Major fiel.","A zűrzavarban Focker őrnagy, Hayase százados és Ichijo
@@ -23187,8 +23183,8 @@ refuerzo llegue al transbordador a toda velocidad.","Recebi um pedido de apoio d
 mas vai demorar 20 minutos até que o reforço chegue ao
 navio a toda a velocidade.","O Alferes Jenius, da escolta, pediu
 apoio, mas mesmo a toda a velocidade
-os reforços levariam 20 minutos.","护卫的吉纳斯中尉请求支援,但即使全速前进,支援也要二十分钟
-才能赶到.","J'ai reçu une requête de soutien de la part du
+os reforços levariam 20 minutos.","护卫中队的吉纳斯少尉请求支援,
+但即使全速前进,增援也要二十分钟才能赶到.","J'ai reçu une requête de soutien de la part du
 lieutenant Jenius de la Garde, mais il faudra environ 20
 minutes pour que les secours arrivent à toute vitesse.","Lt. Jenius von der Eskorte rief um Hilfe, doch selbst
 mit voller Kraft würde sie erst in zwanzig Minuten bei
@@ -23259,7 +23255,7 @@ Ichijo, Lynn Minmay y Lynn Kaifun","Os cinco capturados nos anéis de Saturno: m
 Focker, tenente Hayase, tenente Ichijo, Lynn Minmay e
 Lynn Kaifun","Prisioneiros nos anéis de Saturno: Major
 Roy Focker, Tenente Hayase, Alferes
-Ichijo, Lynn Minmay e Lynn Kaifun.","在土星环被俘的五人:罗伊·福克少校,早濑中尉,一条中尉,
+Ichijo, Lynn Minmay e Lynn Kaifun.","在土星环被俘的五人:罗伊·福克少校,早濑中尉,一条少尉,
 林明美,林凯芬","Les cinq prisonniers des anneaux de Saturne : le major
 Roy Focker, les lieutenants Hayase et Ichijo, Lynn
 Minmay et Lynn Kaifun","Die fünf Gefangenen aus Saturns Ringen: Major Roy
@@ -23306,8 +23302,8 @@ azar, a una Tierra en ruinas.","A tenente Hayase e o tenente Ichijo escaparam, m
 pegos na dobra da nave e chegaram, por acaso, a uma
 Terra em ruínas.","A Tenente Hayase e o Alferes Ichijo
 fugiram, mas, apanhados na dobra da nave,
-foram dar por acaso a uma Terra devastada.","早濑中尉和一条中尉虽然逃脱,却被卷入敌舰的折叠航行,偶然来
-到了荒废的地球.","Les lieutenants Hayase et Ichijo purent s'échapper,
+foram dar por acaso a uma Terra devastada.","早濑中尉和一条少尉虽然逃脱,却被卷入敌舰的折叠航行,
+偶然来到了荒废的地球.","Les lieutenants Hayase et Ichijo purent s'échapper,
 mais, pris dans le pli du vaisseau, ils arrivèrent par
 hasard sur une Terre en ruines.","Lt. Hayase und Lt. Ichijo entkamen, gerieten aber in die
 Faltung des Schiffs und gelangten durch Zufall auf eine
@@ -24371,8 +24367,8 @@ t04.0388,0264e8,081   ,1,388,,,"Boss, let's get out of here!
 This place...","Capitán, vamos a huir ahora mismo.
 ¿Qué pasa aquí?","Capitão, vamos embora!
 Isto é...","Chefe, vamos fugir daqui depressa!
-Num sítio destes...","我们要快速逃跑,船长!
-在这个地方...","Capitaine, dépêchons-nous de fuir !
+Num sítio destes...","队长,我们快逃吧!
+这种地方......","Capitaine, dépêchons-nous de fuir !
 C'est comme ça.","Captain, wir müssen schnell weg!
 Das ist so...","Kapitány, meneküljünk!
 Ez a hely...","Капитане, йдіть!
@@ -24384,7 +24380,8 @@ comandante Roy Focker, fue herido y muerto en combate
 con Zentradi.","O piloto da Força de Combate da Terra, Major Roy Focker,
 foi ferido e morto em combate com Zentradi.","O Major Roy Focker, piloto das
 Forças Unificadas, foi ferido em
-combate com os Zentradi e morreu.",陆军飞行员罗伊·福克少将在与杰特拉帝的战斗中受伤死亡.,"Le pilote de l'armée intégrée de la Terre, le major Roy
+combate com os Zentradi e morreu.","地球联合军飞行员罗伊·福克少校
+在与杰特拉帝的战斗中受伤死亡.","Le pilote de l'armée intégrée de la Terre, le major Roy
 Focker, a été blessé et décédé lors d'un combat avec
 Zentradi.","Major Roy Focker, Pilot der Gewerkschaften der Erde,
 wurde bei einem Kampf gegen Zentradi verletzt und starb.","A Föld Együttes Hadsereg pilótája, Roy Focker őrnagy
@@ -24793,8 +24790,8 @@ without leave.","Todo empezó cuando el teniente Hikaru Ichijo, del cuerpo
 Valkyrie, tomó un VT-1 de entrenamiento sin permiso.","Tudo começou quando o tenente Hikaru Ichijo, do corpo
 Valkyrie, pegou um VT-1 de treino sem permissão.","Tudo começou quando o Alferes
 Hikaru Ichijo, dos Valkyrie, usou
-sem autorização um VT-1 de treino.","事情的起因是巴尔基利队的一条辉中尉擅自开走了一架VT-1教练
-机.","Tout commença quand le lieutenant Hikaru Ichijo, du
+sem autorização um VT-1 de treino.","事情的起因是巴尔基利队的一条辉少尉
+擅自开走了一架VT-1教练机.","Tout commença quand le lieutenant Hikaru Ichijo, du
 corps Valkyrie, prit un VT-1 d'entraînement sans
 autorisation.","Es begann damit, dass Lt. Hikaru Ichijo vom
 Valkyrie-Korps ohne Erlaubnis einen VT-1-Trainer nahm.","Azzal kezdődött, hogy Hikaru Ichijo hadnagy, a
@@ -24832,7 +24829,8 @@ t04.0426,026fe0,081   ,1,426,,,"And all five, including Major Roy Focker,
 who hurried to the scene, were lost.","Y todos los cinco, incluido el mayor Roy Focker, que
 acudió al lugar, perdieron la noticia.","Depois, todos os cinco, incluindo o Major Roy Focker,
 que foi ao local, perderam a notícia.","E os cinco, incluindo o Major Roy Focker,
-que acorrera ao local, desapareceram.","五个人,包括罗伊·福克少将在场,都失踪了.","Et tous les cinq, y compris le major Roy Focker, qui
+que acorrera ao local, desapareceram.","于是,包括赶往现场的罗伊·福克少校在内,
+五个人全都失踪了.","Et tous les cinq, y compris le major Roy Focker, qui
 s'est précipité sur les lieux, ont disparu.","Und alle fünf, einschließlich Major Roy Focker, die vor
 Ort waren, wurden nicht mehr informiert.","És az öt ember, köztük Roy Focker őrnagy is, akik a
 helyszínre mentek, eltűntek.","І всі п'ять людей, в тому числі майор Рой Фоккер, зникли
@@ -24907,8 +24905,8 @@ pliegue, y allí nos topamos con la capitana Hayase y el
 teniente Ichijo.","Fomos até a origem daquele único sinal de dobra, e lá
 encontramos a capitã Hayase e o tenente Ichijo.","Fomos à origem da única transmissão por
 dobra que captámos e ali encontrámos a
-Capitã Hayase e o Alferes Ichijo.","我们前往那唯一的折叠信号的来源,在那里遇到了早濑上尉和
-一条中尉.","Nous avons mis le cap sur la source de cet unique signal
+Capitã Hayase e o Alferes Ichijo.","我们前往那唯一的折叠信号的来源,
+在那里遇到了早濑上尉和一条少尉.","Nous avons mis le cap sur la source de cet unique signal
 de pli, et là, nous sommes tombés sur le capitaine
 Hayase et le lieutenant Ichijo.","Wir flogen zur Quelle jenes einen Fold-Signals und
 trafen dort auf Captain Hayase und Lt. Ichijo.","Annak az egyetlen térhajtásos jelnek a forrásához
