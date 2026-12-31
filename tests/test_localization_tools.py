@@ -408,6 +408,19 @@ class RuntimeFontTests(unittest.TestCase):
         self.assertLess(max(x for x, _ in used), loc.FONT_NARROW_SIZE)
         self.assertLess(max(y for _, y in used), loc.FONT_ACTIVE_SIZE)
 
+    def test_font_coverage_reads_a_segment_map(self):
+        # Most Windows fonts have only this format-4 character map. "A" to "C"
+        # use a delta; U+00E8 and U+00E9 use the glyph array, where 0 is absent.
+        ends, starts = (0x43, 0xE9, 0xFFFF), (0x41, 0xE8, 0xFFFF)
+        deltas, ranges = (0x10000 - 0x40, 0, 1), (0, 4, 0)
+        glyphs = (7, 0)
+        words = (*ends, 0, *starts, *deltas, *ranges, *glyphs)
+        length = 14 + len(words) * 2
+        table = struct.pack(f">7H{len(words)}H", 4, length, 0, 6, 4, 1, 2, *words)
+        found = [ch for ch in "@ABCD\u00e7\u00e8\u00e9\u00ea"
+                 if loc.cmap_has_codepoint(b"pad!" + table, 4, ord(ch))]
+        self.assertEqual("ABC\u00e8", "".join(found))
+
     def test_named_font_variation_selection(self):
         class VariableFont:
             selected = None

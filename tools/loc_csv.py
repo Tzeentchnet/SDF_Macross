@@ -767,7 +767,8 @@ def cmap_has_codepoint(data: bytes, offset: int, codepoint: int) -> bool:
         if format_id == 4:
             if codepoint > 0xFFFF:
                 return False
-            length, segment_bytes = struct.unpack_from(">HH", data, offset + 2)
+            length = struct.unpack_from(">H", data, offset + 2)[0]
+            segment_bytes = struct.unpack_from(">H", data, offset + 6)[0]
             segment_count = segment_bytes // 2
             end_codes = offset + 14
             start_codes = end_codes + segment_count * 2 + 2
