@@ -10,14 +10,20 @@ framework.
 
 ## 1. In-game settings menu
 
-[The menu](settings.md) works with both renderers. Left to
-do:
+[The menu](settings.md) works with both renderers. Left to do:
 
 - [ ] Try it with real controllers: Start with Select, the touchpad button, and
   buttons still held as it closes. So far only a simulated one has been used.
-- [ ] Add the sound delay and the keyboard keys to it. Both can change at once.
+- [ ] Let the player change keyboard keys and controller buttons in it. The
+  framework can bind both while the game runs (`core/rebind.odin`, and
+  `bind_buttons` in `core/input.odin`). The port has to save them, and to add
+  the "press a button" step, which exists only for the keyboard.
+- [ ] Add the sound delay to it. `audio_apply` can change that at once.
 - [ ] Find a way to switch 16:9 and the text language without a restart. The
   game reads its 16:9 flag while it starts, and its text as it loads each table.
+- [ ] Fix the resolution it shows when the `settings.tsv` that comes with the
+  game is missing and none was saved: the menu says 1x, but the game draws at
+  the framework's own default, 3x.
 
 ## 2. Graphics and FSR
 
@@ -34,9 +40,9 @@ The measurements are in
   Offer this upstream.
 - [ ] Try smoothing edges before FSR at 1x and 2x. The renderer has no
   antialiasing, and FSR sharpens the jagged edges it is given.
-- [ ] Check FSR in a real window on NVIDIA and AMD: fullscreen, resizing, 16:9
-  and an ultrawide screen. So far only the shader itself has been compared on
-  both.
+- [ ] Check FSR in a real window: fullscreen, resizing, 16:9 and an ultrawide
+  screen. So far it has been checked in a 4:3 window on NVIDIA. On AMD only the
+  shader itself has been compared.
 - [ ] Add an automatic test of the FSR pass. Screenshots are taken before it,
   so no test covers what it draws.
 - [ ] **Fix the 16:9 menus and HUD.** They are stretched by a third. Draw the 2D
@@ -55,9 +61,12 @@ The measurements are in
 
 ## 3. Other usability work
 
-- [ ] Let the player change keyboard keys and controller buttons. The framework
-  already has the parts for keyboard keys (`core/rebind.odin`).
-- [ ] Test controllers: mapping, sticks, triggers and vibration on real pads.
+- [ ] Settle [issue #2](https://github.com/Tzeentchnet/SDF_Macross/issues/2),
+  sticks that do nothing in the tutorial. The game itself locks them until the
+  lesson that teaches them, and the reporter has been asked whether they work
+  from there on. Check the second tutorial mission too.
+- [ ] Test real controllers: mapping, sticks, triggers and vibration. One player
+  reports that a wired Xbox controller works in the main game.
 - [ ] Test memory cards: create, load, save, and every error message.
 - [ ] Consider keeping the sound's pitch when the game runs slowly. It now plays
   slower and lower.
@@ -65,11 +74,11 @@ The measurements are in
 ## 4. Upstream framework
 
 The port uses the newest commit of `ps-recomp`'s `main` branch, checked on
-2026-12-30.
+2026-12-31.
 
-- [ ] Follow up on the seven pull requests filed on 2026-12-30. When one is in
-  `main`, move the pin and drop our patch, or its part of `0006`. The last four
-  touch some of the same lines, so rebase those still open whenever one lands.
+- [ ] Follow up on the seven pull requests filed on 2026-12-30. None had an
+  answer on 2026-12-31. When one is in `main`, move the pin and drop our patch,
+  or its part of `0006`.
 
   | Pull request | Our patch |
   |---|---|
@@ -81,13 +90,18 @@ The port uses the newest commit of `ps-recomp`'s `main` branch, checked on
   | [#20](https://github.com/plaught-armor/ps-recomp/pull/20) hold the game between two frames | `0006-overlay-hold-and-live-output.patch` |
   | [#21](https://github.com/plaught-armor/ps-recomp/pull/21) change the internal resolution while running | `0006-overlay-hold-and-live-output.patch` |
 
+  Each merges cleanly on its own, but some need a rebase once another lands:
+  #18 conflicts with #16, #19, #20 and #21, and #19 also with #16 and #20.
 - [ ] Move the pin when upstream's `claude/one-version` branch reaches `main`. A
-  trial build on it already works; see
-  [Upstream](recomp-issues.md#upstream-framework).
+  trial build on it worked, but that was before patch `0006`; see
+  [Upstream](recomp-issues.md#upstream-framework). All our open pull requests
+  but #17 and #21 conflict with that branch.
 - [ ] Make the movie patch (`0001`) general enough to offer. It is tied to the
   one texture address that this game's movies use.
-- [ ] Offer the timing patch (`0004`) once that branch is in `main`, which
-  changes the same code.
+- [ ] Offer the timing patch (`0004`) once `claude/one-version`, which changes
+  the same code, is in `main`.
+- [ ] Find out why two framework tests fail on the test PC, with and without our
+  patches: `host_frames`, and nine checks of `ps2_iop`.
 
 ## 5. Compatibility
 
@@ -99,7 +113,7 @@ The port uses the newest commit of `ps-recomp`'s `main` branch, checked on
   that code, and the port already loads the result, but setup and
   `SDF_Macross.exe` never make it.
 - [ ] Check sound mixing, streamed music and voices, and every movie. Only the
-  opening movie has been measured.
+  opening movie, one of four movie files, has been measured.
 - [ ] Add runs of an hour or more to the 600-frame start-up test.
 
 ## 6. Translation
@@ -107,9 +121,8 @@ The port uses the newest commit of `ps-recomp`'s `main` branch, checked on
 More translation work is on hold for now.
 
 - [ ] Have fluent speakers review all nine languages. The Chinese story and
-  briefings need it most.
-- [ ] Review the nine entries that were left untranslated on purpose, and keep
-  save names compatible.
+  briefings need it most, then the orders during missions, objectives and menu
+  notes in most languages.
 - [ ] Add tools for the remaining art with Japanese text: unit descriptions,
   free-battle notes, records and logos.
 - [ ] Find out what subtitle attributes `2` and `3` do.
@@ -125,8 +138,13 @@ More translation work is on hold for now.
   to positions, normals, UVs, colors, weights, bones, and triangle strips.
 - [ ] Confirm strip restart/degenerate conventions and winding order across
   multiple models.
-- [ ] Decode TIM2 pixel and CLUT storage for every observed image type,
-  including palette permutation, GS swizzle, mipmaps, and PS2 alpha expansion.
+- [ ] Finish the TIM2 decoder. [`loc_art.py`](../tools/loc_art.py) already
+  undoes the GS swizzle, palette order and PS2 alpha of 4-bit and 8-bit
+  textures, and the VF-1J's 512x512 texture comes out right. It refuses sizes
+  that do not fill whole memory pages, such as the VF-1J's 64x64 one. Look for
+  direct-color textures and mipmaps, and update
+  [the format notes](file-formats.md#tim2-textures), which still call the
+  swizzle unsolved.
 - [ ] Confirm the game-to-Blender coordinate-system, handedness, unit scale,
   matrix order, and UV origin.
 - [ ] Decode `.bon` skeleton records and `.mot` animation channels, compression,
@@ -135,5 +153,6 @@ More translation work is on hold for now.
   hierarchy.
 - [ ] Implement a Blender add-on only after the parser can round-trip metadata
   and export a known model with correct hierarchy and textures.
-- [ ] Add golden metadata tests using synthetic fixtures; never commit extracted
-  game assets as test fixtures.
+- [ ] Add golden metadata tests for the model, motion and collision parsers, with
+  synthetic fixtures as the MRG and TIM2 tests have. Never commit extracted game
+  assets as test fixtures.
