@@ -16816,85 +16816,76 @@ t02.0000,017548,081009,1,2199,,,"Welcome to the U.N. Forces Valkyrie Corps. I'm
 Lt. Emma Granger, and I'll be your navigator.","Bienvenido al Cuerpo Valkyrie. Soy la teniente
 Emma Granger, su navegante.","Bem-vindo ao Corpo Valkyrie. Sou a tenente Emma
 Granger, sua navegadora.","Bem-vindo aos Valkyrie das Forças Unificadas.
-Sou a Tenente Emma Granger, a sua navegadora.","欢迎加入联合军巴尔基利队. 我是负责导航的艾玛·格
-兰杰中尉.","Bienvenue au corps Valkyrie. Je suis le
+Sou a Tenente Emma Granger, a sua navegadora.","欢迎加入联合军巴尔基利队.
+我是负责导航的艾玛·格兰杰中尉.","Bienvenue au corps Valkyrie. Je suis le
 lieutenant Emma Granger, votre navigatrice.","Willkommen im Valkyrie-Korps. Ich bin Lt. Emma
 Granger, Ihre Navigatorin.","Üdvözlöm a Valkyrie hadtestnél. Emma Granger
 hadnagy vagyok, a navigátora.","Вітаю в корпусі Валькірій. Я лейтенант Емма
 Ґрейнджер, ваша навігаторка.",Emma names herself here -- the only place in the game she does. Spelling locked: Granger.; UNREVIEWED MACHINE TRANSLATION
-t02.0001,0175ac,081009,1,2200,,,"Now, without delay: your posting.","Así que, más rápido, vamos a determinar tu
-destino.","Agora, mais depressa, vamos determinar a sua
-localização.",Vamos então decidir já a sua colocação.,"现在,我们可以快速地确定你在哪里.",Je vais vous désigner plus rapidement.,"Also, schnell, und wir bestimmen, wohin Sie
-eingesetzt werden.","Hamarosan meg fogjuk határozni, hova
-szállítjuk.","Отже, якнайшвидше, ми визначимо ваше
-місцезнаходження.",UNREVIEWED MACHINE TRANSLATION
+t02.0001,0175ac,081009,1,2200,,,"Now, without delay: your posting.","Sin más demora, vamos a decidir su destino.","Sem mais demora, vamos definir a sua unidade.",Vamos então decidir já a sua colocação.,"那么话不多说,现在就来决定你的分配去向.","Sans plus attendre, nous allons décider de
+votre affectation.","Dann entscheiden wir jetzt gleich über Ihren
+Einsatzort.",Akkor máris döntsünk a beosztásáról.,Тож не гаймося: визначимо ваше призначення.,UNREVIEWED MACHINE TRANSLATION
 t02.0002,0175ec,081011,1,2201,,,"Major Roy Focker of the Valkyrie
 Corps. Over to you, sir.","El mayor Roy Focker, del Cuerpo Valkyrie.
-Adelante, señor.","Major Roy Focker, do Corpo Valkyrie. Com o
+Adelante, señor.","Major Roy Focker, do Corpo Valkyrie, é com o
 senhor.","Major Roy Focker, dos Valkyrie, faça favor.",巴尔基利队的罗伊·福克少校. 请您讲话.,"Le major Roy Focker, du corps Valkyrie. À vous,
 mon commandant.","Major Roy Focker vom Valkyrie-Korps. Bitte
 sehr, Sir.","Roy Focker őrnagy, a Valkyrie hadtesttől. Öné a
 szó, uram.","Майор Рой Фоккер, корпус Валькірій. Вам слово,
 сер.",UNREVIEWED MACHINE TRANSLATION
 t02.0003,017630,081032,1,2202,,,"All right, rookie. You're being
-posted to a combat unit.","Muy bien, muy bien. Ahora te asignarán a las
-tropas reales.","Muito bem, muito bem, agora vais ser alvo de
-uma força de combate.","Muito bem, novato. A partir de agora
-vais para uma unidade de combate.","好吧,好吧,你也会被派入实战队.",Tu vas être affecté à l'armée réelle.,"Du wirst jetzt auch in die Einsatzgruppe
-eingesetzt.","Jó, jó, jó. Mostantól te is beleszállsz a
-katonai egységbe.","Дозвольте, і ви будете відправлені до
-військових робітників.",UNREVIEWED MACHINE TRANSLATION
-t02.0004,01767c,081032,1,2203,,,"No promises, but I'll hear you out.","No hay garantías de que suceda lo que deseamos,
-pero vamos a hacer lo que queremos.","Não há garantias de que isso aconteça, mas
-vamos fazer o que quisermos.","Não garanto que te façam a vontade,
-mas diz lá o que preferes.","我不能保证它会成功,但我会听到它.","Il n'y a aucune garantie que ce sera le cas,
-mais je vais vous le demander.","Versprechen kann ich nichts, aber ich höre Sie
-an.","Nem garantáljuk, hogy az lesz, amit akarunk, de
-kérjük, kérjük.","Нічого не обіцяю, але вислухаю тебе.",UNREVIEWED MACHINE TRANSLATION
-t02.0005,0176b8,081032,1,2204,,,Prometheus or ARMD-1.,"Los primeros candidatos a la asignación son
-Prometheus y ARMD-1.","Os primeiros candidatos são Prometheus e
-ARMD-1.",As opções são o Prometheus e o ARMD-1.,"普罗米修斯,或者ARMD-1.",Les prédécesseurs sont Prometheus et ARMD-1.,"Die ersten Kandidaten sind Prometheus und
-ARMD-1.",Az első jelöltek a Prometheus és az ARMD-1.,Прометей або ARMD-1.,UNREVIEWED MACHINE TRANSLATION
-t02.0006,0176e8,081032,1,2205,,,Which is it?,¿Cuál es mejor?,Qual deles é melhor?,Qual deles?,哪个是最好的?,Lequel d'entre eux est préférable ?,Welches ist besser?,Melyik jó?,Який з них найкращий?,UNREVIEWED MACHINE TRANSLATION
+posted to a combat unit.","Muy bien, novato. A partir de ahora estarás en
+una unidad de combate.","Muito bem, novato. Agora você também vai para
+uma unidade de combate.","Muito bem, novato. A partir de agora
+vais para uma unidade de combate.","好,新兵. 你也要被分配到实战部队了.","Bon, le bleu. Toi aussi, tu vas rejoindre une
+unité de combat.","Also gut, Neuling. Auch du kommst jetzt zu
+einer Kampfeinheit.","Na jól van, újonc. Most már te is harcoló
+egységhez kerülsz.","Гаразд, новачку. Тепер і ти підеш до бойового
+підрозділу.",UNREVIEWED MACHINE TRANSLATION
+t02.0004,01767c,081032,1,2203,,,"No promises, but I'll hear you out.","No te prometo nada, pero dime qué prefieres.","Não prometo nada, mas diga o que você prefere.","Não garanto que te façam a vontade,
+mas diz lá o que preferes.","不保证能如你所愿,不过先听听你的想法.","Je ne te promets rien, mais dis-moi ce que tu
+préfères.","Versprechen kann ich nichts, aber sag mir, was
+du möchtest.","Nem ígérek semmit, de azért meghallgatom, mit
+szeretnél.","Нічого не обіцяю, але вислухаю тебе.",UNREVIEWED MACHINE TRANSLATION
+t02.0005,0176b8,081032,1,2204,,,Prometheus or ARMD-1.,Las opciones son el Prometheus y el ARMD-1.,As opções são o Prometheus e o ARMD-1.,As opções são o Prometheus e o ARMD-1.,"普罗米修斯,或者ARMD-1.",Tu as le choix entre le Prometheus et l'ARMD-1.,Zur Wahl stehen die Prometheus und ARMD-1.,A Prometheus és az ARMD-1 közül választhatsz.,Прометей або ARMD-1.,UNREVIEWED MACHINE TRANSLATION
+t02.0006,0176e8,081032,1,2205,,,Which is it?,¿Cuál prefieres?,Qual deles você prefere?,Qual deles?,你选哪个?,Lequel préfères-tu ?,Was ist dir lieber?,Melyiket szeretnéd?,Який із них обираєш?,UNREVIEWED MACHINE TRANSLATION
 t02.0007,017704,081032,1,2206,,,"Prometheus, is it!","¡El Prometheus, entonces!","O Prometheus, então!","O Prometheus, então!","普罗米修斯,是吧!","Le Prometheus, donc !",Die Prometheus also!,Prometheus!,Прометей!,UNREVIEWED MACHINE TRANSLATION
 t02.0008,017720,081032,1,2207,,,"Right. From today you're in the
-Prometheus's Valkyrie corps. Do it properly!","¡A partir de hoy estás en el Valkyrie de
-Prometheus!","A partir de hoje, vais fazer parte da Batalha
-Valkyrie do porta-aviões Prometheus!","Muito bem. A partir de hoje pertences aos
-Valkyrie do Prometheus! Vê se te aplicas!","从今天起,你将成为飞机飞行员普罗米修斯的巴尔基利
-队.","Dès aujourd'hui, vous faites partie de
-l'équipage Valkyrie du porte-avions Prometheus.","Von heute an gehörst du zur Valkyrie-Gruppe des
-Flugzeugs Prometheus.","Mostantól a Valkyrie csapathoz tartozol, a
-Prometheus repülőgéphez!","З сьогоднішнього дня ти перебуваєш у команді
-Валькірії на літаку Прометей!",UNREVIEWED MACHINE TRANSLATION
-t02.0009,01777c,081034,1,2208,,,"ARMD-1, is it...",Así que el ARMD-1...,ARMD-1 ou...,"O ARMD-1, hã...",ARMD-1啊......,"L'ARMD-1, donc...",ARMD-1 also...,Szóval az ARMD-1...,"Отже, ARMD-1...",UNREVIEWED MACHINE TRANSLATION
+Prometheus's Valkyrie corps. Do it properly!","Muy bien. Desde hoy estás en los Valkyrie del
+Prometheus. ¡Da lo mejor de ti!","Muito bem. A partir de hoje você está nos
+Valkyrie do Prometheus! Dê o seu melhor!","Muito bem. A partir de hoje pertences aos
+Valkyrie do Prometheus! Vê se te aplicas!","好. 从今天起,你就是航母普罗米修斯
+巴尔基利队的一员! 好好干!","Bien. Dès aujourd'hui, tu es chez les Valkyrie
+du Prometheus. Donne-toi à fond !","Also gut. Ab heute gehörst du zum
+Valkyrie-Korps der Prometheus. Streng dich an!","Jól van. Mától a Prometheus Valkyrie csapatában
+szolgálsz. Tégy ki magadért!","Гаразд. Віднині ти в загоні Валькірій авіаносця
+Прометей. Старайся як слід!",UNREVIEWED MACHINE TRANSLATION
+t02.0009,01777c,081034,1,2208,,,"ARMD-1, is it...",Así que el ARMD-1...,"O ARMD-1, hein...","O ARMD-1, hã...",ARMD-1啊......,"L'ARMD-1, donc...",ARMD-1 also...,Szóval az ARMD-1...,"Отже, ARMD-1...",UNREVIEWED MACHINE TRANSLATION
 t02.0010,017794,081034,1,2209,,,"Between us: an ARMD-1 posting means
 harder duty than you think.","Entre nosotros: servir en el ARMD-1 es más duro
 de lo que crees.","Cá entre nós: servir no ARMD-1 é mais duro do
 que você pensa.","Aqui para nós: no ARMD-1 as
 missões prometem ser duras.","私下告诉你,ARMD-1的任务比你想的更艰苦.","Entre nous : une affectation sur l'ARMD-1 est
 plus dure que tu ne crois.","Unter uns: Der Dienst auf ARMD-1 ist härter,
-als Sie denken.","Köztünk szólva: az ARMD-1-en keményebb a
+als du denkst.","Köztünk szólva: az ARMD-1-en keményebb a
 szolgálat, mint hinnéd.","Між нами: служба на ARMD-1 важча, ніж ти
 думаєш.",UNREVIEWED MACHINE TRANSLATION
-t02.0011,0177ec,081034,1,2210,,,You need real nerve for it.,"Si no estás preparado, no lo harás.","Se não estiverem preparados, não façam isso.",É preciso muita coragem para aguentar.,"如果我不准备好,我不会做.","Si vous n'êtes pas prêt, je ne le ferai pas.","Wenn Sie nicht so bereit sind, tun Sie es
-nicht.","Ha nem állok készen, nem kell.","Якщо я не готовий, я не можу.",UNREVIEWED MACHINE TRANSLATION
-t02.0012,017818,081034,1,2211,,,Wouldn't Prometheus suit you better?,¿No sería mejor que lo hiciéramos a Prometheus?,É melhor ficarmos com Prometheus.,Não será melhor ficares-te pelo Prometheus?,我们应该把它变成普罗米修斯.,"Je pense qu'il est préférable de le faire avec
-Prometheus.","Ist es nicht besser, dass wir ihn Prometheus
-machen?",Nem kéne Prometheusnak lennünk?,"Я б хотів, щоб це було Прометеєм.",UNREVIEWED MACHINE TRANSLATION
+t02.0011,0177ec,081034,1,2210,,,You need real nerve for it.,Hace falta mucho valor para aguantarlo.,É preciso muita coragem para aguentar.,É preciso muita coragem para aguentar.,"没有十足的决心,是干不了的.",Il faut avoir les nerfs solides pour tenir.,Ohne starke Nerven hältst du das nicht durch.,Erős idegek nélkül nem fogod bírni.,Без міцних нервів там не витримати.,UNREVIEWED MACHINE TRANSLATION
+t02.0012,017818,081034,1,2211,,,Wouldn't Prometheus suit you better?,¿No te convendría más el Prometheus?,Não seria melhor ficar com o Prometheus?,Não será melhor ficares-te pelo Prometheus?,还是选普罗米修斯比较好吧?,Tu ne serais pas mieux sur le Prometheus ?,Wäre die Prometheus nicht besser für dich?,Nem lenne jobb neked a Prometheus?,"Може, краще обрати Прометей?",UNREVIEWED MACHINE TRANSLATION
 t02.0013,017850,081032,1,2212,,,"Hm... Well, if you're that set on
-it, fine.","Hm... Bueno, si tanto insiste, está bien.","Hm... Bem, se faz tanta questão, tudo bem.","Hum... Bem, se estás assim tão
-decidido, muito bem.","嗯......好吧,既然你这么坚持.","Hm... Enfin, si vous y tenez tant, d'accord.","Hm... Na gut, wenn Sie unbedingt wollen.","Hm... Nos, ha ennyire ragaszkodik hozzá,
-legyen.","Гм... Що ж, якщо ви так наполягаєте, гаразд.",UNREVIEWED MACHINE TRANSLATION
+it, fine.","Hm... Bueno, si tanto insistes, está bien.","Hm... Bem, se faz tanta questão, tudo bem.","Hum... Bem, se estás assim tão
+decidido, muito bem.","嗯......好吧,既然你这么坚持.","Hm... Enfin, si tu y tiens tant, d'accord.","Hm... Na gut, wenn du unbedingt willst.","Hm... Nos, ha ennyire ragaszkodsz hozzá,
+legyen.","Гм... Що ж, якщо ти так наполягаєш, гаразд.",UNREVIEWED MACHINE TRANSLATION
 t02.0014,017890,081032,1,2213,,,"No guarantees, but I'll keep your
-wishes in mind. Do it properly!","No es que las esperanzas pasen, pero mantén tus
-intenciones en la cabeza. ¡Hazlo con fuerza!","Não é que o desejo não vá embora, mas mantenha
-a sua intenção em mente.","Não garanto nada, mas vou ter em conta
-a tua vontade. Vê se te aplicas!","不是希望能实现,但要记住你的意图.","Ce n'est pas que l'espoir ne passe pas, mais il
-faut garder l'intention dans la tête.","Es geht nicht nur um die Hoffnung, sondern um
-deine Absichten.","Nem csak remélheted, hogy el fog menni, de a
-szándékaidnak tartod a fejedben.","Не тільки те, що ти хочеш, але й те, про що ти
-маєш намір.",UNREVIEWED MACHINE TRANSLATION
+wishes in mind. Do it properly!","No te garantizo nada, pero tendré en cuenta lo
+que quieres. ¡Da lo mejor de ti!","Não garanto nada, mas vou levar em conta a sua
+vontade. Dê o seu melhor!","Não garanto nada, mas vou ter em conta
+a tua vontade. Vê se te aplicas!","不一定能如你所愿,但你的意向我会记住.
+好好干!","Je ne te garantis rien, mais je tiendrai compte
+de ton choix. Donne-toi à fond !","Garantieren kann ich nichts, aber ich merke mir
+deinen Wunsch. Streng dich an!","Nem garantálom, hogy teljesül, de észben tartom
+a kívánságodat. Tégy ki magadért!","Не гарантую, що так і буде, але я врахую твоє
+бажання. Старайся як слід!",UNREVIEWED MACHINE TRANSLATION
 t02.0015,0178e0,081033,1,2214,,,All right. You're some use now.,Muy bien. Ya sirve para algo.,"Muito bem. Agora você já serve para alguma
 coisa.",Muito bem. Já serves para alguma coisa.,很好. 你现在总算派得上用场了.,Bien. Vous voilà enfin utile.,Gut. Jetzt sind Sie zu etwas zu gebrauchen.,Jól van. Most már hasznát vesszük.,Гаразд. Тепер з вас є користь.,UNREVIEWED MACHINE TRANSLATION
 t02.0016,017910,081033,1,2215,,,"Still a rookie, but I'll drill it
