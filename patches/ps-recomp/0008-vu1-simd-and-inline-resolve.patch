@@ -1,0 +1,100 @@
+diff --git a/recomp/vu/vu.odin b/recomp/vu/vu.odin
+index 74ccc99..21a8d97 100644
+--- a/recomp/vu/vu.odin
++++ b/recomp/vu/vu.odin
+@@ -118,4 +118,4 @@ emit_upper :: proc(sb: ^strings.Builder, uw: u32, flags: Flags, known: ^Known) -
+-		.Add  = "vadd(s, %s)",
+-		.Sub  = "vadd(s, -%s)",
+-		.Madd = "vadd(v.acc.f, vmul(s, %s))",
+-		.Msub = "vadd(v.acc.f, -vmul(s, %s))",
++		.Add  = "vadd_c(s, %s)",
++		.Sub  = "vadd_c(s, -%s)",
++		.Madd = "vadd_c(v.acc.f, vmul_u(s, %s))",
++		.Msub = "vadd_c(v.acc.f, -vmul_u(s, %s))",
+@@ -124 +124 @@ emit_upper :: proc(sb: ^strings.Builder, uw: u32, flags: Flags, known: ^Known) -
+-		.Mul  = "vmul(s, %s)",
++		.Mul  = "vmul_c(s, %s)",
+@@ -150 +150 @@ emit_upper :: proc(sb: ^strings.Builder, uw: u32, flags: Flags, known: ^Known) -
+-		fmt.sbprintf(sb, "x := clamp4(%s); ", e)
++		fmt.sbprintf(sb, "x := %s; ", e)
+@@ -190 +190 @@ emit_upper :: proc(sb: ^strings.Builder, uw: u32, flags: Flags, known: ^Known) -
+-			arith(sb, "vadd(v.acc.f, -vmul([4]f32{s.y, s.z, s.x, 0}, [4]f32{t.z, t.x, t.y, 0}))", vfd, 0xe, fs, ft, 0xe, 0xe, flags, known)
++			arith(sb, "vadd_c(v.acc.f, -vmul_u([4]f32{s.y, s.z, s.x, 0}, [4]f32{t.z, t.x, t.y, 0}))", vfd, 0xe, fs, ft, 0xe, 0xe, flags, known)
+@@ -277 +277 @@ emit_upper :: proc(sb: ^strings.Builder, uw: u32, flags: Flags, known: ^Known) -
+-		arith(sb, "vmul([4]f32{s.y, s.z, s.x, 0}, [4]f32{t.z, t.x, t.y, 0})", acc, 0xe, fs, ft, 0xe, 0xe, flags, known)
++		arith(sb, "vmul_c([4]f32{s.y, s.z, s.x, 0}, [4]f32{t.z, t.x, t.y, 0})", acc, 0xe, fs, ft, 0xe, 0xe, flags, known)
+@@ -674 +674 @@ emit_pair :: proc(sb: ^strings.Builder, p: Pair, pc: u32, unit: Unit, slow: ^map
+-		if due {fmt.sbprintln(sb, "\t\t\tvu.vu_resolve(v)")}
++		if due {fmt.sbprintln(sb, "\t\t\tvu_resolve(v)")}
+@@ -1010,2 +1010,44 @@ ps2_add :: #force_inline proc "contextless" (a, b: f32) -> f32 {
+-vadd :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
+-	return {ps2_add(a.x, b.x), ps2_add(a.y, b.y), ps2_add(a.z, b.z), ps2_add(a.w, b.w)}
++// Exact IEEE-754 bounds for PS2 f32 RTZ clamping: 2^-126 and FLT_MAX.
++VU_MIN_NORM_VAL :: 1.1754943508222875079687365372222456778186655567720875215087517062784172594547271728515625e-38
++VU_MAX_NORM_VAL :: 3.40282346638528859811704183484516925440e+38
++VU_MIN_NORM_F64 :: #simd[4]f64{VU_MIN_NORM_VAL, VU_MIN_NORM_VAL, VU_MIN_NORM_VAL, VU_MIN_NORM_VAL}
++VU_MAX_NORM_F64 :: #simd[4]f64{VU_MAX_NORM_VAL, VU_MAX_NORM_VAL, VU_MAX_NORM_VAL, VU_MAX_NORM_VAL}
++
++rtz_f32x4 :: #force_inline proc "contextless" (d: #simd[4]f64) -> [4]f32 {
++	b := transmute(#simd[4]u64)d
++	ad := transmute(#simd[4]f64)(b & (#simd[4]u64)(0x7fffffffffffffff))
++	trunc := b &~ (#simd[4]u64)((u64(1) << 29) - 1)
++	sign := b & (#simd[4]u64)(0x8000000000000000)
++	out := simd.select(simd.lanes_lt(ad, VU_MIN_NORM_F64), sign, trunc)
++	return transmute([4]f32)cast(#simd[4]f32)transmute(#simd[4]f64)out
++}
++
++rtz_clamp_f32x4 :: #force_inline proc "contextless" (d: #simd[4]f64) -> [4]f32 {
++	b := transmute(#simd[4]u64)d
++	ad := transmute(#simd[4]f64)(b & (#simd[4]u64)(0x7fffffffffffffff))
++	trunc := b &~ (#simd[4]u64)((u64(1) << 29) - 1)
++	sign := b & (#simd[4]u64)(0x8000000000000000)
++	out := simd.select(simd.lanes_lt(ad, VU_MIN_NORM_F64), sign, trunc)
++	out = simd.select(simd.lanes_gt(ad, VU_MAX_NORM_F64), sign | transmute(#simd[4]u64)VU_MAX_NORM_F64, out)
++	return transmute([4]f32)cast(#simd[4]f32)transmute(#simd[4]f64)out
++}
++
++vmul_u :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
++	return rtz_f32x4(cast(#simd[4]f64)transmute(#simd[4]f32)a * cast(#simd[4]f64)transmute(#simd[4]f32)b)
++}
++
++vmul_c :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
++	return rtz_clamp_f32x4(cast(#simd[4]f64)transmute(#simd[4]f32)a * cast(#simd[4]f64)transmute(#simd[4]f32)b)
++}
++
++vadd_c :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
++	ua, ub := transmute(#simd[4]u32)a, transmute(#simd[4]u32)b
++	abs_m := (#simd[4]u32)(0x7fffffff)
++	swap := simd.lanes_gt(ub & abs_m, ua & abs_m)
++	big := simd.select(swap, ub, ua)
++	small := simd.select(swap, ua, ub)
++	d := (simd.shr(big, (#simd[4]u32)(23)) & (#simd[4]u32)(0xff)) - (simd.shr(small, (#simd[4]u32)(23)) & (#simd[4]u32)(0xff))
++	ds := simd.min(d, (#simd[4]u32)(24))
++	mask := simd.select(simd.lanes_ge(d, (#simd[4]u32)(24)), (#simd[4]u32)(0x7fffffff), simd.shl((#simd[4]u32)(1), ds) - (#simd[4]u32)(1))
++	small = small &~ mask
++	return rtz_clamp_f32x4(cast(#simd[4]f64)transmute(#simd[4]f32)big + cast(#simd[4]f64)transmute(#simd[4]f32)small)
+@@ -1014,2 +1056,4 @@ vadd :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
+-vmul :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
+-	return {ps2_mul(a.x, b.x), ps2_mul(a.y, b.y), ps2_mul(a.z, b.z), ps2_mul(a.w, b.w)}
++// Inline the pending-work guard locally: under -use-separate-modules a call
++// into ps2/vu's vu_resolve cannot be inlined.
++vu_resolve :: #force_inline proc "contextless" (v: ^vu.Vu) {
++	if v.pend != 0 {vu.vu_land(v, v.cycle)}
+@@ -1017,0 +1062,4 @@ vmul :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
++vadd :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {return vadd_c(a, b)}
++
++vmul :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {return vmul_u(a, b)}
++
+@@ -1091,7 +1139,5 @@ mac4 :: #force_inline proc "contextless" (x: [4]f32, dest: u32) -> u32 #no_bound
+-	mac: u32 = 0
+-	for k in 0 ..< 4 {
+-		u := transmute(u32)x[k]
+-		bit := u32(8) >> u32(k)
+-		mac |= u32(u << 1 == 0) * bit | (u >> 31) * (bit << 4)
+-	}
+-	return mac & (dest | dest << 4)
++	u := transmute(#simd[4]u32)x
++	ru := simd.shuffle(u, u, 3, 2, 1, 0)
++	zm := u32(transmute(u8)simd.extract_msbs(simd.lanes_eq(ru & (#simd[4]u32)(0x7fffffff), (#simd[4]u32)(0))))
++	sm := u32(transmute(u8)simd.extract_msbs(ru))
++	return (zm | (sm << 4)) & (dest | dest << 4)

@@ -6,3 +6,5 @@
 0005-window-size-hook.patch
 0006-overlay-hold-and-live-output.patch
 0007-frame-profile.patch
+0008-vu1-simd-and-inline-resolve.patch
+0009-vulkan-gs-perf-opts.patch
