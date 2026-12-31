@@ -129,9 +129,14 @@ Loc :: struct {
 	font_encode: map[rune]u16,
 	font_glyph:  map[u16][]u8,
 	subtitles: bool,
+	// Build the records of voiced lines with subtitles off too, so that
+	// loc_subtitles_set can switch them in the running game.
+	live:      bool,
 	// The guest address of an entry's buffer once built (0: the entry is
 	// served from BOOTDAT unchanged). Cleared when STR_Init runs again.
 	built:     map[u32]u32,
+	// Where the region holds the caption attribute of each voiced line built.
+	captions:  [dynamic]u32,
 	next:      u32, // next free byte of the region, an offset
 	region:    []u8,
 	table:     [STR_TABLES]u32,
@@ -166,6 +171,7 @@ loc_reset :: proc() {
 	delete(loc.font_encode)
 	delete(loc.font_glyph)
 	delete(loc.built)
+	delete(loc.captions)
 	loc = {}
 }
 
@@ -275,15 +281,15 @@ loc_font_copy :: proc(code: u16, dst: u32) -> bool {
 
 // The addresses and generated functions below are specific to this exact
 // executable, not merely to a disc whose name resembles its serial.
-loc_verify_revision :: proc() -> bool {
+loc_verify_revision :: proc(quiet := false) -> bool {
 	name, _, ok := iop.disc_boot(context.temp_allocator)
 	if !ok || !strings.equal_fold(name, "SLPM_654.05") {
-		fmt.eprintln("loc: SYSTEM.CNF does not name the supported SLPM_654.05 executable")
+		if !quiet {fmt.eprintln("loc: SYSTEM.CNF does not name the supported SLPM_654.05 executable")}
 		return false
 	}
 	exe, read := iop.disc_file(name, context.temp_allocator, false)
 	if !read || len(exe) != 4262380 {
-		fmt.eprintln("loc: cannot read the supported executable at its expected size")
+		if !quiet {fmt.eprintln("loc: cannot read the supported executable at its expected size")}
 		return false
 	}
 	hash: [sha2.DIGEST_SIZE_256]u8
@@ -298,7 +304,7 @@ loc_verify_revision :: proc() -> bool {
 		0x36, 0x9c, 0x4a, 0xbe, 0x0e, 0xbe, 0x75, 0xa1,
 	}
 	if hash != expected {
-		fmt.eprintln("loc: executable SHA-256 does not match the supported SLPM-65405 revision")
+		if !quiet {fmt.eprintln("loc: executable SHA-256 does not match the supported SLPM-65405 revision")}
 		return false
 	}
 	return true
@@ -503,16 +509,18 @@ loc_tables_load :: proc(tables: []Loc_Table) -> bool {
 	return true
 }
 
-// Install the hooks once the generated functions are registered.
-loc_install :: proc(tables: []Loc_Table, font_paths: []string, subtitles: bool, export: string) -> bool {
+// Install the hooks once the generated functions are registered. With live,
+// subtitles can be switched while the game runs (loc_subtitles_set).
+loc_install :: proc(tables: []Loc_Table, font_paths: []string, subtitles: bool, export: string, live := false) -> bool {
 	context.allocator = core.long_allocator()
 	loc.subtitles = subtitles
+	loc.live = live && export == ""
 	loc.export = export
 	if len(font_paths) > 0 && export == "" {
 		if !loc_fonts_load(font_paths) {return false}
 	}
 	if export == "" && !loc_tables_load(tables) {return false}
-	if len(loc.text) == 0 && len(loc.exe) == 0 && len(loc.font_glyph) == 0 && !subtitles && export == "" {
+	if len(loc.text) == 0 && len(loc.exe) == 0 && len(loc.font_glyph) == 0 && !subtitles && !loc.live && export == "" {
 		return true
 	}
 	when core.FLAT {
@@ -663,7 +671,7 @@ same_conversions :: proc(a, b: []u8) -> bool {
 @(private = "file")
 loc_str_init :: proc() {
 	loc.str_init()
-	loc_rebuild_tables(loc.subtitles)
+	loc_rebuild_tables(loc.subtitles, loc.live)
 }
 
 @(private = "file")
@@ -691,11 +699,26 @@ loc_str_get_attr :: proc() {
 	loc.str_get_attr()
 }
 
-// Build shadow tables from the original table pointers after STR_Init.
-loc_rebuild_tables :: proc(subtitles: bool) {
+// Whether loc_subtitles_set reaches the running game.
+loc_subtitles_live :: proc() -> bool {
+	return loc.live
+}
+
+// Caption voiced lines or not, from the next one on: the game reads a line's
+// attribute as it starts the line.
+loc_subtitles_set :: proc(on: bool) {
+	if !loc.live {return}
+	loc.subtitles = on
+	for at in loc.captions {loc.region[at] = on ? '1' : '0'}
+}
+
+// Build shadow tables from the original table pointers after STR_Init. For
+// live, see loc_install.
+loc_rebuild_tables :: proc(subtitles: bool, live := false) {
 	context.allocator = core.long_allocator()
-	loc.subtitles = subtitles
+	loc.subtitles, loc.live = subtitles, live
 	clear(&loc.built)
+	clear(&loc.captions)
 	loc.next = 0
 	for t in u32(0) ..< STR_TABLES {
 		base := mem.rd32(STR_DATA + 4 * t)
@@ -727,7 +750,7 @@ loc_rebuild_tables :: proc(subtitles: bool) {
 	// the dispatch table. Shadow the affected offset tables instead, leaving
 	// their original entries and all missing-key fallbacks untouched.
 	for t in u32(0) ..< STR_TABLES {
-		needed := loc.subtitles && t < VOICE_TABLES
+		needed := (loc.subtitles || loc.live) && t < VOICE_TABLES
 		for key in loc.text {
 			if key >> 16 == t && key & 0xffff < str_count(t) {needed = true; break}
 		}
@@ -822,7 +845,7 @@ loc_entry :: proc(t, i: u32) -> u32 {
 		copy(id[:], mem.ram_slice(rec, STR_ID))
 		orig_text += STR_ID
 	}
-	caption := loc.subtitles && t < VOICE_TABLES && id[2] == '0' &&
+	caption := (loc.subtitles || loc.live) && t < VOICE_TABLES && id[2] == '0' &&
 		sjis_has_japanese(transmute([]u8)mem.read_cstring(orig_text))
 	if !replaced && !caption {
 		loc.built[key] = 0
@@ -834,6 +857,7 @@ loc_entry :: proc(t, i: u32) -> u32 {
 	size := (ids ? STR_ID : 0) + len(text) + 1
 	at := loc_reserve(size)
 	n := 0
+	if caption {append(&loc.captions, at + 2)}
 	if ids {n += copy(region[at:], id[:])}
 	n += copy(region[int(at) + n:], text)
 	region[int(at) + n] = 0

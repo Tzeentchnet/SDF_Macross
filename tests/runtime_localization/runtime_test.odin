@@ -62,10 +62,10 @@ launcher_render_presets_and_mouse_arrows :: proc(t: ^testing.T) {
 	testing.expect(t, port.render_preset(&c) == .Quality)
 	testing.expect(t, .Scale in c.dirty && .Upscaler in c.dirty)
 
-	testing.expect(t, port.launcher_arrow_direction(port.LAUNCHER_LEFT_ARROW_X) == -1)
-	testing.expect(t, port.launcher_arrow_direction(port.LAUNCHER_RIGHT_ARROW_X) == 1)
-	middle := (port.LAUNCHER_LEFT_ARROW_X + port.LAUNCHER_RIGHT_ARROW_X) / 2
-	testing.expect(t, port.launcher_arrow_direction(middle) == 0)
+	testing.expect(t, port.ui_arrow_direction(port.UI_LEFT_ARROW_X) == -1)
+	testing.expect(t, port.ui_arrow_direction(port.UI_RIGHT_ARROW_X) == 1)
+	middle := (port.UI_LEFT_ARROW_X + port.UI_RIGHT_ARROW_X) / 2
+	testing.expect(t, port.ui_arrow_direction(middle) == 0)
 
 	system := port.Loc_Mod{id = port.SYSTEM_MOD_ID, name = "English system messages only"}
 	testing.expect(t, !port.launcher_text_mod(system))
@@ -101,6 +101,30 @@ settings_aspect :: proc(t: ^testing.T) {
 	testing.expect(t, ok)
 	rows, rows_ok := port.config_parse_json(json_text, context.temp_allocator)
 	testing.expect(t, rows_ok && rows.value[.Aspect] == "16:9")
+}
+
+@(test)
+settings_sharpness :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	c := port.config_resolve({}, {}, {}, {}, false)
+	testing.expect(t, c.sharpness == 90 && c.source[.Sharpness] == .Default)
+	low := port.config_parse("SHARPNESS\t35\n", context.temp_allocator)
+	c = port.config_resolve(low, {}, {}, {}, false)
+	testing.expect(t, c.sharpness == 35 && c.source[.Sharpness] == .Local)
+	// A value out of range is the default, and still blocks inherited values.
+	for text in ([3]string{"SHARPNESS\t101\n", "SHARPNESS\t-1\n", "SHARPNESS\tfull\n"}) {
+		odd := port.config_parse(text, context.temp_allocator)
+		c = port.config_resolve(odd, low, {}, {}, false)
+		testing.expect(t, c.sharpness == 90 && c.source[.Sharpness] == .Local)
+	}
+
+	c.sharpness = 0
+	c.dirty = {.Sharpness}
+	testing.expect(t, port.config_serialize("SHARPNESS\t35\nIRX\t0\n", c, context.temp_allocator) == "IRX\t0\nSHARPNESS\t0\n")
+	json_text, ok := port.config_serialize_json(`{"sharpness": 35}`, c, context.temp_allocator)
+	testing.expect(t, ok && strings.contains(json_text, `"sharpness": 0`)) // a number, as RecompLauncher writes it
+	rows, rows_ok := port.config_parse_json(json_text, context.temp_allocator)
+	testing.expect(t, rows_ok && rows.value[.Sharpness] == "0")
 }
 
 @(test)

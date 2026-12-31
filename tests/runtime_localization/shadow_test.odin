@@ -35,7 +35,13 @@ shadow_tables_preserve_disc_fallback_and_attributes :: proc(t: ^testing.T) {
 		mem.ram = old_ram
 	}
 	base0 := u32(0x10000)
-	mem.wr32(port.STR_DATA, base0)
+	base6 := u32(0x11000)
+	// As STR_Init leaves the pointers, before each build.
+	init :: proc(base0, base6: u32) {
+		mem.wr32(port.STR_DATA, base0)
+		mem.wr32(port.STR_DATA + 4 * 6, base6)
+	}
+	init(base0, base6)
 	attributes := [?]u8{'0', '2', '3', '0'}
 	for i in u32(0) ..< 4 {
 		mem.wr32(base0 + 4 * i, 16 + 16 * i)
@@ -46,8 +52,6 @@ shadow_tables_preserve_disc_fallback_and_attributes :: proc(t: ^testing.T) {
 		mem.ram[rec + 3], mem.ram[rec + 4], mem.ram[rec + 5] = '0', '0', '0'
 		mem.ram[rec + 6], mem.ram[rec + 7], mem.ram[rec + 8] = 0x82, 0xa0, 0
 	}
-	base6 := u32(0x11000)
-	mem.wr32(port.STR_DATA + 4 * 6, base6)
 	mem.wr32(base6, 8)
 	mem.wr32(base6 + 4, 16)
 	copy(mem.ram[base6 + 8:], "disc0")
@@ -65,4 +69,23 @@ shadow_tables_preserve_disc_fallback_and_attributes :: proc(t: ^testing.T) {
 	testing.expect(t, mem.rd8(record3 + 2) == '1' && mem.rd8(record3 + 6) == 'T')
 	testing.expect(t, test_guest_entry(6, 0) == base6 + 8)
 	testing.expect(t, mem.rd8(test_guest_entry(6, 1)) == 'N')
+
+	// Built with subtitles off for a game that can switch them (loc_install's
+	// live): the attribute of the voiced lines follows, and nothing else.
+	init(base0, base6)
+	port.loc_rebuild_tables(false, live = true)
+	for on in ([3]bool{false, true, false}) {
+		port.loc_subtitles_set(on)
+		want := u8(on ? '1' : '0')
+		testing.expect(t, mem.rd8(test_guest_entry(0, 0) + 2) == want)
+		testing.expect(t, mem.rd8(test_guest_entry(0, 3) + 2) == want && mem.rd8(test_guest_entry(0, 3) + 6) == 'T')
+		testing.expect(t, test_guest_entry(0, 1) == base0 + 32 && mem.rd8(base0 + 32 + 2) == '2')
+		testing.expect(t, test_guest_entry(0, 2) == base0 + 48 && mem.rd8(base0 + 48 + 2) == '3')
+		testing.expect(t, mem.rd8(test_guest_entry(6, 1)) == 'N')
+	}
+	testing.expect(t, port.loc_subtitles_live())
+	init(base0, base6)
+	port.loc_rebuild_tables(true)
+	port.loc_subtitles_set(false) // not live: it changes nothing
+	testing.expect(t, !port.loc_subtitles_live() && mem.rd8(test_guest_entry(0, 0) + 2) == '1')
 }

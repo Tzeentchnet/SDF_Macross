@@ -160,11 +160,12 @@ changed_options_are_listed :: proc(t: ^testing.T) {
 	b := strings.builder_make(context.temp_allocator)
 	port.config_changes(&b, before, after, "options window")
 	testing.expect_value(t, strings.to_string(b), "")
-	after.scale, after.fullscreen, after.loc = 3, true, "multilingual-mt"
-	after.dirty = {.Scale, .Fullscreen, .Loc, .Subtitles} // subtitles set back to what they were
+	after.scale, after.sharpness, after.fullscreen, after.loc = 3, 50, true, "multilingual-mt"
+	after.dirty = {.Scale, .Sharpness, .Fullscreen, .Loc, .Subtitles} // subtitles set back to what they were
 	port.config_changes(&b, before, after, "options window")
 	testing.expect_value(t, strings.to_string(b),
 		"setting changed: scale 1x -> 3x (options window)\n" +
+		"setting changed: sharpness 90% -> 50% (options window)\n" +
 		"setting changed: loc none -> multilingual-mt (options window)\n" +
 		"setting changed: fullscreen off -> on (options window)\n")
 }

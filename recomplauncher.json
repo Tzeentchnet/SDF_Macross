@@ -76,6 +76,24 @@
       "defaults": { "upscaler": "\"fsr1\"" }
     },
     {
+      "id": "sharpness", "label": "FSR 1 sharpness", "group": "Video",
+      "help": "How far FSR 1 sharpens the picture it enlarges. Linear output is never sharpened.",
+      "choices": [
+        { "label": "0%", "set": { "sharpness": "0" } },
+        { "label": "10%", "set": { "sharpness": "10" } },
+        { "label": "20%", "set": { "sharpness": "20" } },
+        { "label": "30%", "set": { "sharpness": "30" } },
+        { "label": "40%", "set": { "sharpness": "40" } },
+        { "label": "50%", "set": { "sharpness": "50" } },
+        { "label": "60%", "set": { "sharpness": "60" } },
+        { "label": "70%", "set": { "sharpness": "70" } },
+        { "label": "80%", "set": { "sharpness": "80" } },
+        { "label": "90%", "set": { "sharpness": "90" } },
+        { "label": "100%", "set": { "sharpness": "100" } }
+      ],
+      "defaults": { "sharpness": "90" }
+    },
+    {
       "id": "aspect", "label": "Aspect ratio", "group": "Video",
       "help": "16:9 turns on the game's own widescreen mode: a wider 3D view. Menus and HUD panels are stretched.",
       "choices": [
@@ -86,7 +104,7 @@
     },
     {
       "id": "display", "label": "Display", "group": "Video",
-      "help": "F11 switches between the two while you play. Big Picture mode starts fullscreen.",
+      "help": "You can also switch while you play, in the game's menu (Escape) or with F11. Big Picture mode starts fullscreen.",
       "choices": [
         { "label": "Windowed", "set": { "fullscreen": "false" } },
         { "label": "Fullscreen", "set": { "fullscreen": "true" } }

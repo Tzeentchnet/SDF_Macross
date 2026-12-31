@@ -2,22 +2,13 @@
 
 ## Options
 
-`port\macross-recomp.exe` opens an options window before the game. In
-RecompLauncher the same options are in the game's settings, and the window does
-not open.
+[The settings menu](settings.md) explains every option, with pictures. You can
+change them in three places, which share the same saved settings:
 
-| Option | What it does |
-|---|---|
-| Text language | The disc's Japanese text or an installed [localization mod](localization.md). You can [make your own](translating.md) |
-| English system messages | Memory card, installation and dialog text in English, whatever the text language |
-| Radio subtitles | Captions for radio lines that are voice-only on the disc |
-| Renderer | Vulkan is the measured full-speed default. Software is a slower compatibility fallback |
-| Render preset | `Performance` is 1x with FSR 1, `Balanced` is 2x with FSR 1, and `Quality` is 3x with linear output. Other combinations appear as `Custom` |
-| Internal resolution | 1x (640x448) through 8x, with Vulkan |
-| Output upscaler | FSR 1 (spatial, EASU + RCAS) suits lower internal resolutions. It runs only when the window is larger than the internal picture; downscaling is always linear |
-| Aspect ratio | 4:3 is the default. 16:9 tells the game its TV is widescreen, which switches on the game's own 16:9 mode: the 3D view widens. The game does not adapt its 2D menus and most HUD panels, so those appear stretched |
-| Display | Windowed or fullscreen. F11 switches while playing |
-| Show this launcher | Whether the options window opens at every start |
+- in the menu over the running game: **Escape**, or **Start** and **Select**
+  held together on a controller
+- in the options window that `port\macross-recomp.exe` opens before the game
+- in the game's settings in RecompLauncher, where that window does not open
 
 The game's windows open larger on a scaled display, as far as they fit, and
 always draw at the monitor's own resolution. Changed options are saved in the
@@ -38,9 +29,9 @@ FSR 3, DLSS, and frame generation are not yet viable are documented in
 
 For one run, `--game <image>` plays a disc image other than the one setup
 recorded, and `--set NAME=VALUE` overrides one saved option (`SW`, `SCALE`,
-`UPSCALER`, `ASPECT`, `LOC`, `LANG`, `SYSTEM_EN`, `SUBTITLES`, `FULLSCREEN` or
-`LAUNCHER`) the way its `MACROSS_` environment variable would. Neither changes
-the saved options:
+`UPSCALER`, `SHARPNESS`, `ASPECT`, `LOC`, `LANG`, `SYSTEM_EN`, `SUBTITLES`,
+`FULLSCREEN` or `LAUNCHER`) the way its `MACROSS_` environment variable would.
+Neither changes the saved options:
 
 ```powershell
 .\port\macross-recomp.exe --play --set SCALE=2 --set FULLSCREEN=1
@@ -110,9 +101,9 @@ release zip. The player picks their disc image, the launcher checks it and runs
 
 Its settings page edits `<data>\settings.json`. When that file exists the game
 reads and saves its options there (as `software`, `scale`, `upscaler`,
-`aspect`, `loc`, `lang`, `system_english`, `subtitles`, `fullscreen` and
-`launcher`) instead of `settings.tsv`. In the launcher's Big Picture mode the
-game starts fullscreen.
+`sharpness`, `aspect`, `loc`, `lang`, `system_english`, `subtitles`,
+`fullscreen` and `launcher`) instead of `settings.tsv`. In the launcher's Big
+Picture mode the game starts fullscreen.
 
 ## Logs
 
@@ -129,7 +120,7 @@ Besides what the runtime prints, it has:
 | `settings:` | Every option and where its value comes from, and any other `MACROSS_*` variables set |
 | `graphics:` | The graphics device and driver in use, V-Sync and the frame limiter |
 | `display:` | The window, the monitor's resolution and refresh rate, and its display scaling |
-| `setting changed:` | Options changed in the options window, and F11 while playing |
+| `setting changed:` | Options changed in the options window or in the game's menu, and F11 while playing |
 | `slow frame:` | Each frame over 100 ms (up to ten a minute): what took the time, and what else happened, such as the window being moved |
 | `perf:` | Frame times each minute and for the whole run at exit. `work` is a frame without the wait that keeps the game at 59.94 fps |
 

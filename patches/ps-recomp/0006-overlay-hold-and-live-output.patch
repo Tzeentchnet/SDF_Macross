@@ -1,0 +1,1098 @@
+diff --git a/core/vulkan.odin b/core/vulkan.odin
+index 17855d602817f71accb1d26ed80b135f4ee46c75..77b07085bb8b9a655fa999110a7b75d2c30ea669 100644
+--- a/core/vulkan.odin
++++ b/core/vulkan.odin
+@@ -400 +400,14 @@ vk_mem_type :: proc(bits: u32, want: vk.MemoryPropertyFlags) -> u32 {
+-vk_buf_create :: proc(size: int, usage: vk.BufferUsageFlags, want: vk.MemoryPropertyFlags) -> (b: Vk_Buf) {
++vk_buf_create :: proc(size: int, usage: vk.BufferUsageFlags, want: vk.MemoryPropertyFlags) -> Vk_Buf {
++	b, r, what := vk_buf_make(size, usage, want)
++	vk_check(r, what)
++	return b
++}
++
++// The same for a caller that can go on without it: the call that failed and
++// its result, with nothing left made, or .SUCCESS.
++vk_buf_make :: proc(size: int, usage: vk.BufferUsageFlags, want: vk.MemoryPropertyFlags) -> (b: Vk_Buf, r: vk.Result, what: string) {
++	defer if r != .SUCCESS {
++		vk.DestroyBuffer(vkc.device, b.buf, nil)
++		vk.FreeMemory(vkc.device, b.mem, nil)
++		b = {}
++	}
+@@ -407 +420 @@ vk_buf_create :: proc(size: int, usage: vk.BufferUsageFlags, want: vk.MemoryProp
+-	vk_check(vk.CreateBuffer(vkc.device, &info, nil, &b.buf), "vkCreateBuffer")
++	if r = vk.CreateBuffer(vkc.device, &info, nil, &b.buf); r != .SUCCESS {return b, r, "vkCreateBuffer"}
+@@ -420,2 +433,2 @@ vk_buf_create :: proc(size: int, usage: vk.BufferUsageFlags, want: vk.MemoryProp
+-	vk_check(vk.AllocateMemory(vkc.device, &alloc, nil, &b.mem), "vkAllocateMemory")
+-	vk_check(vk.BindBufferMemory(vkc.device, b.buf, b.mem, 0), "vkBindBufferMemory")
++	if r = vk.AllocateMemory(vkc.device, &alloc, nil, &b.mem); r != .SUCCESS {return b, r, "vkAllocateMemory"}
++	if r = vk.BindBufferMemory(vkc.device, b.buf, b.mem, 0); r != .SUCCESS {return b, r, "vkBindBufferMemory"}
+@@ -429 +442 @@ vk_buf_create :: proc(size: int, usage: vk.BufferUsageFlags, want: vk.MemoryProp
+-		vk_check(vk.MapMemory(vkc.device, b.mem, 0, vk.DeviceSize(size), {}, &p), "vkMapMemory")
++		if r = vk.MapMemory(vkc.device, b.mem, 0, vk.DeviceSize(size), {}, &p); r != .SUCCESS {return b, r, "vkMapMemory"}
+@@ -502,2 +515,3 @@ vk_compute_pipeline :: proc(code: []u8, layout: vk.PipelineLayout) -> (p: vk.Pip
+-// constants.
+-vk_draw_pipeline :: proc(vert, frag: []u8, layout: vk.PipelineLayout, formats: []vk.Format = nil, masks: []vk.ColorComponentFlags = nil, spec: ^vk.SpecializationInfo = nil) -> (p: vk.Pipeline) {
++// constants. With `over`, a colour multiplied by its alpha goes over what the
++// attachments hold.
++vk_draw_pipeline :: proc(vert, frag: []u8, layout: vk.PipelineLayout, formats: []vk.Format = nil, masks: []vk.ColorComponentFlags = nil, spec: ^vk.SpecializationInfo = nil, over := false) -> (p: vk.Pipeline) {
+@@ -539,0 +554,5 @@ vk_draw_pipeline :: proc(vert, frag: []u8, layout: vk.PipelineLayout, formats: [
++		if over {
++			blend[i].blendEnable = true
++			blend[i].srcColorBlendFactor, blend[i].dstColorBlendFactor = .ONE, .ONE_MINUS_SRC_ALPHA
++			blend[i].srcAlphaBlendFactor, blend[i].dstAlphaBlendFactor = .ONE, .ONE_MINUS_SRC_ALPHA
++		}
+diff --git a/ps2/gs/gpu.odin b/ps2/gs/gpu.odin
+index 58f55452360cbc5e96c96a465af4ace5638e8c3e..3aa05313542d4f866ba021a57be2cb2e4803a373 100644
+--- a/ps2/gs/gpu.odin
++++ b/ps2/gs/gpu.odin
+@@ -18,0 +19 @@ import "core:simd"
++import "core:strconv"
+@@ -265,0 +267 @@ Slot :: struct {
++	over:                          core.Vk_Buf, // the overlay's pixels (gpu_overlay.odin)
+@@ -289,0 +292 @@ hw: struct {
++	held:                Slot, // shows that frame again (hw_present_again): its scan is another slot's
+@@ -308,0 +312 @@ hw: struct {
++	sharpness:           int, // SHARPNESS: how far FSR 1 sharpens, 0..100
+@@ -582,10 +586 @@ hw_init :: proc(win: ^sdl.Window, scale: u32) -> bool {
+-		binfo := vk.DescriptorBufferInfo{buffer = hw.vram.buf, offset = 0, range = vk.DeviceSize(vk.WHOLE_SIZE)}
+-		write := vk.WriteDescriptorSet {
+-			sType           = .WRITE_DESCRIPTOR_SET,
+-			dstSet          = hw.draw_set,
+-			dstBinding      = 0,
+-			descriptorCount = 1,
+-			descriptorType  = .STORAGE_BUFFER,
+-			pBufferInfo     = &binfo,
+-		}
+-		vk.UpdateDescriptorSets(core.vkc.device, 1, &write, 0, nil)
++		hw_vram_describe()
+@@ -607 +602,3 @@ hw_init :: proc(win: ^sdl.Window, scale: u32) -> bool {
+-	hw.fsr_on = core.env("UPSCALER") == "fsr1"
++	// SHARPNESS=<0..100>: how far FSR 1 sharpens the picture it enlarges, 100
++	// the most (0 stops, in AMD's terms), 0 the least (2 stops).
++	hw_output_set(core.env("UPSCALER") == "fsr1", strconv.parse_int(core.env("SHARPNESS")) or_else 90)
+@@ -611,2 +608 @@ hw_init :: proc(win: ^sdl.Window, scale: u32) -> bool {
+-	fsr_format := core.vkc.swap_fmt == .R8G8B8A8_UNORM || core.vkc.swap_fmt == .B8G8R8A8_UNORM
+-	if hw.fsr_on && win != nil && !fsr_format {
++	if !hw.fsr_on && core.env("UPSCALER") == "fsr1" {
+@@ -614 +609,0 @@ hw_init :: proc(win: ^sdl.Window, scale: u32) -> bool {
+-		hw.fsr_on = false
+@@ -625,0 +621,16 @@ hw_init :: proc(win: ^sdl.Window, scale: u32) -> bool {
++// Name local memory in the draws' descriptor set, which no submitted work may
++// still use.
++@(private)
++hw_vram_describe :: proc() {
++	info := vk.DescriptorBufferInfo{buffer = hw.vram.buf, offset = 0, range = vk.DeviceSize(vk.WHOLE_SIZE)}
++	write := vk.WriteDescriptorSet {
++		sType           = .WRITE_DESCRIPTOR_SET,
++		dstSet          = hw.draw_set,
++		dstBinding      = 0,
++		descriptorCount = 1,
++		descriptorType  = .STORAGE_BUFFER,
++		pBufferInfo     = &info,
++	}
++	vk.UpdateDescriptorSets(core.vkc.device, 1, &write, 0, nil)
++}
++
+@@ -1076,0 +1088,2 @@ hw_download_layer :: proc(layer: u32, out: []u8) {
++	// A copy from past the buffer's end can hang the device.
++	assert(layer < hw.scale * hw.scale, "no such sample layer at this scale")
+@@ -3008,8 +3021 @@ hw_frame :: proc(psm, fbp, fbw, dbx, dby: u32, w, h: int) {
+-		t := cpu.prof_start()
+-		r := vk.AcquireNextImageKHR(core.vkc.device, core.vkc.swap, max(u64), s.acquire, 0, &img)
+-		cpu.prof_end(.GPU, t)
+-		if r == .ERROR_OUT_OF_DATE_KHR {
+-			swap_create()
+-		} else {
+-			acquired = r == .SUCCESS || r == .SUBOPTIMAL_KHR
+-		}
++		img, acquired = hw_acquire(s)
+@@ -3017 +3023 @@ hw_frame :: proc(psm, fbp, fbw, dbx, dby: u32, w, h: int) {
+-	if acquired {hw_present_record(s, core.vkc.swap_imgs[img])}
++	if acquired {hw_present_record(s, img)}
+@@ -3020,12 +3026 @@ hw_frame :: proc(psm, fbp, fbw, dbx, dby: u32, w, h: int) {
+-	if acquired {
+-		info := vk.PresentInfoKHR {
+-			sType              = .PRESENT_INFO_KHR,
+-			waitSemaphoreCount = 1,
+-			pWaitSemaphores    = &core.vkc.swap_done[img],
+-			swapchainCount     = 1,
+-			pSwapchains        = &core.vkc.swap,
+-			pImageIndices      = &img,
+-		}
+-		r := vk.QueuePresentKHR(core.vkc.queue, &info)
+-		if r == .ERROR_OUT_OF_DATE_KHR || r == .SUBOPTIMAL_KHR {swap_create()}
+-	}
++	if acquired {hw_present(img)}
+@@ -3039,0 +3035,30 @@ hw_frame :: proc(psm, fbp, fbw, dbx, dby: u32, w, h: int) {
++// The next swapchain image, for s to draw on; false when there is none (a
++// swapchain made again: the next frame has one).
++@(private)
++hw_acquire :: proc(s: ^Slot) -> (img: u32, ok: bool) {
++	t := cpu.prof_start()
++	r := vk.AcquireNextImageKHR(core.vkc.device, core.vkc.swap, max(u64), s.acquire, 0, &img)
++	cpu.prof_end(.GPU, t)
++	if r == .ERROR_OUT_OF_DATE_KHR {
++		swap_create()
++		return
++	}
++	return img, r == .SUCCESS || r == .SUBOPTIMAL_KHR
++}
++
++// Show image img once the submit that signals its semaphore is done.
++@(private)
++hw_present :: proc(img: u32) {
++	img := img
++	info := vk.PresentInfoKHR {
++		sType              = .PRESENT_INFO_KHR,
++		waitSemaphoreCount = 1,
++		pWaitSemaphores    = &core.vkc.swap_done[img],
++		swapchainCount     = 1,
++		pSwapchains        = &core.vkc.swap,
++		pImageIndices      = &img,
++	}
++	r := vk.QueuePresentKHR(core.vkc.queue, &info)
++	if r == .ERROR_OUT_OF_DATE_KHR || r == .SUBOPTIMAL_KHR {swap_create()}
++}
++
+@@ -3087 +3112 @@ hw_fsr_record :: proc(s: ^Slot, dst: vk.Image, ox, oy, dw, dh: i32) {
+-		sharpness = 0.2,
++		sharpness = f32(100 - hw.sharpness) / 50,
+@@ -3106 +3131,2 @@ hw_fsr_record :: proc(s: ^Slot, dst: vk.Image, ox, oy, dw, dh: i32) {
+-// Scaled output to the swapchain image, 4:3 (16:9 with ASPECT) and centred.
++// Scaled output to swapchain image img, 4:3 (16:9 with ASPECT) and centred,
++// and the overlay over it.
+@@ -3108,2 +3134,2 @@ hw_fsr_record :: proc(s: ^Slot, dst: vk.Image, ox, oy, dw, dh: i32) {
+-hw_present_record :: proc(s: ^Slot, dst: vk.Image) {
+-	cmd := s.cmd
++hw_present_record :: proc(s: ^Slot, img: u32) {
++	cmd, dst := s.cmd, core.vkc.swap_imgs[img]
+@@ -3123 +3149,3 @@ hw_present_record :: proc(s: ^Slot, dst: vk.Image) {
+-	if hw.fsr_on && sw <= u32(dw) && sh <= u32(dh) {
++	output = {{int(sw), int(sh)}, {int(dw), int(dh)}, hw.fsr_on && sw <= u32(dw) && sh <= u32(dh)}
++	if sw == 0 || sh == 0 { // no picture yet, under an overlay
++	} else if output.fsr {
+@@ -3141 +3169,6 @@ hw_present_record :: proc(s: ^Slot, dst: vk.Image) {
+-	image_barrier(cmd, dst, .TRANSFER_DST_OPTIMAL, .PRESENT_SRC_KHR)
++	if overlay_on() {
++		hw_overlay_swap(s, img)
++		image_barrier(cmd, dst, .COLOR_ATTACHMENT_OPTIMAL, .PRESENT_SRC_KHR)
++	} else {
++		image_barrier(cmd, dst, .TRANSFER_DST_OPTIMAL, .PRESENT_SRC_KHR)
++	}
+diff --git a/ps2/gs/gpu_overlay.odin b/ps2/gs/gpu_overlay.odin
+new file mode 100644
+index 0000000000000000000000000000000000000000..2b06310df36be9cfce1d1d657717fa6796d214c5
+--- /dev/null
++++ b/ps2/gs/gpu_overlay.odin
+@@ -0,0 +1,259 @@
++#+build !wasi
++// The GPU GS's part of a port's menu: the port's picture over the game's
++// (overlay.odin), the last frame shown again while the game is held
++// (ps2/host/hold.odin), and output settings changed while it runs.
++package ps2_gs
++
++import vk "vendor:vulkan"
++import "ps:core"
++
++@(private = "file")
++Overlay_PC :: struct {
++	px:              vk.DeviceAddress,
++	size, at, shown: [2]i32,
++	shade:           f32,
++	_:               u32,
++}
++#assert(size_of(Overlay_PC) == 40)
++
++@(private = "file")
++over: struct {
++	pipe:   vk.Pipeline, // made at the first overlay, for fmt
++	fmt:    vk.Format,
++	layout: vk.PipelineLayout,
++	views:  [dynamic]vk.ImageView, // the swapchain images', made with the first overlay after swap_create
++}
++
++// Draw the overlay onto view, an image of w x h pixels in the
++// COLOR_ATTACHMENT_OPTIMAL layout, from s's own copy of its pixels.
++@(private)
++hw_overlay_record :: proc(s: ^Slot, view: vk.ImageView, format: vk.Format, w, h: u32) {
++	if over.layout == 0 {over.layout = core.vk_layout_create({.FRAGMENT}, size_of(Overlay_PC))}
++	if over.pipe != 0 && over.fmt != format {
++		vk.DeviceWaitIdle(core.vkc.device)
++		vk.DestroyPipeline(core.vkc.device, over.pipe, nil)
++		over.pipe = 0
++	}
++	if over.pipe == 0 {
++		over.fmt = format
++		over.pipe = core.vk_draw_pipeline(#load("shaders/overlay.vert.spv"), #load("shaders/overlay.frag.spv"), over.layout,
++			{format}, {{.R, .G, .B, .A}}, over = true)
++	}
++	o := &overlay
++	n := int(o.w) * int(o.h)
++	if s.over.size < n * 4 {
++		hw_buf_free(&s.over) // s's last submit is over (vk_begin)
++		s.over = core.vk_buf_create(n * 4, {.STORAGE_BUFFER}, {.HOST_VISIBLE, .HOST_COHERENT})
++	}
++	copy(([^]u32)(s.over.ptr)[:n], o.px[:n])
++	attach := vk.RenderingAttachmentInfo {
++		sType       = .RENDERING_ATTACHMENT_INFO,
++		imageView   = view,
++		imageLayout = .COLOR_ATTACHMENT_OPTIMAL,
++		loadOp      = .LOAD,
++		storeOp     = .STORE,
++	}
++	info := vk.RenderingInfo {
++		sType                = .RENDERING_INFO,
++		renderArea           = {extent = {w, h}},
++		layerCount           = 1,
++		colorAttachmentCount = 1,
++		pColorAttachments    = &attach,
++	}
++	vk.CmdBeginRendering(s.cmd, &info)
++	vk.CmdBindPipeline(s.cmd, .GRAPHICS, over.pipe)
++	vp := vk.Viewport{0, 0, f32(w), f32(h), 0, 1}
++	vk.CmdSetViewport(s.cmd, 0, 1, &vp)
++	vk.CmdSetScissor(s.cmd, 0, 1, &info.renderArea)
++	pc := Overlay_PC{px = s.over.addr, size = {o.w, o.h}, at = {o.x, o.y}, shown = {o.dw, o.dh}, shade = o.shade}
++	vk.CmdPushConstants(s.cmd, over.layout, {.FRAGMENT}, 0, size_of(pc), &pc)
++	vk.CmdDraw(s.cmd, 3, 1, 0, 0)
++	vk.CmdEndRendering(s.cmd)
++}
++
++// The overlay onto swapchain image img, which the picture has been copied to.
++@(private)
++hw_overlay_swap :: proc(s: ^Slot, img: u32) {
++	if over.views == nil {over.views = make([dynamic]vk.ImageView, core.long_allocator())}
++	for len(over.views) < len(core.vkc.swap_imgs) {append(&over.views, vk.ImageView(0))}
++	if over.views[img] == 0 {
++		info := vk.ImageViewCreateInfo {
++			sType            = .IMAGE_VIEW_CREATE_INFO,
++			image            = core.vkc.swap_imgs[img],
++			viewType         = .D2,
++			format           = core.vkc.swap_fmt,
++			subresourceRange = {aspectMask = {.COLOR}, levelCount = 1, layerCount = 1},
++		}
++		core.vk_check(vk.CreateImageView(core.vkc.device, &info, nil, &over.views[img]), "vkCreateImageView")
++	}
++	image_barrier(s.cmd, core.vkc.swap_imgs[img], .TRANSFER_DST_OPTIMAL, .COLOR_ATTACHMENT_OPTIMAL)
++	hw_overlay_record(s, over.views[img], core.vkc.swap_fmt, core.vkc.swap_ext.width, core.vkc.swap_ext.height)
++}
++
++// The swapchain's images are about to go (swap_create, the device idle).
++@(private)
++hw_overlay_views_free :: proc() {
++	for &v in over.views {
++		if v != 0 {vk.DestroyImageView(core.vkc.device, v, nil)}
++		v = 0
++	}
++}
++
++// Show the last frame again, with the overlay as it is now, while the game
++// is held between two frames. The picture goes through the output scaling
++// anew, so a change of upscaler or window size shows at once. The GS thread
++// must be idle (gst_join).
++hw_present_again :: proc() {
++	if !hw.window || core.vkc.swap == 0 {return}
++	last := &hw.slots[hw.shown]
++	s := &hw.held
++	if s.cmd == nil {
++		s.cmd, s.fence = core.vk_cmd_create()
++		info := vk.SemaphoreCreateInfo {
++			sType = .SEMAPHORE_CREATE_INFO,
++		}
++		core.vk_check(vk.CreateSemaphore(core.vkc.device, &info, nil, &s.acquire), "vkCreateSemaphore")
++	}
++	s.scan, s.scan_w, s.scan_h, s.pres_on = last.scan, last.scan_w, last.scan_h, last.pres_on
++	// Not vk_begin yet: it resets the fence, which only a submit signals.
++	vk.WaitForFences(core.vkc.device, 1, &s.fence, true, max(u64))
++	img, ok := hw_acquire(s)
++	if !ok {return}
++	core.vk_begin(s.cmd, s.fence)
++	core.vk_barrier(s.cmd)
++	hw_present_record(s, img)
++	core.vk_submit(s.cmd, s.fence, s.acquire, core.vkc.swap_done[img])
++	hw_present(img)
++}
++
++// Change the output scaling from the next frame shown: fsr takes FSR 1 where
++// the picture is enlarged, sharpness is SHARPNESS's 0..100. Whether fsr could
++// be had: not with a swapchain in a format its shader does not write.
++hw_output_set :: proc(fsr: bool, sharpness: int) -> bool {
++	hw.sharpness = clamp(sharpness, 0, 100)
++	hw.fsr_on = fsr && (!hw.window || hw_fsr_format())
++	return hw.fsr_on == fsr
++}
++
++@(private)
++hw_fsr_format :: proc() -> bool {
++	return core.vkc.swap_fmt == .R8G8B8A8_UNORM || core.vkc.swap_fmt == .B8G8R8A8_UNORM
++}
++
++// Change the internal resolution between two frames, the GS thread idle.
++// Local memory keeps its first sample layer, as a state file does, so the
++// buffers the game does not draw again stay at the detail they had there.
++// False, with nothing changed, when the device has not the memory, or while
++// snapshots hold copies of the old size (rollback, SNAPTEST).
++hw_rescale :: proc(scale: u32) -> bool {
++	if scale == hw.scale {return true}
++	if scale < 1 || scale > 8 || len(hw_snaps) > 0 {return false}
++	// The new buffers first: the old ones stay if these cannot all be made.
++	layers := int(scale * scale)
++	scan_size := DISP_W * DISP_H * layers * 4
++	made: [dynamic; GS_SLOTS + 4]core.Vk_Buf
++	make_buf :: proc(made: ^[dynamic; GS_SLOTS + 4]core.Vk_Buf, size: int, usage: vk.BufferUsageFlags) -> bool {
++		b, r, what := core.vk_buf_make(size, usage, {.DEVICE_LOCAL})
++		if !core.vk_ok(r, what) {return false}
++		append(made, b)
++		return true
++	}
++	ok := make_buf(&made, layers * VRAM_WORDS * 4, {.STORAGE_BUFFER, .TRANSFER_SRC, .TRANSFER_DST})
++	ok = ok && make_buf(&made, layers * VRAM_WORDS * 4, {.STORAGE_BUFFER, .TRANSFER_DST}) // hw.snap
++	for _ in 0 ..< GS_SLOTS {ok = ok && make_buf(&made, scan_size, {.STORAGE_BUFFER, .TRANSFER_SRC})}
++	if hw.window {
++		ok = ok && make_buf(&made, scan_size, {.STORAGE_BUFFER}) // hw.last
++		ok = ok && make_buf(&made, scan_size, {.STORAGE_BUFFER, .TRANSFER_SRC}) // hw.pres
++	}
++	if !ok {
++		for &b in made {hw_buf_free(&b)}
++		return false
++	}
++
++	state := make([dynamic]u8, core.long_allocator())
++	defer delete(state)
++	hw_state_put(&state) // it leaves the current slot open and empty
++	vk.DeviceWaitIdle(core.vkc.device)
++	hw_buf_free(&hw.vram)
++	hw_buf_free(&hw.snap)
++	hw_buf_free(&hw.read) // hw_screen makes it again
++	hw.vram, hw.snap = made[0], made[1]
++	for &b in hw.snap_wbits {b = 0xffffffff} // it holds no page yet (hw_snap)
++	for &b in hw.snap_wblk {b = ~u128(0)}
++	for &s, i in hw.slots {
++		hw_buf_free(&s.scan)
++		s.scan, s.scan_w, s.scan_h, s.pres_on = made[2 + i], 0, 0, false
++	}
++	if hw.window {
++		hw_buf_free(&hw.last)
++		hw_buf_free(&hw.pres)
++		hw.last, hw.pres = made[2 + GS_SLOTS], made[3 + GS_SLOTS]
++		vk.DestroyImage(core.vkc.device, hw.out_img, nil)
++		vk.FreeMemory(core.vkc.device, hw.out_mem, nil)
++		hw.out_img, hw.out_mem = core.vk_image_create(DISP_W * scale, DISP_H * scale, .R8G8B8A8_UNORM, {.TRANSFER_SRC, .TRANSFER_DST})
++	}
++	hw.last_wh = {}
++	hw.scale = scale
++	// A decoded texture has room for the old scale's layers only, and would be
++	// decoded again in its place.
++	clear(&hw.dec_map)
++	hw.dec_top = DEC_FIRST
++	if hw.descriptor_vram {hw_vram_describe()}
++	core.state_scale = int(scale)
++	pos := 0
++	hw_state_get(state[:], &pos)
++	return true
++}
++
++// Forget every snapshot (hw_snap_save), which hw_rescale refuses to outdate.
++// The GS thread idle.
++probe_hw_snaps_free :: proc() {
++	vk.DeviceWaitIdle(core.vkc.device)
++	for _, &b in hw_snaps {hw_buf_free(&b)}
++	clear(&hw_snaps)
++}
++
++// The overlay over a w x h image of the colour under, 0xAARRGGBB as the
++// pixels returned: what a window of that size would show of it, for a test.
++// Each call makes the image and frees it.
++probe_hw_overlay :: proc(w, h: u32, under: u32, allocator := context.allocator) -> []u32 {
++	d := core.vkc.device
++	img, mem := core.vk_image_create(w, h, .B8G8R8A8_UNORM, {.COLOR_ATTACHMENT, .TRANSFER_SRC, .TRANSFER_DST})
++	defer {vk.DestroyImage(d, img, nil); vk.FreeMemory(d, mem, nil)}
++	view: vk.ImageView
++	info := vk.ImageViewCreateInfo {
++		sType            = .IMAGE_VIEW_CREATE_INFO,
++		image            = img,
++		viewType         = .D2,
++		format           = .B8G8R8A8_UNORM,
++		subresourceRange = {aspectMask = {.COLOR}, levelCount = 1, layerCount = 1},
++	}
++	core.vk_check(vk.CreateImageView(d, &info, nil, &view), "vkCreateImageView")
++	defer vk.DestroyImageView(d, view, nil)
++	out := core.vk_buf_create(int(w * h) * 4, {.TRANSFER_DST}, {.HOST_VISIBLE, .HOST_COHERENT})
++	defer hw_buf_free(&out)
++	s: Slot
++	s.cmd, s.fence = core.vk_cmd_create()
++	defer {
++		vk.FreeCommandBuffers(d, core.vkc.pool, 1, &s.cmd)
++		vk.DestroyFence(d, s.fence, nil)
++		hw_buf_free(&s.over)
++	}
++
++	core.vk_begin(s.cmd, s.fence)
++	image_barrier(s.cmd, img, .UNDEFINED, .TRANSFER_DST_OPTIMAL)
++	c := vk.ClearColorValue{}
++	for shift, i in ([4]u32{16, 8, 0, 24}) {c.float32[i] = f32(under >> shift & 0xff) / 255}
++	vk.CmdClearColorImage(s.cmd, img, .TRANSFER_DST_OPTIMAL, &c, 1, &info.subresourceRange)
++	image_barrier(s.cmd, img, .TRANSFER_DST_OPTIMAL, .COLOR_ATTACHMENT_OPTIMAL)
++	hw_overlay_record(&s, view, .B8G8R8A8_UNORM, w, h)
++	image_barrier(s.cmd, img, .COLOR_ATTACHMENT_OPTIMAL, .TRANSFER_SRC_OPTIMAL)
++	r := vk.BufferImageCopy{imageSubresource = {aspectMask = {.COLOR}, layerCount = 1}, imageExtent = {w, h, 1}}
++	vk.CmdCopyImageToBuffer(s.cmd, img, .TRANSFER_SRC_OPTIMAL, out.buf, 1, &r)
++	core.vk_barrier(s.cmd)
++	core.vk_submit(s.cmd, s.fence, 0, 0)
++	vk.WaitForFences(core.vkc.device, 1, &s.fence, true, max(u64))
++	px := make([]u32, int(w * h), allocator)
++	copy(px, ([^]u32)(out.ptr)[:len(px)])
++	return px
++}
+diff --git a/ps2/gs/gpu_wasi.odin b/ps2/gs/gpu_wasi.odin
+index d32b4894a152cf8dad4de810593bbfc6e315ccb5..c9308ffea1bd58b7bceebc1c51c96f13b0b89595 100644
+--- a/ps2/gs/gpu_wasi.odin
++++ b/ps2/gs/gpu_wasi.odin
+@@ -19,0 +20,3 @@ hw_screen :: proc() -> (px: []u32, w, h: int) {panic("gs: no GPU GS on wasm")}
++hw_present_again :: proc() {panic("gs: no GPU GS on wasm")}
++hw_output_set :: proc(fsr: bool, sharpness: int) -> bool {panic("gs: no GPU GS on wasm")}
++hw_rescale :: proc(scale: u32) -> bool {panic("gs: no GPU GS on wasm")}
+diff --git a/ps2/gs/overlay.odin b/ps2/gs/overlay.odin
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca1b111802d4bd9e95af3e58322fd137576c7b0c
+--- /dev/null
++++ b/ps2/gs/overlay.odin
+@@ -0,0 +1,33 @@
++// A picture a port draws over the game's: its menu, a message. Both renderers
++// show it, the GPU GS from gpu_overlay.odin and the software GS through SDL
++// (ps2/host/hold.odin).
++package ps2_gs
++
++// px is w x h pixels, 0xAARRGGBB as core.font_glyph draws them, rows from the
++// top, the colours not multiplied by the alpha; empty (the default) shows
++// nothing and costs nothing. x, y, dw and dh are where it goes, in the
++// window's own pixels, so a port that draws at whole multiples of its size
++// stays sharp. shade, 0..1, darkens the whole window under it, the bars beside
++// the picture too.
++Overlay :: struct {
++	px:            []u32,
++	w, h:          i32,
++	x, y, dw, dh:  i32,
++	shade:         f32,
++}
++
++// Drawn over every frame shown while px is not empty. Set it on the thread
++// that owns the window (Boot.vblank's); px is read until it is set again.
++overlay: Overlay
++
++overlay_on :: proc() -> bool {
++	return len(overlay.px) > 0 && len(overlay.px) >= int(overlay.w) * int(overlay.h) && overlay.w > 0 && overlay.h > 0 &&
++	       overlay.dw > 0 && overlay.dh > 0
++}
++
++// The game's picture on its way to the window, as last shown.
++Output :: struct {
++	from, to: [2]int, // the picture's size, and the size it is shown at
++	fsr:      bool, // through FSR 1; else linear
++}
++output: Output
+diff --git a/ps2/gs/shaders/build.sh b/ps2/gs/shaders/build.sh
+index e801aba7758f1e6fbe0fc5bc8d096a9e848ee488..5cf0f74eeaad0b3b41142a05c1ddd8def9e79679 100755
+--- a/ps2/gs/shaders/build.sh
++++ b/ps2/gs/shaders/build.sh
+@@ -5 +5 @@ cd "$(dirname "$0")"
+-for f in prim.vert prim.frag upload.comp copy.comp scanout.comp clut.comp clut_list.comp decode.comp fsr.comp fill.comp; do
++for f in prim.vert prim.frag upload.comp copy.comp scanout.comp clut.comp clut_list.comp decode.comp fsr.comp fill.comp overlay.vert overlay.frag; do
+diff --git a/ps2/gs/shaders/overlay.frag b/ps2/gs/shaders/overlay.frag
+new file mode 100644
+index 0000000000000000000000000000000000000000..7037fd483699ed74a8bd34dfa42b33fefd4bfaf0
+--- /dev/null
++++ b/ps2/gs/shaders/overlay.frag
+@@ -0,0 +1,45 @@
++#version 460
++#extension GL_EXT_buffer_reference : require
++
++// A port's picture over the game's (overlay.odin), its colour multiplied by
++// its alpha for the blend.
++
++layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer Words {
++	uint w[];
++};
++
++layout(push_constant) uniform PC {
++	Words px;
++	ivec2 size; // the picture
++	ivec2 at; // where it goes in the window, and how large
++	ivec2 shown;
++	float shade;
++} pc;
++
++layout(location = 0) out vec4 color;
++
++vec4 texel(ivec2 p) {
++	p = clamp(p, ivec2(0), pc.size - 1);
++	vec4 c = unpackUnorm4x8(pc.px.w[p.y * pc.size.x + p.x]).bgra;
++	return vec4(c.rgb * c.a, c.a);
++}
++
++void main() {
++	color = vec4(0.0, 0.0, 0.0, pc.shade);
++	vec2 d = gl_FragCoord.xy - vec2(pc.at);
++	if (any(lessThan(d, vec2(0.0))) || any(greaterThanEqual(d, vec2(pc.shown)))) return;
++	// Enlarged pixels stay whole, with an edge one window pixel wide: at a
++	// whole multiple each is an exact square, at another size none is wider
++	// than the next. Shrunk, this is linear filtering.
++	vec2 per = vec2(pc.shown) / vec2(pc.size);
++	vec2 t = d / per - 0.5;
++	vec2 i = floor(t);
++	vec2 f = clamp((t - i - 0.5) * max(per, vec2(1.0)) + 0.5, 0.0, 1.0);
++	ivec2 p = ivec2(i);
++	vec4 c = mix(
++		mix(texel(p), texel(p + ivec2(1, 0)), f.x),
++		mix(texel(p + ivec2(0, 1)), texel(p + ivec2(1, 1)), f.x),
++		f.y
++	);
++	color = c + color * (1.0 - c.a);
++}
+diff --git a/ps2/gs/shaders/overlay.frag.spv b/ps2/gs/shaders/overlay.frag.spv
+new file mode 100644
+index 0000000000000000000000000000000000000000..6a5f1c9412595c3490979810dc9ce13a30af8c75
+GIT binary patch
+literal 3752
+zcmZ{mTa2A!6o$V!bPk;|o#`CfN+;793DfGtBsGeRnFig(P;DKnrIk9=p+)P0NR(<i
+zL`Yn<5~MD0BZ#1N;nE=vaY}>)O>p5tA}Fea=lS=yCVzG^U*_#v>s^O${cHVu?>5vA
+zHm9b#)Rs<2o9a?=I#PX7Res-<@HG{7Wpe%G@XlRZhnJsmx`8LAhV%n|W7|_pYD9`V
+zwrtyuNb^AjtOIk2)z@5b4QU>-9;{BY3LP~K`VS{K>&ms1ICJFYmbiw@d0*sumvQ}|
+z!p+^tCLmv-mmXyG{>DPbEc!KHpT~TU`94QqVO4FPsSUJ)c~r92V(Qw9dN(=V*AIM-
+zUTmLTPJa)Pt;l|$Z#Gif{+8xkpV4y~J(=49<isiDcOrje{(X3zr?znc>)8h(#XX3$
+zh&*Q@*N5)2YWEWt_2jgBk=C&GIoWo`a?#@g^g3Yt!tC>Y?SX7t*Ld$70v`QKkk+cs
+zsWFY9`#i=ulhN#VrpB*Asyi$D(XM39`qo+vJkj5U=+4yqi;%_$>tC96_o06+vJOOj
+z?RA-pdRJf@-^IThknYAh8-aHVYi~m8H#Ty&qT7G;dLKGxJnVgixqCcnPGQT5cn9{Q
+zJ9FQG;0|V6KDg)6wS%+AYk4^D6vK4lb8dti<r(bLIeF~yFPK@#Kd}x=a*m@9A>RV}
+zl`DyIt``H}4d*>ZC1*Sd<S*lm^sY-l%t)#KTxz;QedZar9ys?k<k|P-nUnXpBkx^^
+zyb^e?dojNmc@>b~fo=ZPncG8-_BFto@`vEu)pbDLJw8R=2ITcX{>5x>&YUy30p0UA
+zzRk!jK+d_SM}Ie>+n>9S{%%5-kN$2(mwP++atpe>$VV^R(B+R&KkiW;<%#X}R$#yG
+z#8`W<&)bn6`!wb@AZMTI)^oqw^3nGW^xD4fgp-fH??RW0oV(G@Spec$ccRNj&MtJh
+zsl1DO(5)jM+`Z^NzrNVn{pj+(!*lq?aE}iF%;NV!f5h%V*VZ50-a?Q3>U;GFocX5$
+z@0tR8b6<}ZdP>GTn7PN$<*Plk6g@nFZH=WszweKAwli<v#V3J%JVXuccYx3D=W`C7
+z%e@P%u?!gB0gQ951IYJ)bM-UtTsx8P1NpVYG$B6#QD-I066_B_>|+SsTw_1VzK3(}
+z$Jpk}N4-zbt>@XD<32?<R-bo_AU^~4VsHA#;Jc8Y1AX<t?-h488~FwBSto!oYnXxG
+z^Irmeejk}*jK_XjkzWD*em6Z1XU^BaJbe-OP395P+_#ytX2gA$Iq!<^rz7a*8?WEG
+zKD#?Q0Nl-f5PSOx-J0%Af9x%0_%mF@#H@dTlP}Nu*BpnKp7n3&#_Ee%|BfEB)*rJz
+zimtDA)_=g+-vlrwW_=7@-%PVUp8e%n{{v^9zL?>E=<=T6yil$@>$=R9XI&3xzJdD7
+zb)SazbLENMJcBM@hI{axdKOTE-?WsD0Bai`yL%4Z-5mt6yEbCXad-M_ch`<HVq$ll
+zaPsBdb>%opOz*B6&RBi1yB_q|o&MNeFS<Tw(+J{oG9Qk=Gy#l>-JOK4Z>HTX%Kq~1
+z`rypd7kgTaF7F9$Aal~e4Q9^%VizaFnQy#)>&C2KAkJBrzu%VO=dYNx{@PiO;Eb4<
+z^>R4*@~lU593`e_eI}f-`eN2A&|}v6W7cP(>#Lph*>L<7vo<DXJ%+Atrdf|?e|gpu
+zaOUZY8J>qO?+Nbw%t;4#LFUS{UIk~q@%pVB@BK^UVixbcJ2BSxKI*-U9=}hqyI0`k
+z%ZPff!bd$nQ`R@$-wi)!uYn4P`mdv#<MaDF+lqVx>;wAzo;L4IV6HxYOXUs$bM?jl
+R0p-g7A32QuFCDD_{{!CI9gzS4
+
+literal 0
+HcmV?d00001
+
+diff --git a/ps2/gs/shaders/overlay.vert b/ps2/gs/shaders/overlay.vert
+new file mode 100644
+index 0000000000000000000000000000000000000000..372f287c9c3cd7997c9c6301c57e4ef966b3da6e
+--- /dev/null
++++ b/ps2/gs/shaders/overlay.vert
+@@ -0,0 +1,7 @@
++#version 460
++
++// One triangle over the whole window (overlay.frag).
++void main() {
++	vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
++	gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
++}
+diff --git a/ps2/gs/shaders/overlay.vert.spv b/ps2/gs/shaders/overlay.vert.spv
+new file mode 100644
+index 0000000000000000000000000000000000000000..282b79d762a634bab0b45141716126f0d9cb2ad9
+GIT binary patch
+literal 852
+zcmZ9J$x1^(5JlU>Bw*Ay#W9BGJS2z<6+xU<y2v8p7YJ@#s0;l7!M$H4_)BgC&*^l7
+z*l=Ind%L=-yI#4pRtwdkP!D6F8wP7Kl)@0S9;z{3^=^B6FR%A|2Z#G+jE8beG^Y`2
+zkq`5IynA?3jDlrw6^0|P!*`=Dhb3YOT!%{JQ2Gp3_6EH}?43Q&m}lqg$@T0#O;vMN
+z$k3P1!m7jq%#r0y)$TRXBg6vOuRvQ%u78rWZ_(?d{PBN!0&P9(&k?QfeXKuEEP%`N
+z>IGoE7J89rzFr&VY;q0vg!gI@eUtm%OYMC1^1a${mpZ>0d6D&M+<iOGdL!yV{T;Zq
+z?A_(RIHwNqj5xycjlRoe?l(?_c#7-1#(=Z>#8o$v=e)j>H<^5A_MGlH1=r6xGjMDD
+z&1s_b`_%Dnv%quuAIV!uenEUs-a1_0x7^@4mrbDW%H9@S&;Qb=gLBvh=DO#soWmtG
+UoYgLH{?7c2X{gQrp~5lv1q3@DlK=n!
+
+literal 0
+HcmV?d00001
+
+diff --git a/ps2/gs/vulkan.odin b/ps2/gs/vulkan.odin
+index 2f3e9148e56a785e3dfe729357610b189f15200a..fb64f2eb116d8499c6bdc690d12cce335c598706 100644
+--- a/ps2/gs/vulkan.odin
++++ b/ps2/gs/vulkan.odin
+@@ -10 +10 @@ import "ps:core"
+-// targets only.
++// targets, and drawn on only by an overlay (gpu_overlay.odin).
+@@ -50 +50 @@ swap_create :: proc() {
+-		imageUsage       = {.TRANSFER_DST},
++		imageUsage       = {.TRANSFER_DST, .COLOR_ATTACHMENT},
+@@ -58,0 +59 @@ swap_create :: proc() {
++	hw_overlay_views_free()
+diff --git a/ps2/host/hold.odin b/ps2/host/hold.odin
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d3172e289d1716b33fa152dfe83c7777e58e356
+--- /dev/null
++++ b/ps2/host/hold.odin
+@@ -0,0 +1,156 @@
++package ps2_host
++
++// Holding the game while a port shows a menu over it, and the picture a port
++// draws over the game's (gs.overlay) for the software GS, which SDL shows; the
++// GPU GS draws its own (gs/gpu_overlay.odin).
++
++import "core:time"
++import "ps:core"
++import gs "../gs"
++import sdl "vendor:sdl2"
++
++// What a port does during a hold.
++Hold :: struct {
++	// Each event, once the host has had it (a controller plugged in or out);
++	// nil none.
++	event: proc(ev: ^sdl.Event),
++	// Before each picture, about 60 a second, with the window's size in
++	// pixels: the port sets gs.overlay for it. False ends the hold.
++	frame: proc(w, h: i32) -> bool,
++}
++
++@(private = "file")
++HOLD_FRAME :: time.Second / 60
++
++// Stop the game between two frames and show its last picture until h.frame
++// says to go on. Called on the thread that owns the window, from Boot.vblank.
++// The game's sound stops where it is and goes on from there, and no emulated
++// time passes, so the game does not know. The buttons held at the end reach
++// it only once they are let go and pressed again. Closing the window quits as
++// it does in the game. False at once, holding nothing, in a headless run,
++// which has no window, and in netplay, where the other side would wait.
++hold :: proc(h: Hold) -> bool {
++	if core.headless || net_on {return false}
++	h, start := h, time.tick_now()
++	core.on_host_stack(proc(data: rawptr) {hold_run((^Hold)(data)^)}, &h)
++	now := time.tick_now()
++	// The held time is no frame's work, and nothing to catch up with.
++	stats_pace += time.tick_diff(start, now)
++	last, audio_tick = now, now
++	return true
++}
++
++@(private = "file")
++hold_run :: proc(h: Hold) {
++	when ODIN_ARCH != .wasm32 {gs.gst_join(.Vblank)}
++	core.input_rumble_stop()
++	sound := core.audio.dev
++	if sound != 0 {sdl.PauseAudioDevice(sound, true)}
++	next := time.tick_now()
++	for {
++		ev: sdl.Event
++		for sdl.PollEvent(&ev) {
++			if ev.type == .QUIT {quit(0)}
++			core.input_event(ev)
++			if h.event != nil {h.event(&ev)}
++		}
++		w, ht := window_pixels()
++		if !h.frame(w, ht) {break}
++		if hw {gs.hw_present_again()} else {present_sdl()}
++		next = time.tick_add(next, HOLD_FRAME)
++		if now := time.tick_now(); time.tick_diff(next, now) > HOLD_FRAME {
++			next = now
++		} else if d := time.tick_diff(now, next); d > 0 {
++			time.sleep(d)
++		}
++	}
++	// h.frame may have opened another device (core.audio_apply).
++	if core.audio.dev != 0 {sdl.PauseAudioDevice(core.audio.dev, false)}
++	core.audio_settle()
++	for &kept in hold_kept {kept = ~core.Buttons{}}
++}
++
++// The window's size in pixels.
++@(private = "file")
++window_pixels :: proc() -> (w, h: i32) {
++	when gs.HW {
++		if hw {
++			sdl.Vulkan_GetDrawableSize(win, &w, &h)
++			return
++		}
++	}
++	sdl.GetRendererOutputSize(ren, &w, &h)
++	return
++}
++
++// Whether the GPU GS draws: the two calls below do something.
++output_can_change :: proc() -> bool {
++	return hw
++}
++
++// Change UPSCALER and SHARPNESS from the next picture on (gs.hw_output_set).
++// During a hold it is the held one. Call it, and output_scale, from
++// Boot.vblank or from a hold.
++output_scaling :: proc(fsr: bool, sharpness: int) -> bool {
++	return hw && gs.hw_output_set(fsr, sharpness)
++}
++
++// Change SCALE, the internal resolution (gs.hw_rescale). The game draws its
++// next frame at it: a held picture is gone, so call it as a hold ends.
++output_scale :: proc(scale: int) -> bool {
++	if !hw {return false}
++	when ODIN_ARCH != .wasm32 {gs.gst_join(.Vblank)}
++	return gs.hw_rescale(u32(scale))
++}
++
++// The buttons of each player down since the last hold ended.
++@(private = "file")
++hold_kept: [core.MAX_PLAYERS]core.Buttons
++
++// Keep them from the game.
++@(private)
++hold_release :: proc(ps: ^[core.MAX_PLAYERS]core.Player_Input) {
++	for &kept, i in hold_kept {
++		kept &= ps[i].buttons
++		ps[i].buttons -= kept
++	}
++}
++
++// The software GS's last picture (tex, shown), the touch pad and the overlay.
++@(private)
++present_sdl :: proc() {
++	sdl.SetRenderDrawColor(ren, 0, 0, 0, 255)
++	sdl.RenderClear(ren)
++	dst := picture_rect(ren)
++	if shown.x > 0 && shown.y > 0 {
++		src := sdl.Rect{0, 0, i32(shown.x), i32(shown.y)}
++		sdl.RenderCopy(ren, tex, &src, &dst)
++	}
++	gs.output = {shown, {int(dst.w), int(dst.h)}, false}
++	if core.touch_ui {touch_draw()}
++	if gs.overlay_on() {overlay_draw()}
++	sdl.RenderPresent(ren)
++}
++
++@(private = "file")
++overlay_draw :: proc() {
++	@(static) pic: ^sdl.Texture
++	@(static) size: [2]i32
++	o := &gs.overlay
++	if o.shade > 0 {
++		sdl.SetRenderDrawBlendMode(ren, .BLEND)
++		sdl.SetRenderDrawColor(ren, 0, 0, 0, u8(clamp(o.shade, 0, 1) * 255 + 0.5))
++		sdl.RenderFillRect(ren, nil)
++	}
++	if pic == nil || size != {o.w, o.h} {
++		if pic != nil {sdl.DestroyTexture(pic)}
++		pic, size = sdl.CreateTexture(ren, .ARGB8888, .STREAMING, o.w, o.h), {o.w, o.h}
++		if pic == nil {return}
++		sdl.SetTextureBlendMode(pic, .BLEND)
++	}
++	sdl.UpdateTexture(pic, nil, raw_data(o.px), o.w * 4)
++	whole := o.dw % o.w == 0 && o.dh % o.h == 0
++	sdl.SetTextureScaleMode(pic, whole ? .Nearest : .Linear)
++	dst := sdl.Rect{o.x, o.y, o.dw, o.dh}
++	sdl.RenderCopy(ren, pic, nil, &dst)
++}
+diff --git a/ps2/host/input.odin b/ps2/host/input.odin
+index d0536605aae2dc15c6f80e449e755f30a1267a82..ceebd537bf14511d12ba661181e6d6ef37f75acd 100644
+--- a/ps2/host/input.odin
++++ b/ps2/host/input.odin
+@@ -29,0 +30 @@ input_poll :: proc() {
++	hold_release(&ps)
+diff --git a/ps2/host/platform.odin b/ps2/host/platform.odin
+index 19af6c3e11fec90c14343d2d95e3c3c3fa1e34ca..6111039eaf96344ba09e552dc2dae7f6bb492f43 100644
+--- a/ps2/host/platform.odin
++++ b/ps2/host/platform.odin
+@@ -436,6 +436 @@ vblank_work :: proc() {
+-		src := sdl.Rect{0, 0, i32(w), i32(h)}
+-		sdl.RenderClear(ren)
+-		dst := picture_rect(ren)
+-		sdl.RenderCopy(ren, tex, &src, &dst)
+-		if core.touch_ui {touch_draw()}
+-		sdl.RenderPresent(ren)
++		present_sdl()
+diff --git a/tests/gs_hw/main.odin b/tests/gs_hw/main.odin
+index ba5e80b03d1bb9b3125b9c22c4c67c4734e04004..a0c4f9e0793b465c27051dfef9071f6565001f90 100644
+--- a/tests/gs_hw/main.odin
++++ b/tests/gs_hw/main.odin
+@@ -2364,0 +2365 @@ child :: proc(scale: u32, gst: bool) -> ! {
++	rescale(scale)
+@@ -2416,2 +2417,5 @@ child :: proc(scale: u32, gst: bool) -> ! {
+-// The screen read after a ring overflow is still the last frame put out:
+-// one overflow moves recording into the slot that holds that frame's scan.
++// The scale changed while running (hw_rescale): refused while a snapshot is
++// kept (some cases leave one), then local memory as the software GS has it
++// before and after, the last round's cases against software's again at the new
++// scale, and the same back at this one. A change refused otherwise ends the
++// test: the checks after this one count on the scale they are given.
+@@ -2419 +2423,102 @@ child :: proc(scale: u32, gst: bool) -> ! {
+-screen_overflow :: proc(scale: u32) {
++rescale :: proc(scale: u32) {
++	if gs.hw_rescale(0) || gs.hw_rescale(9) {
++		fmt.eprintfln("FAIL gs_hw scale %d, rescale: 0 or 9 taken", scale)
++		os.exit(1)
++	}
++	last := ROUNDS - 1
++	for to in ([2]u32{scale % 3 + 1, scale}) {
++		sync()
++		if gs.hw_rescale(to) {
++			fmt.eprintfln("FAIL gs_hw scale %d, rescale to %d: taken with a snapshot kept", scale, to)
++			os.exit(1)
++		}
++		gs.probe_hw_snaps_free()
++		if !gs.hw_rescale(to) {
++			fmt.eprintfln("FAIL gs_hw scale %d, rescale to %d: refused", scale, to)
++			os.exit(1)
++		}
++		gs.hw_download()
++		if !slice.equal(gs.vram[:], want[last][len(CASES) - 1]) {
++			fail("FAIL gs_hw scale %d, rescale to %d: local memory changed", scale, to)
++		}
++		for c, i in CASES {
++			c.draw()
++			sync()
++			gs.hw_download()
++			if to > 1 && c.draw == t8_bilinear_csa {
++				continue // as in the rounds above
++			}
++			if !slice.equal(gs.vram[:], want[last][i]) {
++				fail("FAIL gs_hw scale %d, rescale to %d, %s: differs from software", scale, to, c.name)
++			}
++		}
++		display_on()
++		sync()
++		gs.scanout()
++		if _, w, h := gs.hw_screen(); w != W * int(to) || h != H * int(to) {
++			fail("FAIL gs_hw scale %d, rescale to %d: a %dx%d picture", scale, to, w, h)
++		}
++	}
++	rescale_decoded(scale)
++}
++
++// Two textures decoded one after the other, the scale changed, then both drawn
++// again, the later one first: a decoded copy left where it was would write the
++// layers it gains over the other's. Each texture is one colour and each box
++// drawn two whole pages of the frame, so every layer of those holds it.
++@(private = "file")
++rescale_decoded :: proc(scale: u32) {
++	N :: 64
++	Texture :: struct {
++		tbp:  u64,
++		rgba: u32,
++	}
++	a, b := Texture{400 * 32, 0x802040c0}, Texture{402 * 32, 0x80c08020}
++	box :: proc(t: Texture, column: u64) {
++		setup(4 << 16, 0x100 | ZMSK, 0, 0, tex0(t.tbp, 1, 6, 6))
++		gs.gs_write(0x00, 6 | 1 << 4 | 1 << 8) // PRIM: SPRITE, TME, FST
++		gs.gs_write(0x01, 0x80808080)
++		gs.gs_write(0x03, 8 | 8 << 16) // UV
++		gs.gs_write(0x05, column * N << 4 | 1 << 32) // XYZ2
++		gs.gs_write(0x03, N << 4 + 8 | (N << 4 + 8) << 16)
++		gs.gs_write(0x05, (column + 1) * N << 4 | (N << 4) << 16 | 1 << 32)
++	}
++	px := make([]u32, N * N, context.temp_allocator)
++	layer := make([]u32, gs.VRAM_WORDS, context.temp_allocator)
++	for to in ([2]u32{scale % 3 + 1, scale}) {
++		for t in ([2]Texture{a, b}) {
++			slice.fill(px, t.rgba)
++			gs.gs_write(0x50, t.tbp << 32 | 1 << 48) // BITBLTBUF
++			gs.gs_write(0x51, 0) // TRXPOS
++			gs.gs_write(0x52, N | N << 32) // TRXREG
++			gs.gs_write(0x53, 0) // TRXDIR: host to local
++			gs.gs_image(slice.to_bytes(px))
++			box(t, 0)
++		}
++		sync()
++		gs.probe_hw_snaps_free()
++		if !gs.hw_rescale(to) {
++			fmt.eprintfln("FAIL gs_hw scale %d, decoded, rescale to %d: refused", scale, to)
++			os.exit(1)
++		}
++		drawn := [4]Texture{b, a, b, a}
++		for t, i in drawn {box(t, u64(i))}
++		for l in 0 ..< to * to {
++			gs.probe_hw_layer(l, layer)
++			for t, i in drawn {
++				for page in ([2]int{i, i + W / 64}) {
++					for v in layer[page * 2048:][:2048] {
++						if v != t.rgba {
++							fail("FAIL gs_hw scale %d, decoded, rescale to %d: layer %d, box %d %08x, want %08x", scale, to, l, i, v, t.rgba)
++							break
++						}
++					}
++				}
++			}
++		}
++	}
++}
++
++// Show the frame at block 0, W x H.
++@(private = "file")
++display_on :: proc() {
+@@ -2424,0 +2530,7 @@ screen_overflow :: proc(scale: u32) {
++}
++
++// The screen read after a ring overflow is still the last frame put out:
++// one overflow moves recording into the slot that holds that frame's scan.
++@(private = "file")
++screen_overflow :: proc(scale: u32) {
++	display_on()
+diff --git a/tests/gs_overlay/main.odin b/tests/gs_overlay/main.odin
+new file mode 100644
+index 0000000000000000000000000000000000000000..f335b6c452df5a01a6356c46fc6e4ae92a696e4c
+--- /dev/null
++++ b/tests/gs_overlay/main.odin
+@@ -0,0 +1,156 @@
++// The picture a port draws over the game's (gs.overlay) on the GPU GS,
++// against the blend worked out here per pixel: over images of one colour, at
++// whole multiples of its size (each pixel an exact square), halved (the mean
++// of four), at a size between, hanging over the edges, and with the image
++// darkened under it.
++package main
++
++import "core:fmt"
++import "core:os"
++import "ps:ps2/gs"
++
++@(private = "file")
++W :: 24
++@(private = "file")
++H :: 16
++
++@(private = "file")
++seed: u64 = 0x2545f4914f6cdd1d
++
++// xorshift64*, fixed seed: the same picture every run.
++@(private = "file")
++rnd :: proc() -> u64 {
++	seed ~= seed >> 12
++	seed ~= seed << 25
++	seed ~= seed >> 27
++	return seed * 0x2545f4914f6cdd1d
++}
++
++@(private = "file")
++failed := 0
++
++// How far a colour may be off: the device may round the colour, the alpha and
++// the blend to 8 bits, half a level each.
++@(private = "file")
++TOLERANCE :: 1.5
++
++// Red, green and blue of c over dst, which shade has darkened.
++@(private = "file")
++over :: proc(c, dst: [4]f32) -> (out: [4]f32) {
++	for &o, i in out[:3] {o = c[i] + dst[i] * (1 - c.a)}
++	return
++}
++
++// 0xAARRGGBB as {r, g, b, a}, 0..1, the colour multiplied by the alpha.
++@(private = "file")
++split :: proc(v: u32) -> [4]f32 {
++	a := f32(v >> 24) / 255
++	return {f32(v >> 16 & 0xff) / 255 * a, f32(v >> 8 & 0xff) / 255 * a, f32(v & 0xff) / 255 * a, a}
++}
++
++// The overlay drawn over a w x h image of the colour under, against want for
++// each pixel of the picture, given its place in the area the overlay covers.
++@(private = "file")
++check :: proc(name: string, w, h: u32, under: u32, want: proc(dx, dy: i32) -> [4]f32) {
++	o := gs.overlay
++	got := gs.probe_hw_overlay(w, h, under)
++	defer delete(got)
++	dst := split(under | 0xff << 24)
++	dst.rgb *= 1 - o.shade
++	bad := 0
++	for y in 0 ..< i32(h) {
++		for x in 0 ..< i32(w) {
++			dx, dy := x - o.x, y - o.y
++			c: [4]f32
++			if dx >= 0 && dy >= 0 && dx < o.dw && dy < o.dh {c = want(dx, dy)}
++			e := over(c, dst)
++			v := got[y * i32(w) + x]
++			g := [3]i32{i32(v >> 16 & 0xff), i32(v >> 8 & 0xff), i32(v & 0xff)}
++			for i in 0 ..< 3 {
++				if abs(f32(g[i]) - e[i] * 255) > TOLERANCE {
++					if bad == 0 {fmt.eprintfln("FAIL gs_overlay, %s: at %d,%d %v, want %v", name, x, y, g, e.rgb * 255)}
++					bad += 1
++					break
++				}
++			}
++		}
++	}
++	if bad > 0 {
++		fmt.eprintfln("FAIL gs_overlay, %s: %d of %d pixels", name, bad, w * h)
++		failed += 1
++	}
++}
++
++// The overlay's own pixel, and past an edge the edge's.
++@(private = "file")
++texel :: proc(x, y: i32) -> [4]f32 {
++	return split(gs.overlay.px[clamp(y, 0, H - 1) * W + clamp(x, 0, W - 1)])
++}
++
++@(private = "file")
++whole :: proc(dx, dy: i32) -> [4]f32 {
++	return texel(dx * W / gs.overlay.dw, dy * H / gs.overlay.dh)
++}
++
++@(private = "file")
++halved :: proc(dx, dy: i32) -> [4]f32 {
++	x, y := 2 * dx, 2 * dy
++	return (texel(x, y) + texel(x + 1, y) + texel(x, y + 1) + texel(x + 1, y + 1)) / 4
++}
++
++main :: proc() {
++	if gs.overlay_on() {
++		fmt.eprintln("FAIL gs_overlay: on before it is set")
++		failed += 1
++	}
++	if !gs.hw_init(nil, 1) {
++		fmt.eprintln("gs_overlay: skip, no Vulkan device")
++		os.exit(failed != 0 ? 1 : 0)
++	}
++	// Every alpha, clear and solid pixels among them.
++	px := make([]u32, W * H)
++	for &p, i in px {
++		p = u32(rnd() >> 32)
++		if i % 7 == 0 {p &= 0x00ffffff}
++		if i % 5 == 0 {p |= 0xff000000}
++	}
++	gs.overlay = {px = px, w = W, h = H, x = 5, y = 3, dw = W, dh = H}
++	if !gs.overlay_on() {
++		fmt.eprintln("FAIL gs_overlay: off with a picture set")
++		failed += 1
++	}
++	check("1x", 40, 30, 0xff000000, whole)
++	check("1x on white", 40, 30, 0xffffffff, whole)
++	gs.overlay.shade = 0.35
++	check("1x, darkened", 40, 30, 0xffe08040, whole)
++	gs.overlay.x, gs.overlay.y, gs.overlay.dw, gs.overlay.dh = 11, 7, 3 * W, 3 * H
++	check("3x, darkened", 100, 64, 0xffe08040, whole)
++	gs.overlay.x, gs.overlay.y = -10, -8
++	check("3x, over the edges", 40, 30, 0xff204060, whole)
++	gs.overlay.x, gs.overlay.y, gs.overlay.dw, gs.overlay.dh = 2, 1, W / 2, H / 2
++	check("halved", 16, 12, 0xff606060, halved)
++
++	// Between two multiples only the edges mix, each one pixel wide: a
++	// picture of one colour stays that colour up to its border.
++	for &p in px {p = 0xff3366cc}
++	gs.overlay.x, gs.overlay.y, gs.overlay.dw, gs.overlay.dh = 3, 2, W * 3 / 2, H * 3 / 2
++	check("1.5x, one colour", 48, 32, 0xffffffff, whole)
++
++	// A larger picture after a smaller one, then none: nothing is left on.
++	large := make([]u32, 2 * W * H)
++	for &p, i in large {p = 0xff000000 | u32(i) * 0x010203}
++	gs.overlay = {px = large[:W * H], w = W, h = H, dw = W, dh = H}
++	check("new pixels", W, H, 0xffffffff, whole)
++	gs.overlay.w = 2 * W
++	if gs.overlay_on() {
++		fmt.eprintln("FAIL gs_overlay: on with fewer pixels than its size")
++		failed += 1
++	}
++	gs.overlay = {}
++	if gs.overlay_on() {
++		fmt.eprintln("FAIL gs_overlay: on after it was cleared")
++		failed += 1
++	}
++	if failed != 0 {os.exit(1)}
++	fmt.println("ok gs_overlay")
++}

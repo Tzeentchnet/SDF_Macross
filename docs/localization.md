@@ -5,7 +5,7 @@ match, without changing your disc image or rebuilding anything.
 
 | You want to | Read |
 |---|---|
-| Play in one of the included languages | [Options](running.md#options): choose a **Text language** |
+| Play in one of the included languages | [The settings menu](settings.md#text-language): choose a **Text language** |
 | Correct lines, or add a language | [Translate the game yourself](translating.md), step by step with screenshots |
 | Use the scripts: text export, checks, fonts, machine drafts, title cards and menu pictures | [Localization tools](localization-tools.md) |
 | Know how the game loads a translation | This page |
@@ -54,7 +54,7 @@ ones contain the publisher's art and are not included in releases. You can
 
 ## Settings and migration
 
-[Options](running.md#options) explains what each option does, and
+[The settings menu](settings.md) explains what each option does, and
 [the game's command line](running.md#the-games-command-line) how to override
 one for a single run. The game looks for each option in this order and takes
 the first value it finds:
@@ -76,7 +76,7 @@ the first value it finds:
 | `SUBTITLES` | `subtitles` | Radio subtitles |
 
 The rest are the options for the picture and the window: `SW`, `SCALE`,
-`UPSCALER`, `ASPECT`, `FULLSCREEN` and `LAUNCHER`.
+`UPSCALER`, `SHARPNESS`, `ASPECT`, `FULLSCREEN` and `LAUNCHER`.
 
 The options window saves only what the player changes, and leaves other rows
 of the file as they are. An option set for one run wins over what is saved.
