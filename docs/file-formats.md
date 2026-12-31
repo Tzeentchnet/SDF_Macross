@@ -548,8 +548,8 @@ magic-less MRG offset-table container.
 ## Script formats
 
 See the [external patched-image workflow](patched-image.md) for legacy image
-patching and the [localization contributor guide](localization.md) for
-read-time replacements and adding languages.
+patching, [Localization](localization.md) for read-time replacements, and
+[Localization tools](localization-tools.md) for the text and picture tools.
 
 ### Record strings
 

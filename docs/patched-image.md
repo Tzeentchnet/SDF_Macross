@@ -3,7 +3,7 @@
 This is an advanced interoperability reference for the pinned third-party ISO
 patcher. It is separate from the release's runtime localization system.
 Translators who want to add or review a language should start with the
-[localization contributor tutorial](localization.md#tutorial-add-a-language);
+[step-by-step guide](translating.md);
 they do not need to patch an ISO or executable.
 
 ## Existing project
@@ -235,7 +235,7 @@ The runtime localization workflow now includes a focused pipeline for all 21
 `SBTTL_*.CMP` stage-title textures. It exports local reference PNGs and a title
 TSV, can draft the title columns with the same offline model, and renders
 language-specific CRICMP overlays without rebuilding the executable or disc.
-See [localized stage-title art](localization.md#localized-stage-title-art).
+See [stage title cards](localization-tools.md#stage-title-cards).
 Logos and the other decorated `MENU2D` regions are not yet generalized by
 that tool.
 

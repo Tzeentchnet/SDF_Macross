@@ -8,7 +8,7 @@ not open.
 
 | Option | What it does |
 |---|---|
-| Text language | The disc's Japanese text or an installed [localization mod](localization.md) |
+| Text language | The disc's Japanese text or an installed [localization mod](localization.md). You can [make your own](translating.md) |
 | English system messages | Memory card, installation and dialog text in English, whatever the text language |
 | Radio subtitles | Captions for radio lines that are voice-only on the disc |
 | Renderer | Vulkan is the measured full-speed default. Software is a slower compatibility fallback |
@@ -47,7 +47,7 @@ the saved options:
 ```
 
 `--export-strings <file.csv>` writes the disc's text table and exits. See
-[Exporting and importing local text](localization.md#exporting-and-importing-local-text).
+[Export the Japanese text](localization-tools.md#export-the-japanese-text).
 
 [`tools\run.ps1`](../tools/run.ps1) bypasses the options window by default and
 overrides saved rendering options for that run. `-Scale` takes 1 through 8 and

@@ -52,11 +52,11 @@ contain folder paths, so look through them before you post them.
 
 ## Languages
 
-The game can show English text, English system messages and captions for radio
-lines without changing your disc image. The story and menu translations are
-unreviewed machine drafts. The localization guide lists the
-[other languages](docs/localization.md#included-mods) and explains how to
-[add or correct one](docs/localization.md#tutorial-add-a-language).
+The game can show its text in English or
+[eight other languages](docs/localization.md#included-mods), with captions for
+radio lines, without changing your disc image. No native speaker has reviewed
+the translations yet, so expect mistakes. You can correct lines or add a
+language yourself: [Translate the game yourself](docs/translating.md) shows how.
 
 ![The same tutorial briefing line in all nine languages](docs/images/localization-briefing.png)
 
@@ -70,12 +70,14 @@ For players:
 - [Manual installation](docs/installation.md)
 - [Options, command line and logs](docs/running.md)
 - [Current status](docs/status.md)
-- [Localization guide](docs/localization.md)
+- [Translate the game yourself](docs/translating.md)
+- [How localization works](docs/localization.md)
 
 For developers:
 
 - [Building and releases](docs/building.md)
 - [Testing](docs/testing.md)
+- [Localization tools](docs/localization-tools.md)
 - [Analysis tools](docs/analysis-tools.md)
 - [Engine findings](docs/engine.md)
 - [File formats and Blender-importer notes](docs/file-formats.md)
