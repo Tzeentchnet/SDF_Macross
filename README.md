@@ -81,6 +81,7 @@ For developers:
 
 - [Building and releases](docs/building.md)
 - [Testing](docs/testing.md)
+- [Integrated GPU performance audit and profiling](docs/performance-audit.md)
 - [Localization tools](docs/localization-tools.md)
 - [Analysis tools](docs/analysis-tools.md)
 - [Engine findings](docs/engine.md)

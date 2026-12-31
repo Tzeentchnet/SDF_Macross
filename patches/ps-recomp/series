@@ -5,3 +5,4 @@
 0004-expose-host-timing.patch
 0005-window-size-hook.patch
 0006-overlay-hold-and-live-output.patch
+0007-frame-profile.patch

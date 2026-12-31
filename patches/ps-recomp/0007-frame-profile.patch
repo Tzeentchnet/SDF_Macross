@@ -1,0 +1,102 @@
+diff --git a/ps2/gs/gpu.odin b/ps2/gs/gpu.odin
+index 3aa05313542d4f866ba021a57be2cb2e4803a373..8cfcbe1776f04a3ed6ed3654f77446d0fa6ac207 100644
+--- a/ps2/gs/gpu.odin
++++ b/ps2/gs/gpu.odin
+@@ -727 +727 @@ hw_begin_slot :: proc() {
+-	if gts.on {gts_begin(s.cmd, hw.cur)}
++	if gts.on || gpu_census.on {gts_begin(s.cmd, hw.cur)}
+@@ -1057 +1057 @@ hw_submit :: proc(wait, signal: vk.Semaphore) {
+-	if gts.on {
++	if gts.on || gpu_census.on {
+diff --git a/ps2/gs/gpu_ts.odin b/ps2/gs/gpu_ts.odin
+index 8a3e9bf21c9ac57288052dfd3187e93c1469b9eb..dd7215e350129fcfeb7ca5854b8103f49f4f940f 100644
+--- a/ps2/gs/gpu_ts.odin
++++ b/ps2/gs/gpu_ts.odin
+@@ -8 +8,2 @@
+-// Off, each hook costs one test of gts.on.
++// GPU_TS=-2 measures just the two ends of each submission. Keep gts.on
++// false to skip per-pass markers, which can perturb the workload.
+@@ -41,0 +43 @@ gts: struct {
++	mask:    u64, // counters can wrap before bit 64
+@@ -58,2 +60,13 @@ gts_init :: proc() {
+-	gts.on, gts.want, gts.period = true, v, f64(props.limits.timestampPeriod)
+-	gpu_census.on = v == -1
++	qn: u32
++	vk.GetPhysicalDeviceQueueFamilyProperties(core.vkc.phys, &qn, nil)
++	qs := make([]vk.QueueFamilyProperties, qn, context.temp_allocator)
++	vk.GetPhysicalDeviceQueueFamilyProperties(core.vkc.phys, &qn, raw_data(qs))
++	bits := qs[core.vkc.family].timestampValidBits
++	if bits == 0 {
++		fmt.eprintln("gpu_ts: queue does not support timestamps")
++		return
++	}
++	gts.mask = max(u64) >> (64 - bits)
++	gts.on, gts.want, gts.period = v != -2, v, f64(props.limits.timestampPeriod)
++	gpu_census.on = v == -1 || v == -2
++	count := v == -2 ? 2 : GTS_CAP
+@@ -61,3 +74,3 @@ gts_init :: proc() {
+-	for &s in gts.seg {s = make([]Gts_Seg, GTS_CAP, runtime.heap_allocator())}
+-	gts.ticks = make([]u64, GTS_CAP, runtime.heap_allocator())
+-	gts.order = make([]u32, GTS_CAP, runtime.heap_allocator())
++	for &s in gts.seg {s = make([]Gts_Seg, count, runtime.heap_allocator())}
++	gts.ticks = make([]u64, count, runtime.heap_allocator())
++	gts.order = make([]u32, count, runtime.heap_allocator())
+@@ -67 +80 @@ gts_init :: proc() {
+-		queryCount = GTS_CAP,
++		queryCount = u32(count),
+@@ -78 +91 @@ gts_begin :: proc(cmd: vk.CommandBuffer, slot: int) {
+-	vk.CmdResetQueryPool(cmd, gts.pool[slot], 0, GTS_CAP)
++	vk.CmdResetQueryPool(cmd, gts.pool[slot], 0, u32(len(gts.ticks)))
+@@ -89 +102 @@ gts_mark :: proc(cmd: vk.CommandBuffer, slot: int) {
+-	if i == GTS_CAP {
++	if i == u32(len(gts.ticks)) {
+@@ -147,2 +160,5 @@ gts_census :: proc(slot: int) {
+-	if r != .SUCCESS {return}
+-	t := f64(gts.ticks[n - 1] - gts.ticks[0]) * gts.period / 1e6
++	if r != .SUCCESS {
++		gpu_census.dropped += 1
++		return
++	}
++	t := f64((gts.ticks[n - 1] - gts.ticks[0]) & gts.mask) * gts.period / 1e6
+diff --git a/ps2/host/platform.odin b/ps2/host/platform.odin
+index 6111039eaf96344ba09e552dc2dae7f6bb492f43..cba9e0212308b59885ecb18062ea56e909ca1e20 100644
+--- a/ps2/host/platform.odin
++++ b/ps2/host/platform.odin
+@@ -163 +163,4 @@ platform_init :: proc(title: cstring) -> bool {
+-	stats, stats_each, stats_every = st == "1" || st == "2" || st == "3", st == "2" || st == "3", st == "3"
++	stats_self = st == "4"
++	stats_every = st == "3" || stats_self
++	stats_each = st == "2" || stats_every
++	stats = st == "1" || stats_each
+@@ -426 +429 @@ vblank_work :: proc() {
+-	gs.skip_wanted = core.headless && !draw_due()
++	gs.skip_wanted = core.headless && !stats_self && !draw_due()
+@@ -538,0 +542,4 @@ stats, stats_each, stats_every: bool
++// STATS=4 keeps headless draws and reports exclusive per-frame section
++// times. The ordinary 300-frame summaries remain inclusive.
++@(private)
++stats_self: bool
+@@ -574 +581,2 @@ stats_frame_line :: proc(work: f64, wall, pace: time.Duration) {
+-	defer {tsc0, top0, prof0, rb0, gc0, gs.gpu_census.gpu_max = tsc, cpu.prof_top, cpu.prof, rb, gc, 0}
++	prof := stats_self ? &cpu.prof_self : &cpu.prof
++	defer {tsc0, top0, prof0, rb0, gc0, gs.gpu_census.gpu_max = tsc, cpu.prof_top, prof^, rb, gc, 0}
+@@ -579 +587 @@ stats_frame_line :: proc(work: f64, wall, pace: time.Duration) {
+-	fmt.eprintf("stats: f %d  work %.2f  EE+rest %.2f  RB %.2f", frame, work,
++	fmt.eprintf("stats: %s %d  work %.2f  EE+rest %.2f  RB %.2f", stats_self ? "self" : "f", frame, work,
+@@ -581 +589 @@ stats_frame_line :: proc(work: f64, wall, pace: time.Duration) {
+-	for p in cpu.Prof {fmt.eprintf("  %v %.2f", p, f64(cpu.prof[p] - prof0[p]) * share)}
++	for p in cpu.Prof {fmt.eprintf("  %v %.2f", p, f64(prof[p] - prof0[p]) * share)}
+diff --git a/ps2/vu/vu.odin b/ps2/vu/vu.odin
+index 83d5dd5b1989f1556a76789d9fd76fe5fbf1e6ee..0af2c4bac274232d670be689c3228774d2184d95 100644
+--- a/ps2/vu/vu.odin
++++ b/ps2/vu/vu.odin
+@@ -682,0 +683 @@ Vu_Program :: struct {
++	ticks: u64, // inclusive, diagnostic builds only (FALLBACK_COUNT)
+@@ -1024,0 +1026,3 @@ micro_stats_print :: proc(unit: int, programs: []^Vu_Program) {
++		when cpu.FALLBACK_COUNT {
++			if p.ticks > 0 {fmt.eprintfln("vu%d program %d ticks %d", unit, k, p.ticks)}
++		}
+@@ -1092,0 +1097 @@ micro_exec :: #force_inline proc(v: ^Vu, t: ^Micro_Table($N), gen: ^u32, pairs:
++			when cpu.FALLBACK_COUNT {started := cpu.prof_now()}
+@@ -1104,0 +1110 @@ micro_exec :: #force_inline proc(v: ^Vu, t: ^Micro_Table($N), gen: ^u32, pairs:
++			when cpu.FALLBACK_COUNT {prog.ticks += cpu.prof_now() - started}

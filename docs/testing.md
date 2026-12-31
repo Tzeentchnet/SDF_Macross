@@ -8,7 +8,7 @@ Run synthetic parser, patched-image trust, disassembler, and localization tool
 tests without a game image:
 
 ```powershell
-python -m unittest tests.test_disc_image tests.test_inspect_game tests.test_mrg tests.test_disasm_elf tests.test_localization_tools tests.test_vu1_static
+python -m unittest tests.test_disc_image tests.test_inspect_game tests.test_mrg tests.test_disasm_elf tests.test_localization_tools tests.test_vu1_static tests.test_profile_game
 .\tests\test_setup_verify.ps1
 .\tests\test_smoke_contract.ps1
 .\tests\test_framework_patches.ps1
@@ -21,6 +21,11 @@ unavailable. The patch tests use synthetic Git fixtures. The packaging test
 builds release zips from a small repository in the temporary folder, and is
 skipped if Odin is unavailable. The PowerShell tests do not require a disc or
 GPU; run them in both Windows PowerShell 5.1 and PowerShell 7.
+
+## Frame profiling
+
+The [performance audit](performance-audit.md#reproduce) includes a repeatable
+first-mission run with exclusive host timings, Vulkan timestamps and VU1 counters.
 
 ## Port tests
 
