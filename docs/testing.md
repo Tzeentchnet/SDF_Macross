@@ -66,6 +66,24 @@ Run `gs_hw` with a scale, as above. Without one it starts six copies at once,
 and a faulty renderer can then hang the graphics driver until a restart. No
 output that starts with `FAIL`, and exit code 0, is a pass.
 
+## VU tests
+
+The framework's `vu_macro` and `vu_micro` run recompiled VU code against the
+interpreter on random registers, NaN and infinity patterns included, and
+compare every result bit. They need neither a disc nor a graphics card. Run
+them after a change to a framework patch. They start `odin` themselves, so it
+must be on the path:
+
+```powershell
+$env:PATH = "$PWD\.tools\dev-2026-12\dist;$env:PATH"
+foreach ($Test in "vu_macro", "vu_micro") {
+    odin run .deps\ps-recomp\tests\$Test -collection:ps=.deps\ps-recomp "-out:.build\$Test.exe"
+}
+```
+
+A pass prints `0 failing` and exits with code 0. `MACROSS_VUCHECK=1` compares only
+the values a run of the game reaches, so it does not replace these.
+
 ## End-to-end Windows smoke test
 
 For the opt-in end-to-end Windows build and Vulkan smoke test, supply the

@@ -6,7 +6,7 @@ index 7aaf154..2b04267 100644
 -	c.fill_ok = !c.tme && !c.fge && !c.abe && c.fpsm == PSMCT32 && c.fbmsk == 0 && !c.date && !c.z_write && (!c.zte || c.ztst == 1) && (!c.ate || c.atst == 1 || c.atst == 0 && c.afail == 1) && c.scan < 2 && r[0x45] & 1 == 0
 +	c.fill_ok = !c.tme && !c.fge && !c.abe && c.fpsm == PSMCT32 && c.fbmsk == 0 && !c.date && (!c.zte || c.ztst == 1) && (!c.z_write || c.zpsm == PSMZ32 && c.zbp % 32 == 0 && c.zte && c.ztst == 1 && (!c.ate || c.atst == 1)) && (!c.ate || c.atst == 1 || c.atst == 0 && c.afail == 1) && c.scan < 2 && r[0x45] & 1 == 0
 diff --git a/ps2/gs/gpu.odin b/ps2/gs/gpu.odin
-index 8cfcbe1..fdae859 100644
+index 8cfcbe1..a17904f 100644
 --- a/ps2/gs/gpu.odin
 +++ b/ps2/gs/gpu.odin
 @@ -78,0 +79 @@ ZPRE :: 0x4000_0000 // Hw_Vert.state: the depth test may run before the interloc
@@ -38,11 +38,20 @@ index 8cfcbe1..fdae859 100644
 +	z_dirty:             Page_Set, // pages written by a depth write since the last barrier
 @@ -398,0 +411 @@ hw: struct {
 +	zexact:              bool, // zpre is exact: read-only Z and no depth write in the pass
-@@ -443,0 +457 @@ hw: struct {
-+	gpu_pages:           Page_Set, // pages written by a GPU draw (layers may differ at scale > 1)
-@@ -641,0 +656 @@ hw_prim_create :: proc(pack: bool) {
+@@ -443,0 +457,6 @@ hw: struct {
++	// Pages whose sample layers may differ at scale > 1: a draw wrote them, or
++	// a copy from such a page. Out of the set again when every word is written
++	// alike in every layer: by an upload (upload_alike) or a fill of the whole
++	// page, or by a state file's load.
++	gpu_pages:           Page_Set,
++	dec_layers:          u64, // layers hw_dec decoded (tests/gs_hw)
+@@ -489,0 +509,3 @@ hw: struct {
++	// The current primitive's, which hw_draw adds to snap_rd after its own
++	// splits (snap_commit), as dpend to dread.
++	snap_pend:           Page_Set,
+@@ -641,0 +664 @@ hw_prim_create :: proc(pack: bool) {
 +	if hw.prim_dec != 0 {vk.DestroyPipeline(core.vkc.device, hw.prim_dec, nil)}
-@@ -643,3 +658,6 @@ hw_prim_create :: proc(pack: bool) {
+@@ -643,3 +666,6 @@ hw_prim_create :: proc(pack: bool) {
 -	on := b32(pack)
 -	entry := vk.SpecializationMapEntry{constantID = 0, offset = 0, size = size_of(b32)}
 -	spec := vk.SpecializationInfo{mapEntryCount = 1, pMapEntries = &entry, dataSize = size_of(b32), pData = &on}
@@ -52,38 +61,106 @@ index 8cfcbe1..fdae859 100644
 +		{constantID = 1, offset = size_of(b32), size = size_of(b32)},
 +	}
 +	spec := vk.SpecializationInfo{mapEntryCount = 2, pMapEntries = &entries[0], dataSize = size_of(vals), pData = &vals[0]}
-@@ -647,0 +666,3 @@ hw_prim_create :: proc(pack: bool) {
+@@ -647,0 +674,3 @@ hw_prim_create :: proc(pack: bool) {
 +	vals_dec := [2]b32{false, true}
 +	spec_dec := vk.SpecializationInfo{mapEntryCount = 2, pMapEntries = &entries[0], dataSize = size_of(vals_dec), pData = &vals_dec[0]}
 +	hw.prim_dec = core.vk_draw_pipeline(#load("shaders/prim.vert.spv"), frag, hw.draw_layout, spec = &spec_dec)
-@@ -661 +682 @@ hw_barrier :: proc(cmd: vk.CommandBuffer) {
+@@ -661 +690 @@ hw_barrier :: proc(cmd: vk.CommandBuffer) {
 -	hw.z_low, hw.z_w32 = {}, {}
 +	hw.z_low, hw.z_w32, hw.z_dirty = {}, {}, {}
-@@ -746,0 +768 @@ hw_end_render :: proc() {
+@@ -746,0 +776 @@ hw_end_render :: proc() {
 +		hw.bound_pipe = 0
-@@ -755,0 +778 @@ hw_flush_draws :: proc() {
+@@ -755,0 +786 @@ hw_flush_draws :: proc() {
 +	want_pipe := hw.add_run ? hw.prim_add : (hw.simple_run ? hw.prim_dec : hw.prim)
-@@ -768 +791,2 @@ hw_flush_draws :: proc() {
+@@ -768 +799,2 @@ hw_flush_draws :: proc() {
 -		vk.CmdBindPipeline(s.cmd, .GRAPHICS, hw.add_run ? hw.prim_add : hw.prim)
 +		vk.CmdBindPipeline(s.cmd, .GRAPHICS, want_pipe)
 +		hw.bound_pipe = want_pipe
-@@ -776,0 +801,3 @@ hw_flush_draws :: proc() {
+@@ -776,0 +809,3 @@ hw_flush_draws :: proc() {
 +	} else if want_pipe != hw.bound_pipe {
 +		vk.CmdBindPipeline(s.cmd, .GRAPHICS, want_pipe)
 +		hw.bound_pipe = want_pipe
-@@ -961 +988 @@ hw_split :: proc() {
+@@ -961 +996 @@ hw_split :: proc() {
 -	hw.z_low, hw.z_w32 = {}, {}
 +	hw.z_low, hw.z_w32, hw.z_dirty = {}, {}, {}
-@@ -1201,0 +1229 @@ hw_clut :: proc(cpsm, cbp, cbw, cou, cov: u32, csm2: bool, n, base: u32) {
+@@ -987,0 +1023,23 @@ hw_dispatch :: proc(p: vk.Pipeline, pc: ^$T, gx, gy: u32, op: ^Op = nil) where s
++// Take the pages an upload wrote whole out of gpu_pages: it stores each word
++// into every layer. A page it wrote in part stays, as does one whose words
++// keep some of their bits (PSMCT24, PSMZ24, PSMT8H, PSMT4HL and PSMT4HH).
++// An upload may come in runs (start, count) that end inside a row: only
++// their whole rows count.
++@(private)
++upload_alike :: proc(u: ^Hw_Upload) {
++	switch u.psm {
++	case PSMCT32, PSMZ32, PSMCT16, PSMCT16S, PSMZ16, PSMZ16S, PSMT8, PSMT4:
++	case: return
++	}
++	if u.bp % 32 != 0 {return}
++	y0, y1 := u.y0 + (u.start + u.w - 1) / u.w, u.y0 + (u.start + u.count) / u.w
++	if u.x0 + u.w > 2048 || y1 > 2048 {return} // wraps
++	pw, ph := page_dims(u.psm)
++	col, cols := (u.x0 + pw - 1) / pw, (u.x0 + u.w) / pw
++	if col >= cols {return}
++	// Rows of pages lie as in page_span.
++	for row in (y0 + ph - 1) / ph ..< y1 / ph {
++		pages_clear(&hw.gpu_pages, {u.bp / 32 + row * (u.bw * 64 / pw) + col, cols - col})
++	}
++}
++
+@@ -1021,0 +1080 @@ hw_flush_upload_run :: proc() {
++	upload_alike(u)
+@@ -1138 +1197 @@ hw_copy :: proc(sbp, sbw, spsm, dbp, dbw, dpsm, sx, sy, dx, dy, w, h: u32) {
+-	dst := rect_pages(dpsm, dbp, dbw, dx, dy, w, h)
++	src, dst := rect_pages(spsm, sbp, sbw, sx, sy, w, h), rect_pages(dpsm, dbp, dbw, dx, dy, w, h)
+@@ -1140 +1199 @@ hw_copy :: proc(sbp, sbw, spsm, dbp, dbw, dpsm, sx, sy, dx, dy, w, h: u32) {
+-	pages_mark(&op.src, rect_pages(spsm, sbp, sbw, sx, sy, w, h))
++	pages_mark(&op.src, src)
+@@ -1147,0 +1207,2 @@ hw_copy :: proc(sbp, sbw, spsm, dbp, dbw, dpsm, sx, sy, dx, dy, w, h: u32) {
++	// Each layer copies its own, so the copy's layers may differ as the source's.
++	if pages_hit(&hw.gpu_pages, src) {pages_mark(&hw.gpu_pages, dst)}
+@@ -1201,0 +1263 @@ hw_clut :: proc(cpsm, cbp, cbw, cou, cov: u32, csm2: bool, n, base: u32) {
 +		hw.clut_pure = true
-@@ -1209,0 +1238 @@ hw_clut :: proc(cpsm, cbp, cbw, cou, cov: u32, csm2: bool, n, base: u32) {
+@@ -1209,0 +1272 @@ hw_clut :: proc(cpsm, cbp, cbw, cou, cov: u32, csm2: bool, n, base: u32) {
 +	hw.clut_pure = n != 0
-@@ -2345,0 +2375 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -1396,0 +1460,12 @@ probe_hw_own :: proc() -> (own, snap: u64) {
++// Test hooks for tests/gs_hw: layers hw_dec decoded so far, and whether the
++// page's sample layers may differ (gpu_pages), any upload queued included.
++probe_hw_dec_layers :: proc() -> u64 {
++	gst_join(.Probe)
++	return hw.dec_layers
++}
++probe_hw_layered :: proc(page: u32) -> bool {
++	gst_join(.Probe)
++	hw_flush_upload()
++	return pages_hit(&hw.gpu_pages, {page, 1})
++}
++
+@@ -2014,0 +2090,9 @@ pages_mark :: proc(set: ^Page_Set, span: [2]u32) {
++@(private)
++pages_clear :: proc(set: ^Page_Set, span: [2]u32) {
++	s := Span_Walk{span[0] % PAGES, span[1]}
++	for s.n > 0 {
++		w, m := span_next(&s)
++		set[w] &~= m
++	}
++}
++
+@@ -2332,0 +2417,9 @@ direct_commit :: proc() {
++// Add the current primitive's pages of hw.snap (snap_pend) to snap_rd.
++@(private)
++snap_commit :: proc() {
++	for &w, k in hw.snap_pend {
++		hw.snap_rd[k] |= w
++		w = 0
++	}
++}
++
+@@ -2345,0 +2439 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 +	pal := false
-@@ -2347,0 +2378,2 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -2347,0 +2442,2 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 +	case PSMT4, PSMT8:
 +		pal = true
-@@ -2351,0 +2384,15 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -2351,0 +2448,15 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 +	csrc: [2]u32
 +	clut_addr: vk.DeviceAddress
 +	if pal {
@@ -99,45 +176,58 @@ index 8cfcbe1..fdae859 100644
 +		k.cpsm, k.csa, k.clut = t.cpsm, t.csa, ck
 +		clut_addr = hw.slots[hw.cur].cluts.addr + vk.DeviceAddress(hw.clut_off * 4)
 +	}
-@@ -2358 +2405,3 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -2358 +2469,3 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 -	layers := hw.scale * hw.scale
-+	// Pages never written by a GPU draw have identical bytes across all
++	// Pages outside gpu_pages have identical bytes across all
 +	// subsample layers, so one decoded layer serves every layer.
 +	layers := pages_hit(&hw.gpu_pages, tex) ? hw.scale * hw.scale : 1
-@@ -2361,2 +2410,5 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -2361,2 +2474,7 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 -	if ok && pages_seq(tex) <= e.seq {return e.off, e.stride}
 -	ok &&= e.stride != 0 // hw_tile's copy has no room for the layers
 +	if ok && e.layers != 0 && e.layers < layers {ok = false}
 +	tex_fresh := ok && pages_seq(tex) <= e.seq
-+	clut_fresh := !pal || (ok && pages_seq(csrc) <= e.cseq)
++	// Decoded from the load still in force, whatever was written to its source
++	// pages since, or from an older one with nothing written there.
++	clut_fresh := !pal || (ok && (e.cseq == hw.clut_seq || pages_seq(csrc) <= e.cseq))
 +	if ok && tex_fresh && clut_fresh {return e.off, e.stride}
 +	ok &&= e.layers != 0 // hw_tile's entry has no partial-decode metadata
-@@ -2365 +2417 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -2365 +2483 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 -	// upload ring. With no room there it is decoded whole.
 +	// upload ring. With no room there, or if the CLUT changed, it is decoded whole.
-@@ -2367 +2419 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -2367 +2485 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 -	part := ok && s.nup + PAGES / 32 <= UP_CAP
 +	part := ok && clut_fresh && s.nup + PAGES / 32 <= UP_CAP
-@@ -2383 +2435 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -2383 +2501 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 -		e = {off = hw.dec_top, stride = size}
 +		e = {off = hw.dec_top, stride = layers == 1 ? 0 : size, layers = layers}
-@@ -2386,0 +2439,4 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -2384,0 +2503,3 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
++	} else if e.layers > layers {
++		// Its pages left gpu_pages since: one layer, in the first one's place.
++		e.stride, e.layers = 0, layers
+@@ -2386,0 +2508,4 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 +	if pal {
 +		e.cseq = hw.clut_seq
 +		e.csrc = csrc
 +	}
-@@ -2392,0 +2449 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -2392,0 +2518 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 +		clut   = clut_addr,
-@@ -2400,0 +2458,2 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -2400,0 +2527,2 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 +		cpsm   = k.cpsm,
 +		csa    = k.csa,
-@@ -2403 +2462 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -2403 +2531 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 -	op := Op{dec = {e.off, e.off + size * layers}}
 +	op := Op{dec = {e.off, e.off + size * e.layers}, clut = pal}
-@@ -2405 +2464 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
+@@ -2405 +2533,2 @@ hw_dec :: proc(t: ^Tex, st: ^Hw_State, tex: [2]u32) -> (off, stride: u32) {
 -	hw_dispatch(hw.decode, &pc, (size + 63) / 64, layers, &op)
++	hw.dec_layers += u64(e.layers)
 +	hw_dispatch(hw.decode, &pc, (size + 63) / 64, e.layers, &op)
-@@ -2764,0 +2824,13 @@ hw_fill :: proc(c: ^Ctx) -> bool {
+@@ -2614 +2743 @@ hw_state :: proc(c: ^Ctx, kind: u64, own: bool) -> u32 {
+-						for sp in box[:nb] {pages_mark(&hw.snap_rd, sp)}
++						for sp in box[:nb] {pages_mark(&hw.snap_pend, sp)}
+@@ -2617 +2746 @@ hw_state :: proc(c: ^Ctx, kind: u64, own: bool) -> u32 {
+-						for sp in levels[:nl] {pages_mark(&hw.snap_rd, sp)}
++						for sp in levels[:nl] {pages_mark(&hw.snap_pend, sp)}
+@@ -2764,0 +2894,13 @@ hw_fill :: proc(c: ^Ctx) -> bool {
 +	z_fill := c.z_write
 +	z_first: u32
 +	if z_fill {
@@ -151,17 +241,20 @@ index 8cfcbe1..fdae859 100644
 +			}
 +		}
 +	}
-@@ -2772,0 +2845,6 @@ hw_fill :: proc(c: ^Ctx) -> bool {
+@@ -2771,0 +2914 @@ hw_fill :: proc(c: ^Ctx) -> bool {
++		pages_clear(&hw.gpu_pages, span)
+@@ -2772,0 +2916,7 @@ hw_fill :: proc(c: ^Ctx) -> bool {
 +		if z_fill {
 +			zspan := [2]u32{(z_first + row * c.fbw) % PAGES, cols}
 +			pages_mark(&op.dst, zspan)
 +			pages_write(zspan)
++			pages_clear(&hw.gpu_pages, zspan)
 +			hit ||= pages_hit(&hw.dirty, zspan) || pages_hit(&hw.tex_read, zspan) || pages_hit(&hw.z_read, zspan) || pages_hit(&hw.clut_src, zspan) || pages_hit(&hw.dread, zspan)
 +		}
-@@ -2776 +2854 @@ hw_fill :: proc(c: ^Ctx) -> bool {
+@@ -2776 +2926 @@ hw_fill :: proc(c: ^Ctx) -> bool {
 -	if hit || hw.rendering {
 +	if !z_fill && (hit || hw.rendering) {
-@@ -2781 +2859,6 @@ hw_fill :: proc(c: ^Ctx) -> bool {
+@@ -2781 +2931,6 @@ hw_fill :: proc(c: ^Ctx) -> bool {
 -	if hw_op_waits(&op) {hw_op_barrier(cmd)}
 +	if hit || hw.rendering {
 +		hw_close_pass()
@@ -169,13 +262,13 @@ index 8cfcbe1..fdae859 100644
 +	} else if hw_op_waits(&op) {
 +		hw_op_barrier(cmd)
 +	}
-@@ -2785,0 +2869,5 @@ hw_fill :: proc(c: ^Ctx) -> bool {
+@@ -2785,0 +2941,5 @@ hw_fill :: proc(c: ^Ctx) -> bool {
 +	if z_fill {
 +		pcz := Fill_PC{hw.vram.addr, z_first % PAGES, c.fbw, cols, u32(min(b.z, 4294967295))}
 +		vk.CmdPushConstants(cmd, hw.comp_layout, {.COMPUTE}, 0, size_of(pcz), &pcz)
 +		vk.CmdDispatch(cmd, rows * cols * 32, hw.scale * hw.scale, 1)
 +	}
-@@ -2844,0 +2933,9 @@ hw_draw :: proc(c: ^Ctx, kind: u64) {
+@@ -2844,0 +3005,9 @@ hw_draw :: proc(c: ^Ctx, kind: u64) {
 +	simple_mask := u32(OWN_FLAG | (1 << u32(Hw_Flag.ZFB)) | (1 << u32(Hw_Flag.DATE)) | (1 << u32(Hw_Flag.SCAN)) | PACK_MASK)
 +	no_rare := !add && hw.state.flags & simple_mask == 0
 +	// Untextured draws with no rare flags work identically on both pipelines:
@@ -185,13 +278,26 @@ index 8cfcbe1..fdae859 100644
 +		hw_split()
 +		hw.simple_run = simple
 +	}
-@@ -2906,0 +3004,4 @@ hw_draw :: proc(c: ^Ctx, kind: u64) {
+@@ -2906,0 +3076,4 @@ hw_draw :: proc(c: ^Ctx, kind: u64) {
 +		hw.zexact = hw.zpre && !c.z_write && !pages_hit(&hw.z_dirty, hw.zr_pages)
 +		if c.z_write {pages_mark(&hw.z_dirty, hw.z_pages)}
 +		pages_mark(&hw.gpu_pages, hw.fb_pages)
 +		if c.z_write {pages_mark(&hw.gpu_pages, hw.z_pages)}
-@@ -2909,0 +3011 @@ hw_draw :: proc(c: ^Ctx, kind: u64) {
+@@ -2909,0 +3083 @@ hw_draw :: proc(c: ^Ctx, kind: u64) {
 +		if hw.zexact {st |= ZEXACT}
+@@ -2978,0 +3153 @@ hw_draw :: proc(c: ^Ctx, kind: u64) {
++	if hw.snap_pend != (Page_Set{}) {snap_commit()}
+@@ -3203,0 +3379,4 @@ hw_snaps: map[int]core.Vk_Buf
++// gpu_pages at each snapshot: it holds every sample layer.
++@(private)
++hw_snap_pages: map[int]Page_Set
++
+@@ -3212,0 +3392 @@ hw_snap_save :: proc(id: int) {
++	hw_snap_pages[id] = hw.gpu_pages
+@@ -3218,0 +3399 @@ hw_snap_load :: proc(id: int) {
++	hw.gpu_pages = hw_snap_pages[id]
+@@ -3308,0 +3490 @@ hw_state_get :: proc(d: []u8, pos: ^int) {
++	hw.gpu_pages = {}
 diff --git a/ps2/gs/shaders/decode.comp b/ps2/gs/shaders/decode.comp
 index 610229d..f122223 100644
 --- a/ps2/gs/shaders/decode.comp
@@ -18375,16 +18481,238 @@ z#LZvUcrJADtiz9yvkuyR#3g2Y<=UTk<}ojFa~|`7WggnIUJD}Ir|Xr^Onag0pPcJc
 X`*M!z`Rvp7%Q@TIzU3KfWv>4NxD#~{
 
 diff --git a/tests/gs_hw/main.odin b/tests/gs_hw/main.odin
-index a0c4f9e..75c5e08 100644
+index a0c4f9e..e5928e4 100644
 --- a/tests/gs_hw/main.odin
 +++ b/tests/gs_hw/main.odin
-@@ -2372 +2372,3 @@ child :: proc(scale: u32, gst: bool) -> ! {
+@@ -205,0 +206 @@ CASES := [?]Case {
++	{"snap hoist decoded", snap_hoist_decoded},
+@@ -297 +298 @@ sync :: proc() {gs.gst_join(.Probe)}
+-// A picture of w x h pixels at block bp, PSMCT32, PSMCT16 or PSMT8 (psm),
++// A picture of w x h pixels at block bp, PSMCT32, PSMCT24, PSMCT16 or PSMT8 (psm),
+@@ -302 +303 @@ picture :: proc(bp, bw, w, h: u64, psm: u64 = 0, salt: u32 = 0) {
+-	if psm == PSMT8 {words /= 4} else if psm == PSMCT16 {words /= 2}
++	if psm == PSMT8 {words /= 4} else if psm == PSMCT16 {words /= 2} else if psm == PSMCT24 {words = words / 4 * 3}
+@@ -376,0 +378,2 @@ ZMSK :: 1 << 32
++@(private = "file")
++PSMCT24 :: 0x01
+@@ -1379,0 +1383,28 @@ snap_hoist_upload_pass :: proc(p: u64) {
++// Snap hoist decoded: snap hoist upload's pass with a decoded texture drawn
++// ahead of the first read. The read then changes pipelines (hw.prim_dec to
++// hw.prim), which splits the pass after its copy to hw.snap: the page it
++// reads must still count as read in the new pass, or the second read's copy
++// goes ahead of it.
++@(private = "file")
++snap_hoist_decoded :: proc() {
++	was := gs.probe_hw_direct_mut(-1)
++	defer gs.probe_hw_direct_mut(was)
++	box_far_setup()
++	picture(DECODED_TBP, 1, 64, 32)
++	for p in 1 ..= u64(PASSES) {snap_hoist_decoded_pass(p)}
++}
++
++@(private = "file")
++DECODED_TBP :: 200 * 32
++
++@(private = "file")
++snap_hoist_decoded_pass :: proc(p: u64) {
++	picture(24 * 32, 4, W, 64, salt = u32(p))
++	gs.gs_write(0x06, tex0(DECODED_TBP, 1, 6, 5)) // TEX0_1: apart from the frame
++	blocks_read(p, 8, 8, 96)
++	gs.gs_write(0x06, tex0(0, 4, 8, 8)) // the frame, as box_far_setup
++	blocks_read(p, 8, 232, 64)
++	picture(28 * 32, 4, 64, 32, salt = u32(p) + 100)
++	blocks_read(p, 8, 232, 80)
++}
++
+@@ -2356,0 +2388 @@ child :: proc(scale: u32, gst: bool) -> ! {
++			if r == ROUNDS - 1 {pages_alike(scale, c.name)}
+@@ -2372 +2404,6 @@ child :: proc(scale: u32, gst: bool) -> ! {
 -	zpre_count(scale, "zpre always", zpre_always, 0)
++	copied_layers(scale)
++	alike_layers(scale)
++	clut_beside(scale)
 +	// ZTE_ALWAYS + PSMZ32 whole-page sprites are stored as exact fills behind a
 +	// barrier (hw_fill), so the following GEQUAL sprites safely run ZPRE.
 +	zpre_count(scale, "zpre always", zpre_always, ZPRE_PAIRS)
-@@ -2393 +2395,3 @@ child :: proc(scale: u32, gst: bool) -> ! {
+@@ -2393 +2430,3 @@ child :: proc(scale: u32, gst: bool) -> ! {
 -	fill_count(scale, "fill fallbacks", fill_fallbacks, 0)
 +	// One sprite in fill_fallbacks (ZBUF_1 write, Z test ALWAYS, whole-page
 +	// PSMCT32 + PSMZ32) is now stored as an exact compute fill.
 +	fill_count(scale, "fill fallbacks", fill_fallbacks, 1)
+@@ -3338,0 +3378,176 @@ snap_hoists :: proc(scale: u32) {
++// Free pages for the checks of gpu_pages below: no case draws to 456..503.
++@(private = "file")
++COPY_PAGE, ALIKE_PAGE :: 480, 488
++@(private = "file")
++ROWS :: 32 // a row of PSMCT32 pages
++@(private = "file")
++ROW_WORDS :: W / 64 * 2048
++
++// A Gouraud triangle over rows 0..31 of a frame at page, whose sample layers
++// then differ on its row of 4 pages.
++@(private = "file")
++gouraud_rows :: proc(page: u64) {
++	setup(page | 4 << 16, 0x100 | ZMSK, 0, 0, 0)
++	scissor(0, W - 1, 0, ROWS - 1)
++	gs.gs_write(0x00, 3 | 1 << 3) // PRIM: TRIANGLE, IIP
++	gs.gs_write(0x01, 0x80ff0000)
++	gs.gs_write(0x05, 1 << 32) // XYZ2 (0, 0)
++	gs.gs_write(0x01, 0x8000ff00)
++	gs.gs_write(0x05, 250 << 4 | 1 << 32) // XYZ2 (250, 0)
++	gs.gs_write(0x01, 0x800000ff)
++	gs.gs_write(0x05, 120 << 4 | ((ROWS - 1) << 4) << 16 | 1 << 32) // XYZ2 (120, 31)
++}
++
++// The row of pages at page drawn as a decoded PSMCT32 texture to rows 64..95
++// of the frame at block 0: every layer drawn must be that layer of the
++// texture, and the layers decoded for it `decoded`. The texels sampled start
++// a quarter in, so every sample of a pixel lies in its own texel.
++@(private = "file")
++drawn_layers :: proc(scale: u32, name: string, page: u64, decoded: u64) {
++	d0 := gs.probe_hw_dec_layers()
++	setup(4 << 16, 0x100 | ZMSK, 0, 0, tex0(page * 32, 4, 8, 5))
++	gs.gs_write(0x00, 6 | 1 << 4 | 1 << 8) // PRIM: SPRITE, TME, FST
++	gs.gs_write(0x01, 0x80808080)
++	gs.gs_write(0x03, 4 | 4 << 16) // UV
++	gs.gs_write(0x05, (2 * ROWS << 4) << 16 | 1 << 32) // XYZ2 (0, 64)
++	gs.gs_write(0x03, W << 4 + 4 | (ROWS << 4 + 4) << 16)
++	gs.gs_write(0x05, W << 4 | (3 * ROWS << 4) << 16 | 1 << 32) // XYZ2 (W, 96)
++	if d := gs.probe_hw_dec_layers() - d0; d != decoded {fail("FAIL gs_hw scale %d, %s: %d layers decoded, want %d", scale, name, d, decoded)}
++	layer := make([]u32, gs.VRAM_WORDS, context.temp_allocator)
++	for l in 0 ..< scale * scale {
++		gs.probe_hw_layer(l, layer)
++		if !slice.equal(layer[2 * ROW_WORDS:][:ROW_WORDS], layer[int(page) * 2048:][:ROW_WORDS]) {
++			fail("FAIL gs_hw scale %d, %s: layer %d drawn differs from the texture's", scale, name, l)
++		}
++	}
++}
++
++// The pages out of gpu_pages, which hw_dec decodes one layer of, hold the
++// same words in every sample layer.
++@(private = "file")
++pages_alike :: proc(scale: u32, name: string) {
++	if scale == 1 {return}
++	first, layer := make([]u32, gs.VRAM_WORDS), make([]u32, gs.VRAM_WORDS)
++	defer {delete(first); delete(layer)}
++	gs.probe_hw_layer(0, first)
++	for l in 1 ..< scale * scale {
++		gs.probe_hw_layer(l, layer)
++		for p in 0 ..< gs.VRAM_WORDS / 2048 {
++			if !gs.probe_hw_layered(u32(p)) && !slice.equal(first[p * 2048:][:2048], layer[p * 2048:][:2048]) {
++				fail("FAIL gs_hw scale %d, %s: page %d differs in layer %d, unmarked", scale, name, p, l)
++				return
++			}
++		}
++	}
++}
++
++// A decoded texture copied (local to local) from a drawn picture keeps the
++// picture's detail: at scale > 1 a triangle, whose sample layers differ, is
++// copied to pages no draw has written and drawn from there.
++@(private = "file")
++copied_layers :: proc(scale: u32) {
++	if scale == 1 {return}
++	for k in u32(0) ..< W / 64 {
++		if gs.probe_hw_layered(COPY_PAGE + k) {
++			fail("FAIL gs_hw scale %d, copied layers: page %d drawn by another case, pick one that is not", scale, COPY_PAGE + k)
++			return
++		}
++	}
++	gouraud_rows(0)
++	gs.gs_write(0x50, 4 << 16 | (COPY_PAGE * 32) << 32 | 4 << 48) // BITBLTBUF
++	gs.gs_write(0x51, 0) // TRXPOS
++	gs.gs_write(0x52, W | ROWS << 32) // TRXREG
++	gs.gs_write(0x53, 2) // TRXDIR: local to local
++	first := make([]u32, gs.VRAM_WORDS, context.temp_allocator)
++	layer := make([]u32, gs.VRAM_WORDS, context.temp_allocator)
++	gs.probe_hw_layer(0, first)
++	for l in 1 ..< scale * scale {
++		gs.probe_hw_layer(l, layer)
++		if slice.equal(layer[:ROW_WORDS], first[:ROW_WORDS]) {fail("FAIL gs_hw scale %d, copied layers: layer %d of the triangle is layer 0's", scale, l)}
++	}
++	drawn_layers(scale, "copied layers", COPY_PAGE, u64(scale * scale))
++}
++
++// What takes a page out of gpu_pages: an upload or a fill of all of it, and a
++// state file's load. Not an upload of part of its rows, columns or bits, nor
++// one that starts inside a page; a draw after puts it back, and a snapshot's
++// load brings back the set with the layers. A texture decoded in every layer
++// takes one again once its pages are alike.
++@(private = "file")
++alike_layers :: proc(scale: u32) {
++	if scale == 1 {return}
++	AT :: ALIKE_PAGE
++	N := u64(scale * scale)
++	check :: proc(scale: u32, name: string, want: [4]bool) {
++		got: [4]bool
++		for &g, k in got {g = gs.probe_hw_layered(AT + u32(k))}
++		if got != want {fail("FAIL gs_hw scale %d, alike layers, %s: marked %v, want %v", scale, name, got, want)}
++		pages_alike(scale, name)
++	}
++	ALL, NONE, LAST :: [4]bool{true, true, true, true}, [4]bool{}, [4]bool{false, false, true, true}
++
++	gouraud_rows(AT)
++	check(scale, "drawn", ALL)
++	drawn_layers(scale, "alike layers, drawn", AT, N)
++	picture(AT * 32, 4, W, ROWS, salt = 1)
++	check(scale, "upload", NONE)
++	drawn_layers(scale, "alike layers, upload", AT, 1)
++	gouraud_rows(AT)
++	check(scale, "drawn again", ALL)
++	drawn_layers(scale, "alike layers, drawn again", AT, N)
++
++	// PSMT8 pages are 128 x 64, two of them the first two of the row.
++	picture(AT * 32, 4, W, 32, PSMT8)
++	check(scale, "half the rows", ALL)
++	picture(AT * 32, 4, W, 64, PSMT8)
++	check(scale, "PSMT8", LAST)
++	gouraud_rows(AT)
++	picture(AT * 32, 4, 32, ROWS)
++	check(scale, "half the columns", ALL)
++	picture(AT * 32 + 16, 4, 64, ROWS)
++	check(scale, "inside a page", ALL)
++	picture(AT * 32, 4, W, ROWS, PSMCT24)
++	check(scale, "PSMCT24", ALL)
++
++	// A fill (hw_fill) of the first two pages.
++	n0 := gs.probe_hw_fill()
++	fill_box(0, 0, 128, ROWS, 0x80402010)
++	if gs.probe_hw_fill() - n0 != 1 {fail("FAIL gs_hw scale %d, alike layers: the fill was drawn", scale)}
++	check(scale, "fill", LAST)
++
++	gouraud_rows(AT)
++	snap_save()
++	picture(AT * 32, 4, W, ROWS, salt = 2)
++	check(scale, "upload after a snapshot", NONE)
++	snap_load()
++	check(scale, "snapshot loaded", ALL)
++	drawn_layers(scale, "alike layers, snapshot loaded", AT, N)
++
++	state_save()
++	state_load()
++	check(scale, "state file loaded", NONE)
++	drawn_layers(scale, "alike layers, state file loaded", AT, 1)
++}
++
++// A PSMT8 texture drawn again and again, its state changing each time but
++// not its CLUT: no draw decodes it again (a decode ends the pass, a barrier),
++// nor after an upload beside the CLUT, on its page but not over it.
++@(private = "file")
++clut_beside :: proc(scale: u32) {
++	CLUT :: 300 * 32 // block: 4 of them, 16 x 16 PSMCT32
++	draw :: proc(fix: u64) {
++		gs.gs_write(0x42, fix << 32) // ALPHA_1: FIX, unused with ABE off
++		band_draw(0)
++	}
++	picture(128 * 32, 4, 256, 64, PSMT8)
++	picture(CLUT, 1, 16, 16)
++	setup(4 << 16, 0x100 | ZMSK, 0, 0, clut_tex(CLUT))
++	draw(0)
++	picture(CLUT + 16, 1, 8, 8)
++	draw(1)
++	_, b0 := gs.probe_hw_snap_hoists()
++	for fix in u64(2) ..< 34 {draw(fix)}
++	_, b1 := gs.probe_hw_snap_hoists()
++	if b1 != b0 {fail("FAIL gs_hw scale %d, clut beside: %d barriers in 32 draws, want 0", scale, b1 - b0)}
++}
++

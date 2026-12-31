@@ -1,5 +1,5 @@
 diff --git a/recomp/vu/vu.odin b/recomp/vu/vu.odin
-index 74ccc99..21a8d97 100644
+index 74ccc99..5fb9b28 100644
 --- a/recomp/vu/vu.odin
 +++ b/recomp/vu/vu.odin
 @@ -118,4 +118,4 @@ emit_upper :: proc(sb: ^strings.Builder, uw: u32, flags: Flags, known: ^Known) -
@@ -26,7 +26,7 @@ index 74ccc99..21a8d97 100644
 @@ -674 +674 @@ emit_pair :: proc(sb: ^strings.Builder, p: Pair, pc: u32, unit: Unit, slow: ^map
 -		if due {fmt.sbprintln(sb, "\t\t\tvu.vu_resolve(v)")}
 +		if due {fmt.sbprintln(sb, "\t\t\tvu_resolve(v)")}
-@@ -1010,2 +1010,44 @@ ps2_add :: #force_inline proc "contextless" (a, b: f32) -> f32 {
+@@ -1010,2 +1010,45 @@ ps2_add :: #force_inline proc "contextless" (a, b: f32) -> f32 {
 -vadd :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
 -	return {ps2_add(a.x, b.x), ps2_add(a.y, b.y), ps2_add(a.z, b.z), ps2_add(a.w, b.w)}
 +// Exact IEEE-754 bounds for PS2 f32 RTZ clamping: 2^-126 and FLT_MAX.
@@ -50,7 +50,8 @@ index 74ccc99..21a8d97 100644
 +	trunc := b &~ (#simd[4]u64)((u64(1) << 29) - 1)
 +	sign := b & (#simd[4]u64)(0x8000000000000000)
 +	out := simd.select(simd.lanes_lt(ad, VU_MIN_NORM_F64), sign, trunc)
-+	out = simd.select(simd.lanes_gt(ad, VU_MAX_NORM_F64), sign | transmute(#simd[4]u64)VU_MAX_NORM_F64, out)
++	// lanes_le is false for NaN too, which takes the signed maximum as in clamp4.
++	out = simd.select(simd.lanes_le(ad, VU_MAX_NORM_F64), out, sign | transmute(#simd[4]u64)VU_MAX_NORM_F64)
 +	return transmute([4]f32)cast(#simd[4]f32)transmute(#simd[4]f64)out
 +}
 +
@@ -73,19 +74,19 @@ index 74ccc99..21a8d97 100644
 +	mask := simd.select(simd.lanes_ge(d, (#simd[4]u32)(24)), (#simd[4]u32)(0x7fffffff), simd.shl((#simd[4]u32)(1), ds) - (#simd[4]u32)(1))
 +	small = small &~ mask
 +	return rtz_clamp_f32x4(cast(#simd[4]f64)transmute(#simd[4]f32)big + cast(#simd[4]f64)transmute(#simd[4]f32)small)
-@@ -1014,2 +1056,4 @@ vadd :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
+@@ -1014,2 +1057,4 @@ vadd :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
 -vmul :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
 -	return {ps2_mul(a.x, b.x), ps2_mul(a.y, b.y), ps2_mul(a.z, b.z), ps2_mul(a.w, b.w)}
 +// Inline the pending-work guard locally: under -use-separate-modules a call
 +// into ps2/vu's vu_resolve cannot be inlined.
 +vu_resolve :: #force_inline proc "contextless" (v: ^vu.Vu) {
 +	if v.pend != 0 {vu.vu_land(v, v.cycle)}
-@@ -1017,0 +1062,4 @@ vmul :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
+@@ -1017,0 +1063,4 @@ vmul :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {
 +vadd :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {return vadd_c(a, b)}
 +
 +vmul :: #force_inline proc "contextless" (a, b: [4]f32) -> [4]f32 {return vmul_u(a, b)}
 +
-@@ -1091,7 +1139,5 @@ mac4 :: #force_inline proc "contextless" (x: [4]f32, dest: u32) -> u32 #no_bound
+@@ -1091,7 +1140,5 @@ mac4 :: #force_inline proc "contextless" (x: [4]f32, dest: u32) -> u32 #no_bound
 -	mac: u32 = 0
 -	for k in 0 ..< 4 {
 -		u := transmute(u32)x[k]

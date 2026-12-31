@@ -10,7 +10,8 @@ queue and adding synchronization overhead (~3,925 starts per flight frame).
 References:
 - [Detailed performance audit and recommendations](docs/performance-audit.md)
 - [Repeatable profiling tool](tools/profile_game.py)
-- [Raw measurement summaries](.build/audit/results.json)
+- Raw measurement summaries: `.build/audit/results.json` on the PC that measured
+  them. Git ignores `.build`; the audit's tables hold the same baseline.
 
 ## Baseline summary (Radeon iGPU, `a91c6f9` / `a0d5f54`)
 
@@ -25,7 +26,7 @@ References:
 | Priority | State | Work | Concrete target & decision measure |
 |---|---|---|---|
 | 0 | Done | [Baseline and profiling tools](docs/performance-audit.md) | Separate CPU work, waits, and Vulkan queue time across identical scenes |
-| 1 | Done | VU1 microcode CPU optimization | Inlined `vu_resolve` guard locally (27,469 cross-module calls removed) + bit-exact fused SIMD `vmul_c`/`vmul_u`/`vadd_c` + SIMD `mac4`. Passed `MACROSS_VUCHECK=1` (0 mismatches). Flight VU1 **7.135 → 3.511 ms (−50.8%, 2.03×)**, median **10.81 → 6.48 ms (−40.1%)** in back-to-back RTX 1x A/B. On Radeon 1x, CPU is now faster than the GPU (flight fence wait `0.00 → 1.54 ms`) |
+| 1 | Done | VU1 microcode CPU optimization | Inlined `vu_resolve` guard locally (27,469 cross-module calls removed) + fused SIMD `vmul_c`/`vmul_u`/`vadd_c` + SIMD `mac4`, bit-exact since [the NaN fix](#2026-12-31--corrections-after-review). Passed `MACROSS_VUCHECK=1` (0 mismatches). Flight VU1 **7.135 → 3.511 ms (−50.8%, 2.03×)**, median **10.81 → 6.48 ms (−40.1%)** in back-to-back RTX 1x A/B. On Radeon 1x, CPU is now faster than the GPU (flight fence wait `0.00 → 1.54 ms`) |
 | 2 | Done | Vulkan fragment processing: inspect slow draws | Identified 9.31× overdraw (`group 37`), full-screen color+depth clear (`group 2`, `0.54–1.05 ms`), `ZMSK=1` redundant coherent Z loads, and `sample_tex` (`52.2%` of briefing draw time due to `PSMT4`/`PSMT8` swizzle+CLUT). Interlock removal was **slower** (`9.64 → 9.99 ms`) |
 | 2 | Done | Vulkan fragment processing: optimize `prim.frag` / `gpu.odin` | (a) Skip `load(fp)` on full-word opaque writes + `ZEXACT` read-only Z pass; (b) `hw_fill` color+depth constant-Z clears (`0.54 → 0.095 ms`); (c) single-layer paletted `hw_dec` (`PSMT4`/`PSMT8`, `≤ 256×256`, `hw.gpu_pages` + `clut_pure`); (d) `SIMPLE_DEC` specialized pipeline `hw.prim_dec`. Cut Radeon `1x` GPU time **−20.4% to −26.5%** and `2x` GPU time **−24.7% to −30.3%** (carrier `2x`: `22.79 → 17.07 ms`, flight `2x`: `28.67 → 19.99 ms`). Pixel-exact across `gs_hw` on Radeon and RTX (3 internal count assertions to inspect) |
 | 3 | Done | IOP interpretation (`learned-iop`) | Compiled all 250/250 IOP runs (`0 large, 0 smc, 0 skipped`, 627 KB blob) via `r3000.learned_blob(..., exact = false)`. Cut IOP time **6.6–11.5×** (`0.83–0.98 → 0.085–0.139 ms`, `interp_insns: 762M → 0`) with identical `cycles`/`idle_cycles`/`shown`/`lit`. Needs windowed audio/disc/save playthrough before shipping |
@@ -91,8 +92,9 @@ References:
 
 - Microbenchmark (`scratch/vu_bench.odin`, 2,025 edge pairs + 1,000,000 fuzzed
   vectors incl. signed zeros, min/max normals, overflow, underflow, exponent
-  gaps, cancellation, MADD/MSUB) confirmed bit-exact equality against scalar
-  helpers:
+  gaps, cancellation, MADD/MSUB) found no difference from the scalar helpers.
+  The inputs listed hold no NaN, where the first version did differ
+  ([corrections](#2026-12-31--corrections-after-review)):
   - Fused SIMD `vmul_c` (eliminates separate `clamp4`): 123.90 → 80.38 ms (−35%)
   - Fused SIMD `vadd_c` (eliminates separate `clamp4`): 266.91 → 192.31 ms (−28%)
   - SIMD `mac4` (`extract_msbs` + lane reverse shuffle): 68.03 → 29.10 ms (−57%)
@@ -194,3 +196,75 @@ References:
   - Validate on slower CPUs, Intel integrated GPUs, windowed linear/FSR output, live audio, saves, and additional missions.
   - At `2x` on the tested 2-CU Radeon iGPU, flight still sits at `19.99 ms` GPU time (~16.6% above 16.68 ms, down from 42%) and briefing at `29.15 ms` (~42.8% above, down from 57%), so keep default internal resolution at `1x`.
 
+### 2026-12-31 — Corrections after review
+
+A review of `0008` and `0009` before merging found three results that differed
+from the renderer and VU code they replaced, and one slowdown. The checks above
+had missed all four: none shows in the pictures or the VU check of the first
+mission, `gs_hw` had no test for the three in `0009`, and the VU tests were not
+run. All are fixed in the patches.
+
+- **VU NaN clamp (`0008`)**: `rtz_clamp_f32x4` stored a NaN as it was, where
+  `clamp4` gave the largest finite value of its sign. The framework's `vu_macro`
+  failed 1,238 trials and `vu_micro` 18. Both now report 0 failing, and
+  [testing](docs/testing.md#vu-tests) lists them.
+- **Snapshot order (`0009`, any scale)**: the split at a change between
+  `hw.prim_dec` and `hw.prim` forgot which `hw.snap` pages the current draw
+  reads, so a later upload could overwrite them first. `hw_draw` now records
+  them after its splits (`snap_pend`). Test: `snap hoist decoded` in `gs_hw`.
+- **Copied textures (`0009`, `2x` and up)**: `hw_copy` did not carry
+  `hw.gpu_pages` to its destination, so a texture copied from a drawn picture
+  was decoded at `1x` detail. Test: `copied layers` in `gs_hw`.
+- **Palette decodes (`0009`)**: an upload beside a loaded CLUT, on its page but
+  not over it, made every state change decode the texture again (64 barriers in
+  32 draws, now 0). Test: `clut beside` in `gs_hw`.
+
+Each new `gs_hw` test fails with its fix taken out. Checked with the fixes in:
+
+- `gs_hw` at scales `1, 2, 3` (with and without `gst`) and `gs_overlay` pass on
+  the Radeon and the RTX 5070.
+- `MACROSS_VUCHECK=1` over 6,602 vblanks: 0 mismatches.
+- 44 pictures along the route (every 150 frames) at `1x` and at `2x` on the RTX
+  are byte-identical to the build without `0008` and `0009`.
+- Speed on the Radeon is unchanged by the fixes: flight GPU time `6.79 → 6.79 ms`
+  at `1x` (two runs each) and `20.00 → 19.83 ms` at `2x` (one run each), flight
+  VU1 `3.53 → 3.51 ms` at `1x`. RTX runs of one build differed by up to 2.9 ms in
+  median flight frame time, too much to compare.
+
+#### Clearing `hw.gpu_pages`
+
+At `2x` and up `hw_dec` decodes every sample layer of a texture on a page in
+`hw.gpu_pages`, and pages never left that set. It cannot simply be emptied at a
+mission's end: a page still holding a drawn picture would lose its detail, as
+the copied textures above did. `0009` now takes a page out when every word of it
+is written alike in every layer: by an upload of the whole page (`upload_alike`,
+not the formats that leave some bits of a word), by `hw_fill`, or by loading a
+state file. GS snapshots keep the set with the layers they save. A decoded copy
+whose pages left the set is decoded again as one layer.
+
+Measured at `2x` with counters added to both builds (not in the patch):
+
+| Route | Decodes | Of more than one layer, never cleared | With clearing |
+|---|---:|---:|---:|
+| First mission, then four times quit and entered again (25,000 vblanks) | 715,989 | 0 | 0 |
+| Opening movie and title (9,000) | 6,767 | 0 | 0 |
+| Tutorial (9,000) | 129,701 | 0 | 0 |
+
+So it saves nothing on these routes. Up to 420 of the 512 pages stay marked, but
+they are the two `640x448` frame buffers and the depth buffer, and no texture the
+game decodes there lies on them. Stages after the first were not reached. The
+clearing guards against the cost if another scene puts textures on drawn pages.
+Flight GPU time on the Radeon at `2x` stays the same (`19.72 → 19.74 ms`, two runs
+each). The checks listed above were repeated with the clearing in and still pass.
+
+Tests in `gs_hw`: `alike layers`, and after each case of the last round that
+pages out of the set are the same in every layer. Six broken versions (no
+clearing, part of a page, PSMCT24, a buffer that starts inside a page, no set in
+snapshots, no decode as one layer) each fail. The same check in the game, every
+97 vblanks of the three routes, found no page wrongly out of the set.
+
+Still open:
+
+- Each change between a decoded and an undecoded texture now ends the pass (63
+  barriers for 32 pairs in a synthetic test, 0 before `0009`). Measure a scene
+  heavy in HUD or effects.
