@@ -18,6 +18,13 @@ This file is the archive for finished tasks. Active work belongs in
 - [x] Added what this needs to the framework, as patch `0006`: a picture drawn
   over the game's in both renderers, holding the game, and new output settings
   while it runs.
+- [x] Offered that patch upstream as four separate pull requests:
+  [#18](https://github.com/plaught-armor/ps-recomp/pull/18) (sharpness and
+  output scaling), [#19](https://github.com/plaught-armor/ps-recomp/pull/19)
+  (the picture drawn over the game's),
+  [#20](https://github.com/plaught-armor/ps-recomp/pull/20) (holding the game)
+  and [#21](https://github.com/plaught-armor/ps-recomp/pull/21) (internal
+  resolution).
 - [x] Compared runs that change resolution on the way (1x to 2x, 8x, 3x and
   back) with runs started at each one. Every picture matched except the first
   after a change.
