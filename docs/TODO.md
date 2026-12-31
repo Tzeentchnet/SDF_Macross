@@ -1,57 +1,139 @@
 # Remaining work
 
-Completed milestones are recorded in
-[completed-work.md](completed-work.md). This file intentionally
-contains only unfinished work.
+This file lists only unfinished work, most important first. Finished work is in
+[completed-work.md](completed-work.md), and the known problems behind these
+tasks are in [recomp-issues.md](recomp-issues.md).
 
-## Runtime compatibility
+The current focus is **better graphics** and **ease of use**: a settings menu
+in the game, better use of FSR 1, and staying close to the upstream framework.
 
-- [ ] Play through every route and mission while recording deterministic
-  checkpoints, crashes, rendering errors, and timing-sensitive behavior.
-- [ ] Identify and implement or correctly route SIF server `0x80000100`,
-  function `20`.
-- [ ] Verify the statically extracted VU1 programs (`tools/vu1_static.py`)
-  with compiled-versus-interpreted comparison on every route, mission, and
-  effect, and confirm that miss capture adds nothing there. The scripted
-  first- and second-mission routes' captured programs are all included.
-- [ ] Reduce interpreted IOP execution by identifying hot modules and selecting
-  a safe recompilation or HLE strategy for each.
-- [ ] Validate controller mapping, analog input, vibration, memory-card
-  creation/load/save, audio mixing, ADX streaming, and SFD playback beyond
-  the now full-speed tested opening movie.
-- [ ] Test Vulkan behavior on AMD and Intel hardware and on more than one
-  driver version.
-- [ ] Profile remaining missions and effects for Vulkan GS hazards. The
-  scripted first-mission route sustains 59.94 Hz after correcting false
-  texture-page overlap. Revalidate the second-mission transformation route
-  now that direct upload batching is restricted to the Sofdec scratch texture;
-  frame generation is not a substitute for real full-speed frames.
-- [ ] Validate FSR 1 across AMD and Intel hardware, fullscreen, window
-  resizing, ultrawide letterboxing, and representative 1x/2x scenes.
-- [ ] Check the 16:9 mode (`ASPECT=16:9`) beyond the scripted first-mission
-  route: movies, later missions, Battroid/GERWALK views, and every menu.
-  Consider patching the 2D layer (menus, HUD panels, portraits) to draw at
-  3/4 width, and the title screen's backdrop, which the game moves right by
-  80 pixels in 16:9 and leaves a black strip at the left edge. See
-  [Widescreen](engine.md#widescreen).
-- [ ] Evaluate pitch-preserving time stretch if lower-pitched adaptive audio
-  during unavoidable slow rendering is not acceptable.
-- [ ] Revisit temporal upscaling or frame interpolation only after the
-  renderer can provide stable motion vectors, conventional depth, temporal
-  jitter/history, reactive masks, UI separation, and correct latency/pacing;
-  review DLSS/Streamline redistribution compatibility before using it.
-- [ ] Add long-running soak tests beyond the current 600-frame boot check.
+## 1. In-game settings menu
 
-## Recompiler and build
+Every option is now chosen before the game starts. Only fullscreen (F11) can be
+changed while playing.
 
-- [ ] Package the project-created multilingual translation CSV and runtime
-  translation functions while excluding the ISO, extracted files, generated
-  code derived from the executable, raw publisher export, Japanese source
-  column, optional third-party imports, and publisher-derived rendered assets.
-- [ ] Recheck upstream maintenance before each dependency update and record the
-  new commit/date/license evidence before changing the lock file.
+- [ ] **Draw over the game's picture (framework).** The Vulkan renderer copies
+  its picture straight to the window, and nothing can be drawn on top. The
+  framework's own touch controls have the same gap. Add a hook that lets a port
+  supply a picture with transparency, for both renderers, and offer it
+  upstream.
+- [ ] **Change output settings while running (framework).** The upscaler and
+  the picture's shape are read once at the start and are private to the
+  renderer. Add calls to change them, and offer them upstream.
+- [ ] **Open, close and pause (port).** Open the menu with a key and with a
+  controller combination that the game does not use. Hold the game and its
+  sound while it is open. Buttons held when it closes must not reach the game.
+- [ ] **One list of settings for both menus.** Take the rows, values and help
+  texts out of [`launcher.odin`](../port/src/launcher.odin), so that the
+  options window and the in-game menu cannot drift apart. Keep the way settings
+  are saved now, for RecompLauncher too.
+- [ ] **Show what needs a restart.**
 
-## Blender importer and asset formats
+  | When it applies | Settings |
+  |---|---|
+  | At once | Fullscreen, upscaler, sharpness, sound delay, keyboard keys |
+  | At the next start | Renderer, internal resolution, text language, English system messages, 16:9 |
+  | To be checked | Radio subtitles |
+
+  Internal resolution sets the size of the renderer's memory, and the game
+  reads its 16:9 flag while it starts, so neither can simply be switched.
+- [ ] Add **Quit game** to the menu. In fullscreen there is no visible way out.
+- [ ] Test the menu's logic without a window, and compare the drawn menu with a
+  saved picture in both renderers.
+
+## 2. Graphics and FSR
+
+The measurements are in
+[Picture quality](recomp-issues.md#picture-quality-and-fsr-1).
+
+- [ ] **Choose the internal resolution automatically.** The shipped default, 1x
+  with FSR 1, asks FSR for far more enlargement than AMD recommends. Pick a
+  resolution from the window's size that keeps FSR within 2x a side, and stay
+  at 1x on graphics chips that cannot hold full speed above it. Update the
+  render presets to match.
+- [ ] **Average the pixels when the window is smaller than the picture.** The
+  linear filter skips pixels, so on a 1080p screen 8x gains little over 4x.
+  Offer this upstream.
+- [ ] **Add a sharpness setting for FSR.** It is fixed at 0.2. Offer this
+  upstream.
+- [ ] Try smoothing edges before FSR at 1x and 2x. The renderer has no
+  antialiasing, and FSR sharpens the jagged edges it is given.
+- [ ] Check FSR in a real window on NVIDIA and AMD: fullscreen, resizing, 16:9
+  and an ultrawide screen. So far only the shader itself has been compared on
+  both.
+- [ ] Add an automatic test of the FSR pass. Screenshots are taken before it,
+  so no test covers what it draws.
+- [ ] **Fix the 16:9 menus and HUD.** They are stretched by a third. Draw the 2D
+  layer at 3/4 width, and fix the title screen, whose backdrop leaves a black
+  strip 80 pixels wide at the left. See [Widescreen](engine.md#widescreen).
+- [ ] Check 16:9 beyond the first mission: movies, later missions, Battroid and
+  GERWALK views, and every menu.
+- [ ] Let the player choose the graphics card. The framework takes the first one
+  that Vulkan lists, which on a laptop could be the slower one.
+- [ ] Test on Intel graphics, and on more than one driver version.
+- [ ] Look for slow scenes in the remaining missions, and repeat the
+  second-mission transformation route.
+- [ ] Leave FSR 2 and 3, DLSS and frame generation until the renderer can supply
+  motion vectors, depth and a separate 2D layer. See
+  [the limits](engine.md#fsr-1-and-temporal-upscaling-limits).
+
+## 3. Other usability work
+
+- [ ] Let the player change keyboard keys and controller buttons. The framework
+  already has the parts for keyboard keys (`core/rebind.odin`).
+- [ ] Test controllers: mapping, sticks, triggers and vibration on real pads.
+- [ ] Test memory cards: create, load, save, and every error message.
+- [ ] Consider keeping the sound's pitch when the game runs slowly. It now plays
+  slower and lower.
+
+## 4. Upstream framework
+
+The port uses the newest commit of `ps-recomp`'s `main` branch, checked on
+2026-12-30.
+
+- [ ] Follow up on the three pull requests filed on 2026-12-30. When one is in
+  `main`, move the pin and drop our patch.
+
+  | Pull request | Our patch |
+  |---|---|
+  | [#15](https://github.com/plaught-armor/ps-recomp/pull/15) list function entries discovery misses | `0002-r5900-listed-entries.patch` |
+  | [#16](https://github.com/plaught-armor/ps-recomp/pull/16) a widescreen TV setting | `0003-widescreen-aspect.patch` |
+  | [#17](https://github.com/plaught-armor/ps-recomp/pull/17) let a port choose the window's size | `0005-window-size-hook.patch` |
+
+- [ ] Move the pin when upstream's `claude/one-version` branch reaches `main`. A
+  trial build on it already works; see
+  [Upstream](recomp-issues.md#upstream-framework).
+- [ ] Make the movie patch (`0001`) general enough to offer. It is tied to the
+  one texture address that this game's movies use.
+- [ ] Offer the timing patch (`0004`) once that branch is in `main`, which
+  changes the same code.
+
+## 5. Compatibility
+
+- [ ] Play every route and mission to its end, and note crashes, wrong pictures
+  and timing faults.
+- [ ] Compare compiled with interpreted VU1 programs on every mission and
+  effect, and confirm that play records no new ones.
+- [ ] Compile the game's I/O modules (IOP). The framework can record and compile
+  that code, and the port already loads the result, but setup and
+  `SDF_Macross.exe` never make it.
+- [ ] Check sound mixing, streamed music and voices, and every movie. Only the
+  opening movie has been measured.
+- [ ] Add runs of an hour or more to the 600-frame start-up test.
+
+## 6. Translation
+
+More translation work is on hold for now.
+
+- [ ] Have fluent speakers review all nine languages. The Chinese story and
+  briefings need it most.
+- [ ] Review the nine entries that were left untranslated on purpose, and keep
+  save names compatible.
+- [ ] Add tools for the remaining art with Japanese text: unit descriptions,
+  free-battle notes, records and logos.
+- [ ] Find out what subtitle attributes `2` and `3` do.
+
+## 7. Blender importer and asset formats
 
 - [ ] Decode every field in the 176-byte `GFX2OBJ` node record and establish
   parent/child, mesh, material, visibility, and transform semantics.
@@ -74,14 +156,3 @@ contains only unfinished work.
   and export a known model with correct hierarchy and textures.
 - [ ] Add golden metadata tests using synthetic fixtures; never commit extracted
   game assets as test fixtures.
-
-## Translation
-
-- [ ] Have a fluent Japanese-speaking translator review the machine-produced
-  story translation.
-- [ ] Audit the nine intentionally untranslated entries and preserve save-name
-  compatibility where required.
-- [ ] Translate texture-based title cards, logos, and menu art through a
-  separate, legally clean art pipeline.
-- [ ] Test all subtitle attributes and determine the behavior of record
-  attributes `2` and `3`.

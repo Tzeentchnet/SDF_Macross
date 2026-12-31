@@ -12,7 +12,8 @@ The selected framework had to:
 
 The selection was performed on **2026-11-16**, so the maintenance cutoff was
 2026-10-16. Upstream maintenance was rechecked on **2026-12-26** before the
-current pin was adopted.
+current pin was adopted, and again on **2026-12-30**, when the pin was still the
+newest commit on `main`.
 
 ## Selected framework: `ps-recomp`
 
@@ -21,7 +22,7 @@ current pin was adopted.
 | Repository | <https://github.com/plaught-armor/ps-recomp> |
 | Pinned commit | `25954f99e2bf269eb93d27f41fa52509b5836e35` |
 | Commit date | 2026-12-18 23:40:44 UTC |
-| Age at latest verification | Eight days |
+| Age at latest verification | Twelve days |
 | License | GPL-3.0 |
 | Implementation language | Odin |
 | Guest architectures | PS1 R3000A and PS2 R5900 |
@@ -85,7 +86,9 @@ viable bases.
 ## Pinning and update policy
 
 The project intentionally pins a commit rather than following a moving branch.
-Setup performs a detached checkout and verifies the resulting `HEAD`.
+Setup performs a detached checkout and verifies the resulting `HEAD`. The pin
+stays on upstream's `main`: work on its other branches is unfinished and may be
+rewritten.
 
 The Odin compiler is also pinned because the framework requires a specific
 development release:
@@ -101,10 +104,13 @@ Before updating either pin:
 1. verify the upstream commit date still meets the project's maintenance
    policy;
 2. read upstream migration notes;
-3. rebuild the recompiler and port from a clean ignored output tree;
-4. rerun the original and translated 600-frame checks;
-5. compare generated function/package counts and runtime diagnostics; and
-6. update the lock file and completed-work record together.
+3. carry the local patches over with `git rebase` or `git cherry-pick` from the
+   old pin, never by applying the patch files to the new one
+   ([why](recomp-issues.md#upstream-framework));
+4. rebuild the recompiler and port from a clean ignored output tree;
+5. rerun the original and translated 600-frame checks;
+6. compare generated function/package counts and runtime diagnostics; and
+7. update the lock file and completed-work record together.
 
 ## License consequence
 

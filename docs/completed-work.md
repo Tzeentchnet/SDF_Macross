@@ -3,6 +3,32 @@
 This file is the archive for finished tasks. Active work belongs in
 [`TODO.md`](TODO.md).
 
+## 2026-12-30 - Upstream check, pull requests and FSR measurements
+
+- [x] Confirmed that the pinned `ps-recomp` commit is still the newest on
+  `main`.
+- [x] Built the port on upstream's unmerged `claude/one-version` branch
+  (`e4b99df`) as a trial. It generates the same 8,672 functions, and 15 pictures
+  from the logos to the first mission match the current build's exactly at the
+  same speed. The pin stays on `main`.
+- [x] Offered three of the five local patches upstream, with tests or
+  documentation:
+  [#15](https://github.com/plaught-armor/ps-recomp/pull/15) (listed function
+  entries), [#16](https://github.com/plaught-armor/ps-recomp/pull/16) (16:9) and
+  [#17](https://github.com/plaught-armor/ps-recomp/pull/17) (window size).
+- [x] Ran the scripted route on integrated AMD graphics: full speed at 1x, and
+  nearly the same pictures as on NVIDIA.
+- [x] Compared FSR 1 with linear scaling at 1x to 8x on both cards. See
+  [Picture quality](recomp-issues.md#picture-quality-and-fsr-1).
+- [x] Closed the open question about SIF server `0x80000100`, function `20`. It
+  is the controller library's `SetWarningLevel`, which the framework has
+  handled since our pull request #3, and it no longer appears in the log.
+- [x] Confirmed that `0x002f3118` and `0x00321620` no longer run interpreted.
+- [x] Rewrote [recomp-issues.md](recomp-issues.md) and [TODO.md](TODO.md) around
+  graphics, FSR and an in-game settings menu, and dropped tasks that were done:
+  the multilingual text ships with every release, and title cards, the main
+  menu, stage select, memory card screens and prompts have translation tools.
+
 ## 2026-12-26 - Upstream framework refresh
 
 - [x] Advanced `ps-recomp` by 437 upstream commits to
