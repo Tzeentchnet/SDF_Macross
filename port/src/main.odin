@@ -2,6 +2,8 @@
 // setup.ps1 generated into port/src/rec, plus this port's own layer:
 //
 //   launcher.odin  options window before the game (skip with --play)
+//   menu.odin      the same options in a menu over the running game
+//   options.odin   what both of them list; ui.odin draws it
 //   config.odin    the player's options in <data>/settings.tsv
 //   loc.odin       text from a localization mod's CSV, and subtitles
 //   display.odin   the window's size and sharpness, fullscreen and F11
@@ -37,6 +39,7 @@ run: struct {
 	dirs:   [dynamic]string,
 	image:  string,
 	export: string,
+	live:   bool, // the menu can switch subtitles in the running game
 }
 
 @(private = "file")
@@ -230,6 +233,7 @@ main :: proc() {
 		}
 	}
 	display_init(run.cfg.fullscreen)
+	if run.export == "" && !compat {menu_init(l, run.cfg)}
 	run.image = l.image
 
 	// ps2.boot returns only on a failure.
@@ -243,7 +247,7 @@ main :: proc() {
 			setup = setup,
 			hooks = hooks,
 			vblank = vblank,
-			quit = run.export == "" ? runlog_quit : nil,
+			quit = run.export == "" ? quit : nil,
 		},
 	)
 	os.exit(1)
@@ -252,7 +256,14 @@ main :: proc() {
 // Run at each vblank, on the thread that owns the window.
 vblank :: proc() {
 	display_vblank()
+	menu_vblank()
 	if run.export == "" {runlog_vblank()}
+}
+
+// As the game quits, from its window or from the menu.
+quit :: proc() {
+	menu_quit()
+	runlog_quit()
 }
 
 // Before the window opens and before the game reads the disc: the mods'
@@ -260,6 +271,10 @@ vblank :: proc() {
 setup :: proc() -> bool {
 	if len(run.tables) > 0 || len(run.dirs) > 0 || run.cfg.subtitles || run.export != "" {
 		if !loc_verify_revision() {return false}
+		run.live = run.export == ""
+	} else if core.env("COMPAT") != "1" {
+		// Nothing asks for the text hooks: only the menu's subtitles would.
+		run.live = loc_verify_revision(quiet = true)
 	}
 	if run.export == "" && !overlay_install(run.image, run.dirs[:]) {return false}
 	return true
@@ -274,5 +289,5 @@ hooks :: proc() -> bool {
 	}
 	rec.register_all()
 	subtitles := run.cfg.subtitles && run.export == ""
-	return loc_install(run.tables[:], run.fonts[:], subtitles, run.export)
+	return loc_install(run.tables[:], run.fonts[:], subtitles, run.export, run.live)
 }

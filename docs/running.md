@@ -4,7 +4,8 @@
 
 `port\macross-recomp.exe` opens an options window before the game. In
 RecompLauncher the same options are in the game's settings, and the window does
-not open.
+not open. While you play, [the menu in the game](#the-menu-in-the-game) lists
+them too.
 
 | Option | What it does |
 |---|---|
@@ -15,9 +16,10 @@ not open.
 | Render preset | `Performance` is 1x with FSR 1, `Balanced` is 2x with FSR 1, and `Quality` is 3x with linear output. Other combinations appear as `Custom` |
 | Internal resolution | 1x (640x448) through 8x, with Vulkan |
 | Output upscaler | FSR 1 (spatial, EASU + RCAS) suits lower internal resolutions. It runs only when the window is larger than the internal picture; downscaling is always linear |
+| FSR 1 sharpness | How far FSR 1 sharpens the picture it enlarges, from 0% to 100%. The default is 90%. Linear output is never sharpened |
 | Aspect ratio | 4:3 is the default. 16:9 tells the game its TV is widescreen, which switches on the game's own 16:9 mode: the 3D view widens. The game does not adapt its 2D menus and most HUD panels, so those appear stretched |
-| Display | Windowed or fullscreen. F11 switches while playing |
-| Show this launcher | Whether the options window opens at every start |
+| Display | Windowed or fullscreen. F11 also switches while playing, for that run only |
+| Show the options window | Whether the options window opens at every start |
 
 The game's windows open larger on a scaled display, as far as they fit, and
 always draw at the monitor's own resolution. Changed options are saved in the
@@ -29,6 +31,46 @@ Measured performance, the Vulkan speckle fix, adaptive-audio behavior, and why
 FSR 3, DLSS, and frame generation are not yet viable are documented in
 [Rendering and presentation](engine.md#rendering-and-presentation).
 
+## The menu in the game
+
+Any of these opens it while you play:
+
+- **Escape** on the keyboard
+- **Start** and **Select** held together on a controller. Press Start first:
+  the game uses Select alone to switch weapons
+- the touchpad button of a PlayStation controller
+
+![The menu over the game's title screen, with a star at the aspect ratio](images/ui/game-menu.png)
+
+The game and its sound stop while the menu is open and go on where they were.
+Buttons you still hold as it closes reach the game only when you press them
+again.
+
+| In the menu | Keyboard | Controller |
+|---|---|---|
+| Choose an option | Up and down arrows | D-pad or left stick |
+| Change it | Left and right arrows, Enter | D-pad, A (Cross) |
+| Look at the picture without the page | Hold Tab | Hold Y (Triangle) |
+| Go back to the game | Escape | B (Circle), Start |
+
+The mouse works too. **Quit game** asks for a second press, because anything not
+saved to the game's memory card is lost.
+
+Not every option can change in a running game. A star marks those that wait for
+the next start:
+
+| When it changes | Options |
+|---|---|
+| At once | Output upscaler, FSR 1 sharpness, display, radio subtitles (from the next line on) |
+| When you go back to the game | Internal resolution, render preset |
+| The next time you start the game | Text language, English system messages, renderer, aspect ratio |
+
+With the software renderer, the resolution, upscaler and sharpness also wait for
+the next start.
+
+If the graphics card has too little memory for a resolution, the menu says so
+and the game stays at the one it had.
+
 ## The game's command line
 
 ```powershell
@@ -38,9 +80,9 @@ FSR 3, DLSS, and frame generation are not yet viable are documented in
 
 For one run, `--game <image>` plays a disc image other than the one setup
 recorded, and `--set NAME=VALUE` overrides one saved option (`SW`, `SCALE`,
-`UPSCALER`, `ASPECT`, `LOC`, `LANG`, `SYSTEM_EN`, `SUBTITLES`, `FULLSCREEN` or
-`LAUNCHER`) the way its `MACROSS_` environment variable would. Neither changes
-the saved options:
+`UPSCALER`, `SHARPNESS`, `ASPECT`, `LOC`, `LANG`, `SYSTEM_EN`, `SUBTITLES`,
+`FULLSCREEN` or `LAUNCHER`) the way its `MACROSS_` environment variable would.
+Neither changes the saved options:
 
 ```powershell
 .\port\macross-recomp.exe --play --set SCALE=2 --set FULLSCREEN=1
@@ -110,9 +152,9 @@ release zip. The player picks their disc image, the launcher checks it and runs
 
 Its settings page edits `<data>\settings.json`. When that file exists the game
 reads and saves its options there (as `software`, `scale`, `upscaler`,
-`aspect`, `loc`, `lang`, `system_english`, `subtitles`, `fullscreen` and
-`launcher`) instead of `settings.tsv`. In the launcher's Big Picture mode the
-game starts fullscreen.
+`sharpness`, `aspect`, `loc`, `lang`, `system_english`, `subtitles`,
+`fullscreen` and `launcher`) instead of `settings.tsv`. In the launcher's Big
+Picture mode the game starts fullscreen.
 
 ## Logs
 
@@ -129,7 +171,7 @@ Besides what the runtime prints, it has:
 | `settings:` | Every option and where its value comes from, and any other `MACROSS_*` variables set |
 | `graphics:` | The graphics device and driver in use, V-Sync and the frame limiter |
 | `display:` | The window, the monitor's resolution and refresh rate, and its display scaling |
-| `setting changed:` | Options changed in the options window, and F11 while playing |
+| `setting changed:` | Options changed in the options window or in the game's menu, and F11 while playing |
 | `slow frame:` | Each frame over 100 ms (up to ten a minute): what took the time, and what else happened, such as the window being moved |
 | `perf:` | Frame times each minute and for the whole run at exit. `work` is a frame without the wait that keeps the game at 59.94 fps |
 

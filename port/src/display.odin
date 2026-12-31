@@ -1,7 +1,7 @@
 // Window handling the runtime leaves to ports: a sharp picture and a window
 // of the right size on a scaled display, starting in borderless fullscreen,
-// and F11 to toggle it while playing. (Alt+Enter is not used: Return is the
-// keyboard's Start button.)
+// and F11 to toggle it while playing, as the game's menu can (menu.odin).
+// (Alt+Enter is not used: Return is the keyboard's Start button.)
 package main
 
 import "core:fmt"
@@ -86,6 +86,25 @@ display_set :: proc(on: bool) -> bool {
 	return true
 }
 
+display_fullscreen :: proc() -> bool {
+	return display.fullscreen
+}
+
+// Switch while playing; false when SDL cannot.
+display_switch :: proc(on: bool) -> bool {
+	if !display_set(on) {return false}
+	display.fullscreen, display.applied = on, true
+	return true
+}
+
+// F11: switch for this run, without saving it.
+display_f11 :: proc() {
+	if !display_switch(!display.fullscreen) {return}
+	fmt.eprintfln("setting changed: fullscreen %s (F11, for this run) at %s",
+		display.fullscreen ? "off -> on" : "on -> off", runlog_clock())
+	log_display()
+}
+
 // Run at each vblank (ps2.Boot.vblank), on the thread that owns the window.
 display_vblank :: proc() {
 	if core.headless {return}
@@ -94,13 +113,6 @@ display_vblank :: proc() {
 	}
 	keys := sdl.GetKeyboardState(nil)
 	down := keys[sdl.Scancode.F11] != 0
-	if down && !display.held {
-		if display_set(!display.fullscreen) {
-			display.fullscreen = !display.fullscreen
-			fmt.eprintfln("setting changed: fullscreen %s (F11, for this run) at %s",
-				display.fullscreen ? "off -> on" : "on -> off", runlog_clock())
-			log_display()
-		}
-	}
+	if down && !display.held {display_f11()}
 	display.held = down
 }

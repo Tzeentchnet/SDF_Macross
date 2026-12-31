@@ -67,7 +67,6 @@ had no window, so they leave out the cost of FSR itself.
 
 - It runs only when the window is at least as large as the internal picture in
   both directions. Otherwise the picture is scaled with a linear filter.
-- Its sharpness is fixed at 0.2, and it cannot be switched while playing.
 - It works on the finished picture, so text and HUD are upscaled too. AMD
   advises drawing them afterwards.
 - It needs a window format of 8-bit RGBA or BGRA; others get linear scaling.
@@ -83,10 +82,12 @@ are stretched by a third, and the title screen has a black strip at the left.
 It has been checked only as far as the first mission. See
 [Widescreen](engine.md#widescreen).
 
-### No settings in the game
+### Resolution changes in a running game
 
-Options are chosen in a window before the game. The Vulkan renderer has no way
-to draw anything over the game's picture, which an in-game menu needs first.
+The menu can change the internal resolution without a restart. The picture on
+screen is then built from what the game's video memory held at 1x, so anything
+the game does not draw again keeps its old detail. In the compared scenes only
+the first frame after a change differed from a run started at that resolution.
 
 ## Runtime gaps
 

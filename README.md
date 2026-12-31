@@ -39,8 +39,9 @@ RecompLauncher also installs new versions. To do without it, see
 ## Playing
 
 Resolution, upscaling, 16:9, fullscreen and language are in the game's
-settings in RecompLauncher. F11 switches between window and fullscreen while
-you play. [Options](docs/running.md#options) explains each setting.
+settings in RecompLauncher. While you play, **Escape** opens the same settings
+over the game, and so do **Start** and **Select** held together on a controller.
+[Options](docs/running.md#options) explains each setting.
 
 Some starts take a few minutes: the game is built again after an update, or to
 speed up graphics code it met for the first time while you played.

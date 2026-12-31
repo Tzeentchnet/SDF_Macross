@@ -7,7 +7,7 @@
 //   settings:         each option and where its value comes from
 //   graphics:         the device drawing, its driver, V-Sync, the frame limiter
 //   display:          the window and the monitor it is on
-//   setting changed:  options window edits, and F11 while playing
+//   setting changed:  edits in the options window and in the game's menu, and F11
 //   slow frame:       a frame over SLOW_MS and what took the time
 //   perf:             frame times, each minute and for the whole run at exit
 //
@@ -397,6 +397,15 @@ runlog_vblank :: proc() {
 	if strings.builder_len(b) > 0 {fmt.eprint(strings.to_string(b))}
 }
 
+// The game was held for `held`, under its menu: no part of the time played, or
+// of any frame. Run before that vblank's runlog_vblank.
+runlog_resume :: proc(held: time.Duration) {
+	if !live.on {return}
+	live.start = time.tick_add(live.start, held)
+	live.last = sample()
+	sync.atomic_store(&live.notes, 0)
+}
+
 // Run as the game quits (ps2.Boot.quit).
 runlog_quit :: proc() {
 	b := strings.builder_make(context.temp_allocator)
@@ -482,6 +491,7 @@ config_value :: proc(c: Config, option: Config_Option) -> string {
 	case .Sw: return on(c.software)
 	case .Scale: return fmt.tprintf("%dx", c.scale)
 	case .Upscaler: return c.upscaler == .Fsr1 ? "fsr1" : "linear"
+	case .Sharpness: return fmt.tprintf("%d%%", c.sharpness)
 	case .Aspect: return aspect_name(c.aspect)
 	case .Loc: return c.loc == "" ? "none" : c.loc
 	case .Lang: return c.lang == "" ? "none" : c.lang

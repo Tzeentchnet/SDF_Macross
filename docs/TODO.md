@@ -4,42 +4,24 @@ This file lists only unfinished work, most important first. Finished work is in
 [completed-work.md](completed-work.md), and the known problems behind these
 tasks are in [recomp-issues.md](recomp-issues.md).
 
-The current focus is **better graphics** and **ease of use**: a settings menu
-in the game, better use of FSR 1, and staying close to the upstream framework.
+The current focus is **better graphics** and **ease of use**: better use of
+FSR 1, the rest of the settings menu, and staying close to the upstream
+framework.
 
 ## 1. In-game settings menu
 
-Every option is now chosen before the game starts. Only fullscreen (F11) can be
-changed while playing.
+[The menu](running.md#the-menu-in-the-game) works with both renderers. Left to
+do:
 
-- [ ] **Draw over the game's picture (framework).** The Vulkan renderer copies
-  its picture straight to the window, and nothing can be drawn on top. The
-  framework's own touch controls have the same gap. Add a hook that lets a port
-  supply a picture with transparency, for both renderers, and offer it
-  upstream.
-- [ ] **Change output settings while running (framework).** The upscaler and
-  the picture's shape are read once at the start and are private to the
-  renderer. Add calls to change them, and offer them upstream.
-- [ ] **Open, close and pause (port).** Open the menu with a key and with a
-  controller combination that the game does not use. Hold the game and its
-  sound while it is open. Buttons held when it closes must not reach the game.
-- [ ] **One list of settings for both menus.** Take the rows, values and help
-  texts out of [`launcher.odin`](../port/src/launcher.odin), so that the
-  options window and the in-game menu cannot drift apart. Keep the way settings
-  are saved now, for RecompLauncher too.
-- [ ] **Show what needs a restart.**
-
-  | When it applies | Settings |
-  |---|---|
-  | At once | Fullscreen, upscaler, sharpness, sound delay, keyboard keys |
-  | At the next start | Renderer, internal resolution, text language, English system messages, 16:9 |
-  | To be checked | Radio subtitles |
-
-  Internal resolution sets the size of the renderer's memory, and the game
-  reads its 16:9 flag while it starts, so neither can simply be switched.
-- [ ] Add **Quit game** to the menu. In fullscreen there is no visible way out.
-- [ ] Test the menu's logic without a window, and compare the drawn menu with a
-  saved picture in both renderers.
+- [ ] Try it with real controllers: Start with Select, the touchpad button, and
+  buttons still held as it closes. So far only a simulated one has been used.
+- [ ] Add the sound delay and the keyboard keys to it. Both can change at once.
+- [ ] Find a way to switch 16:9 and the text language without a restart. The
+  game reads its 16:9 flag while it starts, and its text as it loads each table.
+- [ ] Offer the framework's part upstream. Patch
+  `0006-overlay-hold-and-live-output.patch` holds four separate changes: a
+  picture drawn over the game's, holding the game, changing the output while it
+  runs, and a sharpness setting.
 
 ## 2. Graphics and FSR
 
@@ -54,8 +36,6 @@ The measurements are in
 - [ ] **Average the pixels when the window is smaller than the picture.** The
   linear filter skips pixels, so on a 1080p screen 8x gains little over 4x.
   Offer this upstream.
-- [ ] **Add a sharpness setting for FSR.** It is fixed at 0.2. Offer this
-  upstream.
 - [ ] Try smoothing edges before FSR at 1x and 2x. The renderer has no
   antialiasing, and FSR sharpens the jagged edges it is given.
 - [ ] Check FSR in a real window on NVIDIA and AMD: fullscreen, resizing, 16:9

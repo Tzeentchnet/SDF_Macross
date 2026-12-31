@@ -6,6 +6,7 @@
 //   SW         1 draws in software, else Vulkan          (runtime setting)
 //   SCALE      Vulkan internal resolution, 1..8          (runtime setting)
 //   UPSCALER   linear or fsr1                             (runtime setting)
+//   SHARPNESS  how far FSR 1 sharpens, 0..100             (runtime setting)
 //   ASPECT     4:3 or 16:9 (the game's widescreen)        (runtime setting)
 //   LOC        localization mod: a folder in localization/, "" for the disc's text
 //   LANG       the language column of that mod's strings.csv
@@ -52,6 +53,7 @@ Config :: struct {
 	software:       bool,
 	scale:          int,
 	upscaler:       Upscaler,
+	sharpness:      int,
 	aspect:         Aspect,
 	loc:            string,
 	lang:           string,
@@ -64,16 +66,18 @@ Config :: struct {
 }
 
 CONFIG_DEFAULT :: Config {
-	software = false,
-	scale    = 1,
-	upscaler = .Fsr1,
-	launcher = true,
+	software  = false,
+	scale     = 1,
+	upscaler  = .Fsr1,
+	sharpness = 90,
+	launcher  = true,
 }
 
 Config_Option :: enum {
 	Sw,
 	Scale,
 	Upscaler,
+	Sharpness,
 	Aspect,
 	Loc,
 	Lang,
@@ -87,6 +91,7 @@ CONFIG_NAMES :: [Config_Option]string {
 	.Sw        = "SW",
 	.Scale     = "SCALE",
 	.Upscaler  = "UPSCALER",
+	.Sharpness = "SHARPNESS",
 	.Aspect    = "ASPECT",
 	.Loc       = "LOC",
 	.Lang      = "LANG",
@@ -100,6 +105,7 @@ CONFIG_JSON_NAMES :: [Config_Option]string {
 	.Sw        = "software",
 	.Scale     = "scale",
 	.Upscaler  = "upscaler",
+	.Sharpness = "sharpness",
 	.Aspect    = "aspect",
 	.Loc       = "loc",
 	.Lang      = "lang",
@@ -109,7 +115,8 @@ CONFIG_JSON_NAMES :: [Config_Option]string {
 	.Launcher  = "launcher",
 }
 
-// Options whose JSON value is a boolean; Scale is an integer, the rest strings.
+// Options whose JSON value is a boolean; Scale and Sharpness are integers, the
+// rest strings.
 @(private = "file")
 CONFIG_JSON_BOOLS :: bit_set[Config_Option]{.Sw, .System_English, .Subtitles, .Fullscreen, .Launcher}
 
@@ -183,6 +190,7 @@ config_serialize_json :: proc(original: string, c: Config, allocator := context.
 		case .Sw: v = json.Boolean(c.software)
 		case .Scale: v = json.Integer(c.scale)
 		case .Upscaler: v = json.String(c.upscaler == .Fsr1 ? "fsr1" : "linear")
+		case .Sharpness: v = json.Integer(c.sharpness)
 		case .Aspect: v = json.String(aspect_name(c.aspect))
 		case .Loc: v = json.String(c.loc)
 		case .Lang: v = json.String(c.lang)
@@ -256,6 +264,9 @@ config_resolve :: proc(local, repository, global, environment: Config_Rows, head
 		case strings.equal_fold(values[.Upscaler], "fsr1"): c.upscaler = .Fsr1
 		}
 	}
+	if c.source[.Sharpness] != .Default {
+		if n, ok := strconv.parse_int(values[.Sharpness]); ok && n >= 0 && n <= 100 {c.sharpness = n}
+	}
 	if c.source[.Aspect] != .Default {
 		for a in Aspect {
 			if values[.Aspect] == aspect_name(a) {c.aspect = a}
@@ -320,6 +331,7 @@ config_serialize :: proc(original: string, c: Config, allocator := context.alloc
 		case .Sw: fmt.sbprintf(&sb, "SW\t%s\n", b01(c.software))
 		case .Scale: fmt.sbprintf(&sb, "SCALE\t%d\n", c.scale)
 		case .Upscaler: fmt.sbprintf(&sb, "UPSCALER\t%s\n", c.upscaler == .Fsr1 ? "fsr1" : "linear")
+		case .Sharpness: fmt.sbprintf(&sb, "SHARPNESS\t%d\n", c.sharpness)
 		case .Aspect: fmt.sbprintf(&sb, "ASPECT\t%s\n", aspect_name(c.aspect))
 		case .Loc: fmt.sbprintf(&sb, "LOC\t%s\n", c.loc)
 		case .Lang: fmt.sbprintf(&sb, "LANG\t%s\n", c.lang)
@@ -394,6 +406,7 @@ config_apply :: proc(l: Local, c: Config) -> bool {
 		if !set("SCALE", fmt.tprintf("%d", c.scale)) {return false}
 	}
 	if !set("UPSCALER", c.upscaler == .Fsr1 ? "fsr1" : "linear") {return false}
+	if !set("SHARPNESS", fmt.tprintf("%d", c.sharpness)) {return false}
 	if !set("ASPECT", aspect_name(c.aspect)) {return false}
 	return core.settings_apply(l.root)
 }

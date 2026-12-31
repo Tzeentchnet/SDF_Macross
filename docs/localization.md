@@ -76,7 +76,7 @@ the first value it finds:
 | `SUBTITLES` | `subtitles` | Radio subtitles |
 
 The rest are the options for the picture and the window: `SW`, `SCALE`,
-`UPSCALER`, `ASPECT`, `FULLSCREEN` and `LAUNCHER`.
+`UPSCALER`, `SHARPNESS`, `ASPECT`, `FULLSCREEN` and `LAUNCHER`.
 
 The options window saves only what the player changes, and leaves other rows
 of the file as they are. An option set for one run wins over what is saved.

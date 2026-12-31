@@ -3,6 +3,32 @@
 This file is the archive for finished tasks. Active work belongs in
 [`TODO.md`](TODO.md).
 
+## 2026-12-30 - In-game settings menu
+
+- [x] Added [a menu over the running game](running.md#the-menu-in-the-game),
+  opened with Escape, Start and Select together, or a PlayStation controller's
+  touchpad button. It holds the game and its sound between two frames, and time
+  spent in it does not count as time played.
+- [x] Made the options window and the menu share one list of options and one
+  page, so they cannot drift apart. Both save as before, for RecompLauncher too.
+- [x] Added a sharpness setting for FSR 1. The default, 90%, is what was fixed
+  before.
+- [x] Let the upscaler, sharpness, fullscreen, subtitles and internal resolution
+  change in a running game. The menu marks what waits for the next start.
+- [x] Added what this needs to the framework, as patch `0006`: a picture drawn
+  over the game's in both renderers, holding the game, and new output settings
+  while it runs.
+- [x] Compared runs that change resolution on the way (1x to 2x, 8x, 3x and
+  back) with runs started at each one. Every picture matched except the first
+  after a change.
+- [x] Fixed a fault that the new framework test found in the resolution change:
+  a texture decoded before it could be written over its neighbour's, or past the
+  end of its buffer.
+- [x] Passed the framework's Vulkan comparison at 1x to 3x, now with a change of
+  resolution, on NVIDIA and AMD, and the new test of the drawn-over picture.
+- [x] Added tests of the menu that need no window. See
+  [Port tests](testing.md#port-tests).
+
 ## 2026-12-30 - Upstream check, pull requests and FSR measurements
 
 - [x] Confirmed that the pinned `ps-recomp` commit is still the newest on
