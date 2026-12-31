@@ -492,8 +492,8 @@ t00.0068,001594,081081,1,522,,,"The search operator this time is Lt. Emma
 Granger. She asked for the assignment herself.","La operadora de búsqueda será la teniente Emma
 Granger. Ella misma pidió la misión.","A operadora de busca será a tenente Emma
 Granger. Ela mesma pediu a missão.","A operadora de busca será a Tenente
-Emma Granger, a seu próprio pedido.","这次由艾玛·格兰杰中尉担任搜索管制员. 是她本人要
-求的.","L'opératrice de recherche sera le lieutenant
+Emma Granger, a seu próprio pedido.","这次由艾玛·格兰杰中尉担任搜索管制员.
+是她本人要求的.","L'opératrice de recherche sera le lieutenant
 Emma Granger, à sa propre demande.","Suchoperatorin ist diesmal Lt. Emma Granger.
 Sie hat selbst darum gebeten.","A felderítő operátor ezúttal Emma Granger
 hadnagy. Ő maga kérte a feladatot.","Оператором пошуку цього разу буде лейтенант
@@ -6976,8 +6976,9 @@ de kerkastou Kamjin,
 dants.","Yack, deculture. Prehortou
 de kerkastou Kamjin, dants.","Yack, deculture. Prehortou
 de kerkastou Kamjin, dants.","Yack, deculture. Prehortou
-de kerkastou Kamjin, dants.","雅克,德卡尔查,普雷霍尔图·德·
-克尔卡斯托卡姆金,舞蹈.","Yack, deculture. Prehortou
+de kerkastou Kamjin, dants.","雅克,德卡尔查.
+普雷霍尔图·德·克尔卡斯托
+卡姆金,当兹.","Yack, deculture. Prehortou
 de kerkastou Kamjin, dants.","Yack, deculture. Prehortou
 de kerkastou Kamjin, dants.","Yack, deculture. Prehortou
 de kerkastou Kamjin, dants.","Як, Декальча, Прехольто де
@@ -14265,9 +14266,9 @@ momento","Zin Zem In Van, frota
 Adoclas, ao Macross. Daremos
 cobertura a partir de agora","Zin Zem In Van, da frota
 Adoclas, ao Macross:
-vamos dar-vos cobertura.","阿多克拉斯舰队金·泽姆·因·范
-呼叫马克罗斯. 从现在起由我们
-掩护","Zin Zem In Van, flotte
+vamos dar-vos cobertura.","金·泽姆·因·范,
+阿多克拉斯舰队呼叫马克罗斯.
+从现在起由我们掩护贵舰.","Zin Zem In Van, flotte
 Adoclas, au Macross. Nous
 vous couvrons dès cet
 instant","Zin Zem In Van,
@@ -16886,8 +16887,8 @@ de ton choix. Donne-toi à fond !","Garantieren kann ich nichts, aber ich merke 
 deinen Wunsch. Streng dich an!","Nem garantálom, hogy teljesül, de észben tartom
 a kívánságodat. Tégy ki magadért!","Не гарантую, що так і буде, але я врахую твоє
 бажання. Старайся як слід!",UNREVIEWED MACHINE TRANSLATION
-t02.0015,0178e0,081033,1,2214,,,All right. You're some use now.,Muy bien. Ya sirve para algo.,"Muito bem. Agora você já serve para alguma
-coisa.",Muito bem. Já serves para alguma coisa.,很好. 你现在总算派得上用场了.,Bien. Vous voilà enfin utile.,Gut. Jetzt sind Sie zu etwas zu gebrauchen.,Jól van. Most már hasznát vesszük.,Гаразд. Тепер з вас є користь.,UNREVIEWED MACHINE TRANSLATION
+t02.0015,0178e0,081033,1,2214,,,All right. You're some use now.,Muy bien. Ya sirves para algo.,"Muito bem. Agora você já serve para alguma
+coisa.",Muito bem. Já serves para alguma coisa.,很好. 你现在总算派得上用场了.,Bien. Te voilà enfin utile.,Gut. Jetzt bist du zu etwas zu gebrauchen.,Jól van. Most már hasznodat vesszük.,Гаразд. Тепер з тебе є користь.,UNREVIEWED MACHINE TRANSLATION
 t02.0016,017910,081033,1,2215,,,"Still a rookie, but I'll drill it
 into you from here.","Aún eres un novato, pero desde ahora te lo voy
 a enseñar a fondo.","Ainda é um novato, mas daqui em diante vou te
@@ -16897,11 +16898,10 @@ t'entraîner à la dure.","Noch bist du ein Neuling, aber ab jetzt bringe
 ich es dir gründlich bei.","Még újonc vagy, de mostantól alaposan
 megtanítalak.","Ти ще новачок, але відтепер я тебе як слід
 навчу.",UNREVIEWED MACHINE TRANSLATION
-t02.0017,017954,081009,1,2216,,,Congratulations on graduating.,"Gracias por haber terminado el curso de
-entrenamiento.","Parabéns por ter concluído o curso de
-treinamento.",Parabéns pela conclusão do curso.,祝你完成了训练课程.,"Je vous félicite d'avoir terminé votre
+t02.0017,017954,081009,1,2216,,,Congratulations on graduating.,¡Felicidades por terminar su entrenamiento!,"Parabéns por ter concluído o curso de
+treinamento.",Parabéns pela conclusão do curso.,恭喜你完成了训练课程.,"Je vous félicite d'avoir terminé votre
 formation.","Ich möchte Ihnen gratulieren, dass Sie Ihre
-Ausbildung beendet haben.",Gratulálok a képzés befejezéséhez.,Ви завершили навчання. Поздравляю вас.,UNREVIEWED MACHINE TRANSLATION
+Ausbildung beendet haben.",Gratulálok a képzés befejezéséhez.,Вітаю із завершенням навчання!,UNREVIEWED MACHINE TRANSLATION
 t02.0018,017980,081043,1,2217,,,"You've done well. Your promotion is
 confirmed. Second Lieutenant, from today.","Está muy activo, ya que ha decidido su ascenso.",Está muito ativo. A sua promoção foi decidida.,"Tens-te portado muito bem. A tua promoção
 foi aprovada: a partir de hoje és alferes.","现在你已经决定了你的晋升,从今天开始,你是中尉.","Vous êtes très actif. Votre promotion a été
@@ -20849,8 +20849,8 @@ de Roy Focker, y los mejores pilotos de aviones de
 combate serán homenajeados con su nombre.","Um ano depois, um prêmio para Roy Focker foi criado, e
 um bom piloto de caça será homenageado com o seu nome.","Mais tarde criou-se um prémio com o
 nome de Roy Focker, que distingue,
-com ele, os melhores pilotos de caça.","后来,罗伊·福克获得了奖项, 优秀的战斗机飞行员将与他的名字
-一起荣获.","L'année suivante, un prix a été décerné à Roy Focker, et
+com ele, os melhores pilotos de caça.","后来,以罗伊·福克之名设立了奖项,优秀的战斗机飞行员
+将与他的名字一起获此殊荣.","L'année suivante, un prix a été décerné à Roy Focker, et
 les meilleurs pilotes de chasse seront honorés de son
 nom.","Im Laufe der Jahre wurde ein Preis für Roy Focker
 verliehen, und ein ausgezeichneter Kampfflugzeugpilot
@@ -23091,8 +23091,8 @@ Zentradi for her genius","""Milia la As"", primera oficial aérea de la flota de
 Laplamiz, era famosa entre los Zentradi por su genio","""Milia, a Ás"", primeira oficial aérea da frota de
 Laplamiz, era famosa entre os Zentradi por seu gênio","«Milia, a Ás», piloto de 1.ª classe
 da frota de Laplamiz, era famosa
-entre os Zentradi pelo seu génio.","拉普拉米兹直营舰队的第一空军司令米利亚·埃斯,用他的天才手
-臂向杰特拉帝军挥舞.","« Milia l'As », premier officier de l'air de la flotte
+entre os Zentradi pelo seu génio.","拉普拉米兹直营舰队的第一空士长""王牌米利亚"",
+以天才般的身手闻名杰特拉帝军.","« Milia l'As », premier officier de l'air de la flotte
 de Laplamiz, était célèbre chez les Zentradi pour son
 génie","""Milia das Ass"", Erster Luftoffizier in Laplamiz'
 Flotte, war unter den Zentradi für ihr Genie berühmt","""Milia, az Ász"", a Laplamiz-flotta első légitisztje a
@@ -23281,8 +23281,8 @@ Kaifun, fueron llevados a bordo de los buques enemigos.","Mas o Major Roy Focker
 inimigo, e os dois nomes de Lynn Minmay e Lynn Kaifun
 foram levados para o navio adversário.","Mas o Major Roy Focker morreu em
 combate a bordo, e Lynn Minmay e
-Lynn Kaifun foram levados na nave.","但罗伊·福克少将在敌舰中丧生,林明美和林凯芬的两个名字都被
-敌舰带走了.","Mais le major Roy Focker tomba à bord de ce vaisseau,
+Lynn Kaifun foram levados na nave.","但罗伊·福克少校在敌舰中战死,
+林明美和林凯芬两人也被敌舰带走了.","Mais le major Roy Focker tomba à bord de ce vaisseau,
 qui emporta Lynn Minmay et Lynn Kaifun.","Aber Major Roy Focker starb in einem Kriegsschiff, und
 Lynn Minmay und Lynn Kaifun wurden von den Feindschiffen
 weggenommen.","De Roy Focker őrnagy azon a hajón elesett, Lynn Minmayt
@@ -23352,8 +23352,8 @@ contra el centauro.","O comandante de Meltrandi, Mark Laplamiz, procura um
 ""fragmento de cultura"" que possa ser a chave para a
 batalha contra Zentradi.","Moruk Laplamiz, comandante dos Meltrandi,
 quis tomar as ruínas em busca do
-«fragmento de cultura», chave da guerra.","梅尔特兰蒂司令莫尔克·拉普拉米兹为寻找关键的""文化的碎片"",
-开始夺取遗迹.","Le commandant de Meltrandi, Mark Laplamiz, cherche un ""
+«fragmento de cultura», chave da guerra.","梅尔特兰蒂司令莫尔克·拉普拉米兹为寻找关键的
+""文化的碎片"",企图夺取遗迹.","Le commandant de Meltrandi, Mark Laplamiz, cherche un ""
 morceau de culture "" qui soit la clé de la bataille
 contre Centuradi et cherche à s'emparer des lieux.","Der Oberbefehlshaber von Meltrandi, Mark Laplamiz, sucht
 nach einem ""Kulturstück"", das die Schlüssel zum Kampf
@@ -23384,8 +23384,8 @@ with Hikaru and Kakizaki.","Maximilian Jenius, el piloto genial que siguió a Ro
 Focker como líder, despegó con Hikaru y Kakizaki.","Maximilian Jenius, o piloto genial que sucedeu Roy
 Focker como líder, decolou com Hikaru e Kakizaki.","Maximilian Jenius, o génio que sucedeu
 a Roy Focker como líder, saiu a
-intercetá-las com Hikaru e Kakizaki.","接替罗伊·福克担任队长的天才飞行员马克西米利安·吉纳斯,与
-一条辉和柿崎一起出击.","Maximilian Jenius, le pilote de génie qui succéda à Roy
+intercetá-las com Hikaru e Kakizaki.","接替罗伊·福克担任队长的天才飞行员马克西米利安·吉纳斯,
+与一条辉和柿崎一起出击.","Maximilian Jenius, le pilote de génie qui succéda à Roy
 Focker comme leader, décolla avec Hikaru et Kakizaki.","Maximilian Jenius, der geniale Pilot, der Roy Focker als
 Anführer folgte, stieg mit Hikaru und Kakizaki auf.","Maximilian Jenius, a zseniális pilóta, aki Roy Focker
 után lett vezér, Hikaruval és Kakizakival szállt fel.","Максиміліан Дженіус, геніальний пілот, що став лідером
@@ -24419,8 +24419,8 @@ de Roy Focker, y los mejores pilotos de aviones de
 combate serán homenajeados con su nombre.","Um ano depois, um prêmio para Roy Focker foi criado, e
 um bom piloto de caça será homenageado com o seu nome.","Mais tarde criou-se um prémio com o
 nome de Roy Focker, que distingue,
-com ele, os melhores pilotos de caça.","后来,罗伊·福克获得了奖项, 优秀的战斗机飞行员将与他的名字
-一起荣获.","L'année suivante, un prix a été décerné à Roy Focker, et
+com ele, os melhores pilotos de caça.","后来,以罗伊·福克之名设立了奖项,优秀的战斗机飞行员
+将与他的名字一起获此殊荣.","L'année suivante, un prix a été décerné à Roy Focker, et
 les meilleurs pilotes de chasse seront honorés de son
 nom.","Im Laufe der Jahre wurde ein Preis für Roy Focker
 verliehen, und ein ausgezeichneter Kampfflugzeugpilot
