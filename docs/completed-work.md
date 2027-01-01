@@ -3,6 +3,106 @@
 This file is the archive for finished tasks. Active work belongs in
 [`TODO.md`](TODO.md).
 
+## 2027-01-01 - FSR 3 in the settings
+
+- [x] Offered [FSR 3](settings.md#output-upscaler) as an experimental output upscaler in
+  the options window, the menu in the game and RecompLauncher. FSR 1 stays the default.
+- [x] Made the menu say when FSR 3 waits for the next start, which it does in a game that
+  was not started with it. The running game keeps its upscaler until then.
+- [x] Renamed "FSR 1 sharpness" to "FSR sharpness", as it sharpens FSR 3's picture too.
+
+## 2027-01-01 - FSR 3 in the later missions
+
+- [x] Flew the start of all 35 story phases and the 9 special missions with
+  [FSR 3](engine.md#fsr-3), 22 on each graphics card, with a script in a test build. No
+  crash, and no error from Vulkan's validation layer.
+- [x] Fixed the four faults this showed, as framework patch `0015`: smeared ground near
+  the camera, dark dots at the border of what has just come into view, aircraft taken
+  for a camera cut, and lasers and tracer rounds that were too dark.
+- [x] Compared 15 missions with an 8x picture: 34.4 dB on average, where FSR 1 reaches
+  32.3 dB and plain bicubic enlargement 33.2 dB. FSR 3 was the closest in each of them.
+- [x] Measured [the frame rate](engine.md#what-fsr-3-costs) in the heaviest ones. At
+  1280x960 the integrated Radeon drops to about 55 FPS in two missions of the film
+  story, where FSR 1 holds full speed.
+- [x] Widened the framework tests `gs_motion` and `gs_fsr3` to cover the four faults.
+  They passed on both cards, and failed as they should with each fix taken out.
+- [x] Made sure that nothing changes without it: 130 pictures from two missions, drawn
+  with FSR 1 and linear scaling, were byte for byte those of the build before.
+
+## 2027-01-01 - FSR 3, as an experiment
+
+- [x] Built [AMD's FSR 3.1.4](engine.md#fsr-3) into the Vulkan renderer from AMD's
+  published shaders, as framework patch `0014`. It is off by default. A run
+  started with `MACROSS_UPSCALER=fsr3` uses it in flight, and FSR 1 in menus and
+  films. The menu in the game can then switch between the two.
+- [x] Checked it in the first mission on NVIDIA and AMD against an 8x picture: 37.0 dB,
+  where FSR 1 reaches 34.9 dB. AMD's own library gives the same result.
+- [x] Measured [the cost](engine.md#what-fsr-3-costs). The integrated Radeon holds full
+  speed at 1280x960 and misses it just barely at 1440x1080. The GeForce needs 0.3
+  to 0.8 ms.
+- [x] Fixed what only the real game showed: every other picture went through FSR 1,
+  because the game sends palettes to the end of memory and the renderer took one for a
+  write to the picture.
+- [x] Added the framework test `gs_fsr3`. It passed at 1x, 2x and 4x on both cards, and
+  it failed as it should on 20 of 21 faults put in on purpose. The one it missed, a
+  wrong place for the frame before, hardly changes the picture.
+- [x] Made sure that nothing changes without it: the game's memory was the same as with
+  the build before in each of 6,610 frames, and so were the 13 pictures compared.
+
+## 2027-01-01 - See-through mask for FSR 3
+
+- [x] Made the Vulkan renderer able to tell
+  [how much of each pixel is smoke, glow and the like](engine.md#motion-vectors-and-the-hud-layer),
+  as framework patch `0013`. This was the last thing FSR 2 and 3 need from the game.
+  Off by default; no upscaler uses it yet.
+- [x] Checked it in the first mission on NVIDIA and AMD, and with AMD's own FSR 3
+  library: with the mask, smoke trails lost their speckles and broken edges, and the
+  picture came closer to an 8x one.
+- [x] Measured the cost: 0.5 ms of GPU time a frame at 1x on the Radeon in flight,
+  3.0 ms at 2x, too little to measure on the GeForce, and nothing when off.
+- [x] Widened the framework test `gs_motion` to cover it. It passed at 1x to 3x on
+  both cards, and it failed as it should on each of 28 faults put in on purpose,
+  one of them on the Radeon alone.
+
+## 2027-01-01 - Sub-pixel shift for FSR 3
+
+- [x] Made the Vulkan renderer able to
+  [shift each frame's 3D by part of a pixel](engine.md#motion-vectors-and-the-hud-layer),
+  as framework patch `0012`, while the HUD, movies and menus stay still. FSR 2
+  and 3 need this to gain detail. Off by default; no upscaler uses it yet.
+- [x] Checked it in the first mission on NVIDIA and AMD, and with AMD's own FSR 3
+  library: with the shift the picture came closer to an 8x one than without it.
+- [x] Widened the framework test `gs_motion` to cover it. It passed at 1x to 3x on
+  both cards, and it failed as it should on each of 14 faults put in on purpose.
+
+## 2027-01-01 - Faster FSR 1, and what FSR 3 would cost
+
+- [x] Made [FSR 1](engine.md#fsr-1) more than twice as fast at 1x, as framework
+  patch `0011`. On the integrated Radeon it went from 4.3 to 1.8 ms at 1440x1080 and
+  from 17.8 to 7.0 ms at 2880x2160, where the whole frame now fits in the time it
+  has.
+- [x] Added the framework test `gs_fsr`, the first that covers what FSR draws. It
+  passed on NVIDIA and AMD, and it failed as it should on each of 24 faults put in
+  on purpose.
+- [x] Made the cards agree where the window is a whole multiple of the picture.
+  Each picked its own neighbouring pixel there before.
+- [x] Ran FSR 1 in real windows of four sizes on NVIDIA and AMD, and one too small
+  for it, with Vulkan's validation layer, which reported nothing.
+- [x] Measured [AMD's FSR 3 and FSR 2 libraries](engine.md#what-fsr-3-costs)
+  on the game's frames. The integrated Radeon holds full speed with FSR 3 only up
+  to about 1280x960.
+
+## 2026-12-31 - Motion vectors and the HUD layer
+
+- [x] Added [motion vectors, depth and a separate HUD](engine.md#motion-vectors-and-the-hud-layer)
+  to the Vulkan renderer, as framework patch `0010`. They are the inputs FSR 2
+  and 3 need. Off by default; no upscaler uses them yet.
+- [x] Added pictures of them for checking by eye, with `MACROSS_MOTION=1` and F7.
+- [x] Measured the cost: 1.1 ms of GPU time a frame at 1x on the Radeon in
+  flight, 5.4 ms at 2x, and nothing when off.
+- [x] Added the framework test `gs_motion`. It passed at 1x to 3x on NVIDIA and
+  AMD, and it failed as it should on each of five faults put in on purpose.
+
 ## 2026-12-30 - In-game settings menu
 
 - [x] Added [a menu over the running game](settings.md),

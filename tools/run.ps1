@@ -6,7 +6,7 @@ param(
     [ValidateRange(1, 8)]
     [int]$Scale = 1,
 
-    [ValidateSet("Linear", "FSR1")]
+    [ValidateSet("Linear", "FSR1", "FSR3")]
     [string]$Upscaler = "Linear",
 
     [switch]$Launcher,

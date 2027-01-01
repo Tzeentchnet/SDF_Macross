@@ -61,7 +61,7 @@ windows would give; the game has only the linear one today.
 One default cannot suit every PC. In the first mission the RTX 5070 took no
 longer at 3x than at 1x. The integrated AMD graphics took about 12 ms a frame
 at 1x, 26 ms at 2x and 57 ms at 3x, where full speed allows 16.7 ms. These runs
-had no window, so they leave out the cost of FSR itself.
+had no window, so they leave out [the cost of FSR itself](engine.md#fsr-1).
 
 ### Limits of the FSR pass
 
@@ -71,9 +71,8 @@ had no window, so they leave out the cost of FSR itself.
   advises drawing them afterwards.
 - It needs a window format of 8-bit RGBA or BGRA; others get linear scaling.
 - Screenshots are taken before it, so they never show what it does.
-- At 1x and 3x the output size, samples can fall exactly between two choices,
-  and NVIDIA and AMD round them differently. Neither is wrong, but the two
-  cards' FSR pictures cannot be compared pixel by pixel at those sizes.
+- Graphics cards round its sums a little differently, so pictures from two cards
+  are alike but not the same byte for byte.
 
 ### Widescreen
 

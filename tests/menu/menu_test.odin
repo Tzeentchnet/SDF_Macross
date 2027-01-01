@@ -17,9 +17,12 @@ QUIT :: port.MENU_ROWS - 1
 VALUE_ROOM :: (port.UI_W - 60 - (port.UI_LEFT_ARROW_X + 14)) / core.FONT_GLYPH
 
 @(private)
-state :: proc(vulkan := true, captions := true, mods: []port.Loc_Mod = nil) -> ^port.Menu_State {
+state :: proc(vulkan := true, captions := true, mods: []port.Loc_Mod = nil, upscaler := port.CONFIG_DEFAULT.upscaler) -> ^port.Menu_State {
 	m := new(port.Menu_State, context.temp_allocator)
-	m.cfg, m.running = port.CONFIG_DEFAULT, port.CONFIG_DEFAULT
+	m.cfg = port.CONFIG_DEFAULT
+	m.cfg.upscaler = upscaler
+	m.running = m.cfg
+	m.fsr3 = upscaler == .Fsr3
 	m.vulkan, m.captions = vulkan, captions
 	m.opts = port.options_make(&m.cfg, mods)
 	port.menu_page(m)
@@ -65,6 +68,81 @@ presses :: proc(t: ^testing.T) {
 	testing.expect_value(t, press(m, RESUME, .Accept), port.Menu_Event.Resume)
 	testing.expect_value(t, press(m, scale, .Back), port.Menu_Event.Resume)
 	testing.expect_value(t, press(m, QUIT, .Start), port.Menu_Event.Resume)
+}
+
+// Every upscaler is on offer, and left undoes right, whatever the run began with.
+@(test)
+every_upscaler_can_be_chosen :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	row := int(port.Option_Row.Upscaler)
+	for began in port.Upscaler {
+		m := state(upscaler = began)
+		seen: bit_set[port.Upscaler]
+		for _ in port.Upscaler {
+			from := m.cfg.upscaler
+			press(m, row, .Right)
+			seen += {m.cfg.upscaler}
+			press(m, row, .Left)
+			testing.expect_value(t, m.cfg.upscaler, from)
+			press(m, row, .Accept)
+		}
+		testing.expect_value(t, seen, ~bit_set[port.Upscaler]{})
+		testing.expect_value(t, m.cfg.upscaler, began)
+	}
+	m := state(upscaler = .Fsr3)
+	press(m, int(port.Option_Row.Sharpness), .Left)
+	press(m, int(port.Option_Row.Scale), .Right)
+	testing.expect_value(t, m.cfg.upscaler, port.Upscaler.Fsr3)
+	testing.expect(t, .Upscaler not_in m.cfg.dirty)
+}
+
+// The renderer must start with FSR 3: a run that did switches to it and back at
+// once, and in any other it waits while the game keeps the upscaler it has.
+@(test)
+fsr3_waits_unless_the_run_began_with_it :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	row := int(port.Option_Row.Upscaler)
+	choose :: proc(m: ^port.Menu_State, u: port.Upscaler) {
+		for _ in port.Upscaler {
+			if m.cfg.upscaler == u {return}
+			press(m, int(port.Option_Row.Upscaler), .Right)
+			m.running.upscaler = port.menu_upscaler(m) // as menu_apply does
+		}
+	}
+	for began in port.Upscaler {
+		m := state(upscaler = began)
+		for has in ([?]port.Upscaler{.Linear, .Fsr1}) {
+			choose(m, has)
+			press(m, row, .None) // its help, when nothing had to change
+			testing.expect_value(t, m.running.upscaler, has)
+			testing.expect_value(t, marked(m), bit_set[port.Option_Row]{})
+			testing.expect(t, !strings.contains(m.page.help, "next time"))
+			if began != .Fsr3 && has == .Linear {
+				// Left from linear goes to FSR 3 without passing FSR 1.
+				press(m, row, .Left)
+				testing.expect_value(t, m.cfg.upscaler, port.Upscaler.Fsr3)
+				testing.expect_value(t, port.menu_upscaler(m), has)
+				press(m, row, .Right)
+			}
+		}
+		choose(m, .Fsr3)
+		waits := began != .Fsr3
+		testing.expect_value(t, m.running.upscaler, waits ? port.Upscaler.Fsr1 : port.Upscaler.Fsr3)
+		testing.expect_value(t, marked(m), waits ? bit_set[port.Option_Row]{.Preset, .Upscaler} : {})
+		testing.expect_value(t, m.page.mark != "", waits)
+		testing.expect_value(t, strings.contains(m.page.help, "next time"), waits)
+		testing.expect_value(t, port.menu_waiting(m, .Next_Start), waits ? bit_set[port.Config_Option]{.Upscaler} : {})
+		// What does not wait still reaches the game.
+		press(m, int(port.Option_Row.Sharpness), .Left)
+		testing.expect_value(t, port.menu_waiting(m, .Now), bit_set[port.Config_Option]{.Sharpness})
+		press(m, int(port.Option_Row.Scale), .Right)
+		testing.expect_value(t, port.menu_waiting(m, .On_Close), bit_set[port.Config_Option]{.Scale})
+	}
+	// Software draws without any of it.
+	m := state(vulkan = false, upscaler = .Fsr3)
+	press(m, row, .Right)
+	testing.expect_value(t, port.menu_upscaler(m), port.Upscaler.Fsr3)
+	testing.expect(t, .Upscaler in marked(m))
 }
 
 @(test)
@@ -133,9 +211,11 @@ a_problem_is_shown_until_the_next_press :: proc(t: ^testing.T) {
 status_says_how_the_picture_is_shown :: proc(t: ^testing.T) {
 	context.allocator = context.temp_allocator
 	testing.expect_value(t, port.menu_status({}, true), "Paused")
-	o := gs.Output{from = {640, 448}, to = {1920, 1440}, fsr = true}
+	o := gs.Output{from = {640, 448}, to = {1920, 1440}, by = .Fsr1}
 	testing.expect_value(t, port.menu_status(o, true), "Paused. Picture: 640x448, shown at 1920x1440 (FSR 1)")
-	o.fsr = false
+	o.by = .Fsr3
+	testing.expect_value(t, port.menu_status(o, true), "Paused. Picture: 640x448, shown at 1920x1440 (FSR 3)")
+	o.by = .Linear
 	testing.expect_value(t, port.menu_status(o, true), "Paused. Picture: 640x448, shown at 1920x1440 (linear)")
 	testing.expect_value(t, port.menu_status(o, false), "Paused. Picture: 640x448, shown at 1920x1440 (software renderer)")
 }
@@ -191,7 +271,7 @@ every_text_fits :: proc(t: ^testing.T) {
 			page_fits(t, m)
 		}
 	}
-	fits(t, "status", port.menu_status({{5120, 3584}, {7680, 4320}, false}, false), port.UI_LINE)
+	fits(t, "status", port.menu_status({{5120, 3584}, {7680, 4320}, .Linear}, false), port.UI_LINE)
 	// The rows leave room for three lines of help above the keys.
 	last := port.UI_H
 	p := &state().page

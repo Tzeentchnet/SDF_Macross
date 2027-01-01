@@ -5,8 +5,8 @@
 //
 //   SW         1 draws in software, else Vulkan          (runtime setting)
 //   SCALE      Vulkan internal resolution, 1..8          (runtime setting)
-//   UPSCALER   linear or fsr1                             (runtime setting)
-//   SHARPNESS  how far FSR 1 sharpens, 0..100             (runtime setting)
+//   UPSCALER   linear, fsr1 or fsr3                       (runtime setting)
+//   SHARPNESS  how far FSR sharpens, 0..100               (runtime setting)
 //   ASPECT     4:3 or 16:9 (the game's widescreen)        (runtime setting)
 //   LOC        localization mod: a folder in localization/, "" for the disc's text
 //   LANG       the language column of that mod's strings.csv
@@ -30,9 +30,22 @@ import "core:strconv"
 import "core:strings"
 import "ps:core"
 
+// FSR 3 is an experiment, and the options say so. Only a run that begins with it
+// has the memory for it, so another gets it at its next start (menu_applies).
 Upscaler :: enum {
 	Linear,
 	Fsr1,
+	Fsr3,
+}
+
+// As a settings file and the log write it.
+upscaler_name :: proc(u: Upscaler) -> string {
+	switch u {
+	case .Linear: return "linear"
+	case .Fsr1: return "fsr1"
+	case .Fsr3: return "fsr3"
+	}
+	return ""
 }
 
 // The TV the console reports. With 16:9 the game draws its own widescreen
@@ -189,7 +202,7 @@ config_serialize_json :: proc(original: string, c: Config, allocator := context.
 		switch option {
 		case .Sw: v = json.Boolean(c.software)
 		case .Scale: v = json.Integer(c.scale)
-		case .Upscaler: v = json.String(c.upscaler == .Fsr1 ? "fsr1" : "linear")
+		case .Upscaler: v = json.String(upscaler_name(c.upscaler))
 		case .Sharpness: v = json.Integer(c.sharpness)
 		case .Aspect: v = json.String(aspect_name(c.aspect))
 		case .Loc: v = json.String(c.loc)
@@ -259,9 +272,8 @@ config_resolve :: proc(local, repository, global, environment: Config_Rows, head
 		if n, ok := strconv.parse_int(values[.Scale]); ok && n >= 1 && n <= 8 {c.scale = n}
 	}
 	if c.source[.Upscaler] != .Default {
-		switch {
-		case strings.equal_fold(values[.Upscaler], "linear"): c.upscaler = .Linear
-		case strings.equal_fold(values[.Upscaler], "fsr1"): c.upscaler = .Fsr1
+		for u in Upscaler {
+			if strings.equal_fold(values[.Upscaler], upscaler_name(u)) {c.upscaler = u}
 		}
 	}
 	if c.source[.Sharpness] != .Default {
@@ -330,7 +342,7 @@ config_serialize :: proc(original: string, c: Config, allocator := context.alloc
 		switch option {
 		case .Sw: fmt.sbprintf(&sb, "SW\t%s\n", b01(c.software))
 		case .Scale: fmt.sbprintf(&sb, "SCALE\t%d\n", c.scale)
-		case .Upscaler: fmt.sbprintf(&sb, "UPSCALER\t%s\n", c.upscaler == .Fsr1 ? "fsr1" : "linear")
+		case .Upscaler: fmt.sbprintf(&sb, "UPSCALER\t%s\n", upscaler_name(c.upscaler))
 		case .Sharpness: fmt.sbprintf(&sb, "SHARPNESS\t%d\n", c.sharpness)
 		case .Aspect: fmt.sbprintf(&sb, "ASPECT\t%s\n", aspect_name(c.aspect))
 		case .Loc: fmt.sbprintf(&sb, "LOC\t%s\n", c.loc)
@@ -405,7 +417,7 @@ config_apply :: proc(l: Local, c: Config) -> bool {
 	if c.source[.Scale] == .Local || .Scale in c.dirty {
 		if !set("SCALE", fmt.tprintf("%d", c.scale)) {return false}
 	}
-	if !set("UPSCALER", c.upscaler == .Fsr1 ? "fsr1" : "linear") {return false}
+	if !set("UPSCALER", upscaler_name(c.upscaler)) {return false}
 	if !set("SHARPNESS", fmt.tprintf("%d", c.sharpness)) {return false}
 	if !set("ASPECT", aspect_name(c.aspect)) {return false}
 	return core.settings_apply(l.root)

@@ -1,0 +1,1343 @@
+diff --git a/core/vulkan.odin b/core/vulkan.odin
+index 77b0708..74f20ac 100644
+--- a/core/vulkan.odin
++++ b/core/vulkan.odin
+@@ -43,0 +44,2 @@ vkc: struct {
++	// shaderFloat16 is on (the device has it).
++	half:       bool,
+@@ -206,0 +209,9 @@ vk_device :: proc(pixel_interlock: bool, want_interlock := false) -> bool {
++	small := vk.PhysicalDeviceVulkan12Features {
++		sType = .PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
++	}
++	have2 := vk.PhysicalDeviceFeatures2 {
++		sType = .PHYSICAL_DEVICE_FEATURES_2,
++		pNext = &small,
++	}
++	vk.GetPhysicalDeviceFeatures2(vkc.phys, &have2)
++	vkc.half = bool(small.shaderFloat16)
+@@ -237,0 +249 @@ vk_device :: proc(pixel_interlock: bool, want_interlock := false) -> bool {
++		shaderFloat16       = b32(vkc.half),
+diff --git a/docs/testing.md b/docs/testing.md
+index a3cb639..55026db 100644
+--- a/docs/testing.md
++++ b/docs/testing.md
+@@ -33,0 +34 @@ odin run tests/gs_motion -collection:ps=.
++odin run tests/gs_fsr -collection:ps=.
+@@ -189,0 +191 @@ from the jobs beside it.
++| `gs_fsr` | FSR 1 (`PS_UPSCALER=fsr1`) against AMD's formulas worked out per pixel on the CPU: seven pictures enlarged by fractional and whole amounts and not at all, at sharpness 0 to 100, red first and blue first, with the filter in 16 bits (where the device has them) and in 32, and a smaller picture after a larger one. Rounding may put a value 4 levels off, and one in 400 further. Without a Vulkan device it says so on stderr and exits 0, which is a skip, not a pass |
+diff --git a/ps2/gs/gpu.odin b/ps2/gs/gpu.odin
+index 3f62d32..b7ef44d 100644
+--- a/ps2/gs/gpu.odin
++++ b/ps2/gs/gpu.odin
+@@ -250,10 +249,0 @@ Scan_PC :: struct {
+-@(private)
+-Fsr_PC :: struct {
+-	input_data, output_data: vk.DeviceAddress,
+-	input_size, output_size: [2]u32,
+-	pass, output_bgra:       u32,
+-	sharpness:               f32,
+-	_:                       u32,
+-}
+-#assert(size_of(Fsr_PC) == 48)
+-
+@@ -268 +257,0 @@ Slot :: struct {
+-	fsr_a, fsr_b:                  core.Vk_Buf,
+@@ -318 +307 @@ hw: struct {
+-	scan, clut, decode, fsr: vk.Pipeline,
++	scan, clut, decode: vk.Pipeline,
+@@ -622 +610,0 @@ hw_init :: proc(win: ^sdl.Window, scale: u32) -> bool {
+-	hw.fsr = core.vk_compute_pipeline(#load("shaders/fsr.comp.spv"), hw.comp_layout)
+@@ -3279,43 +3266,0 @@ hw_buf_free :: proc(b: ^core.Vk_Buf) {
+-@(private)
+-hw_fsr_buffers :: proc(s: ^Slot, size: int) {
+-	if s.fsr_a.size >= size {return}
+-	if s.fsr_a.buf != 0 {
+-		vk.DeviceWaitIdle(core.vkc.device)
+-		hw_buf_free(&s.fsr_a)
+-		hw_buf_free(&s.fsr_b)
+-	}
+-	s.fsr_a = core.vk_buf_create(size, {.STORAGE_BUFFER}, {.DEVICE_LOCAL})
+-	s.fsr_b = core.vk_buf_create(size, {.STORAGE_BUFFER, .TRANSFER_SRC}, {.DEVICE_LOCAL})
+-}
+-
+-@(private)
+-hw_fsr_record :: proc(s: ^Slot, dst: vk.Image, ox, oy, dw, dh: i32) {
+-	cmd := s.cmd
+-	size := int(dw * dh * 4)
+-	hw_fsr_buffers(s, size)
+-	pc := Fsr_PC {
+-		input_data = s.pres_on ? hw.pres.addr : s.scan.addr,
+-		output_data = s.fsr_a.addr,
+-		input_size = {u32(s.scan_w), u32(s.scan_h)},
+-		output_size = {u32(dw), u32(dh)},
+-		pass = 0,
+-		output_bgra = u32(core.vkc.swap_fmt == .B8G8R8A8_UNORM),
+-		sharpness = f32(100 - hw.sharpness) / 50,
+-	}
+-	vk.CmdBindPipeline(cmd, .COMPUTE, hw.fsr)
+-	vk.CmdPushConstants(cmd, hw.comp_layout, {.COMPUTE}, 0, size_of(pc), &pc)
+-	vk.CmdDispatch(cmd, (u32(dw) + 7) / 8, (u32(dh) + 7) / 8, 1)
+-	core.vk_barrier(cmd)
+-	pc.input_data, pc.output_data = s.fsr_a.addr, s.fsr_b.addr
+-	pc.input_size, pc.pass = pc.output_size, 1
+-	vk.CmdPushConstants(cmd, hw.comp_layout, {.COMPUTE}, 0, size_of(pc), &pc)
+-	vk.CmdDispatch(cmd, (u32(dw) + 7) / 8, (u32(dh) + 7) / 8, 1)
+-	core.vk_barrier(cmd)
+-	region := vk.BufferImageCopy {
+-		imageSubresource = {aspectMask = {.COLOR}, layerCount = 1},
+-		imageOffset      = {ox, oy, 0},
+-		imageExtent      = {u32(dw), u32(dh), 1},
+-	}
+-	vk.CmdCopyBufferToImage(cmd, s.fsr_b.buf, dst, .TRANSFER_DST_OPTIMAL, 1, &region)
+-}
+-
+@@ -3343 +3288 @@ hw_present_record :: proc(s: ^Slot, img: u32) {
+-		hw_fsr_record(s, dst, ox, oy, dw, dh)
++		hw_fsr_record(cmd, s.pres_on ? hw.pres.buf : s.scan.buf, sw, sh, dst, core.vkc.swap_fmt == .B8G8R8A8_UNORM, ox, oy, dw, dh)
+diff --git a/ps2/gs/gpu_fsr.odin b/ps2/gs/gpu_fsr.odin
+new file mode 100644
+index 0000000..e797402
+--- /dev/null
++++ b/ps2/gs/gpu_fsr.odin
+@@ -0,0 +1,247 @@
++#+build !wasi
++// FSR 1 (PS_UPSCALER=fsr1): the game's picture enlarged to the window's size
++// and sharpened, in three compute passes (shaders/fsr.glsl). They work on
++// textures, not on buffers as the rest of the GS does: the texture units then
++// find, clamp and unpack the twelve pixels each output pixel is made from,
++// which cost a small graphics chip more than the filter itself.
++package ps2_gs
++
++import vk "vendor:vulkan"
++import "ps:core"
++
++// shaders/fsr.glsl PC.
++@(private = "file")
++Fsr_PC :: struct {
++	input_size, output_size: [2]u32,
++	step:                    [2]f32,
++	bgra:                    u32,
++	sharpness:               f32,
++}
++
++@(private = "file")
++Fsr_Img :: struct {
++	img:  vk.Image,
++	mem:  vk.DeviceMemory,
++	view: vk.ImageView,
++	size: [2]u32,
++}
++
++@(private = "file")
++Fsr_Pass :: enum {
++	Edges,
++	Easu,
++	Rcas,
++}
++
++// Made at the first picture FSR enlarges.
++@(private = "file")
++fsr: struct {
++	set_layout: vk.DescriptorSetLayout,
++	layout:     vk.PipelineLayout,
++	pool:       vk.DescriptorPool,
++	sampler:    vk.Sampler,
++	sets:       [Fsr_Pass]vk.DescriptorSet,
++	pipes:      [Fsr_Pass]vk.Pipeline,
++	half:       bool, // EASU is the 16-bit one
++	// The game's picture, its edges, the picture enlarged, and sharpened. Each
++	// may be larger than what it holds.
++	pic, edges, big, out: Fsr_Img,
++}
++
++@(private = "file")
++fsr_init :: proc(half: bool) {
++	d := core.vkc.device
++	binds: [3]vk.DescriptorSetLayoutBinding
++	for &b, i in binds {
++		b = {binding = u32(i), descriptorType = i == 1 ? .STORAGE_IMAGE : .COMBINED_IMAGE_SAMPLER, descriptorCount = 1, stageFlags = {.COMPUTE}}
++	}
++	linfo := vk.DescriptorSetLayoutCreateInfo {
++		sType        = .DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
++		bindingCount = len(binds),
++		pBindings    = &binds[0],
++	}
++	core.vk_check(vk.CreateDescriptorSetLayout(d, &linfo, nil, &fsr.set_layout), "vkCreateDescriptorSetLayout")
++	sizes := [2]vk.DescriptorPoolSize {
++		{type = .COMBINED_IMAGE_SAMPLER, descriptorCount = 2 * len(Fsr_Pass)},
++		{type = .STORAGE_IMAGE, descriptorCount = len(Fsr_Pass)},
++	}
++	pinfo := vk.DescriptorPoolCreateInfo {
++		sType         = .DESCRIPTOR_POOL_CREATE_INFO,
++		maxSets       = len(Fsr_Pass),
++		poolSizeCount = len(sizes),
++		pPoolSizes    = &sizes[0],
++	}
++	core.vk_check(vk.CreateDescriptorPool(d, &pinfo, nil, &fsr.pool), "vkCreateDescriptorPool")
++	for &set in fsr.sets {
++		ainfo := vk.DescriptorSetAllocateInfo {
++			sType              = .DESCRIPTOR_SET_ALLOCATE_INFO,
++			descriptorPool     = fsr.pool,
++			descriptorSetCount = 1,
++			pSetLayouts        = &fsr.set_layout,
++		}
++		core.vk_check(vk.AllocateDescriptorSets(d, &ainfo, &set), "vkAllocateDescriptorSets")
++	}
++	sinfo := vk.SamplerCreateInfo {
++		sType        = .SAMPLER_CREATE_INFO,
++		magFilter    = .LINEAR,
++		minFilter    = .LINEAR,
++		addressModeU = .CLAMP_TO_EDGE,
++		addressModeV = .CLAMP_TO_EDGE,
++		addressModeW = .CLAMP_TO_EDGE,
++	}
++	core.vk_check(vk.CreateSampler(d, &sinfo, nil, &fsr.sampler), "vkCreateSampler")
++	sets := [1]vk.DescriptorSetLayout{fsr.set_layout}
++	fsr.layout = core.vk_layout_create({.COMPUTE}, size_of(Fsr_PC), sets[:])
++	fsr.half = half
++	easu := half ? #load("shaders/fsr_easu_half.comp.spv") : #load("shaders/fsr_easu.comp.spv")
++	fsr.pipes = {
++		.Edges = core.vk_compute_pipeline(#load("shaders/fsr_edges.comp.spv"), fsr.layout),
++		.Easu  = core.vk_compute_pipeline(easu, fsr.layout),
++		.Rcas  = core.vk_compute_pipeline(#load("shaders/fsr_rcas.comp.spv"), fsr.layout),
++	}
++}
++
++@(private = "file")
++fsr_img_free :: proc(i: ^Fsr_Img) {
++	vk.DestroyImageView(core.vkc.device, i.view, nil)
++	vk.DestroyImage(core.vkc.device, i.img, nil)
++	vk.FreeMemory(core.vkc.device, i.mem, nil)
++	i^ = {}
++}
++
++// Have room for a picture of `from` pixels enlarged to `to`.
++@(private = "file")
++fsr_room :: proc(from, to: [2]u32) {
++	d := core.vkc.device
++	Want :: struct {
++		i:      ^Fsr_Img,
++		size:   [2]u32,
++		format: vk.Format,
++		usage:  vk.ImageUsageFlags,
++	}
++	wants := [?]Want {
++		{&fsr.pic, from, .R8G8B8A8_UNORM, {.SAMPLED, .TRANSFER_DST}},
++		{&fsr.edges, from + 2, .R16G16B16A16_SFLOAT, {.SAMPLED, .STORAGE}},
++		{&fsr.big, to, .R8G8B8A8_UNORM, {.SAMPLED, .STORAGE}},
++		{&fsr.out, to, .R8G8B8A8_UNORM, {.STORAGE, .TRANSFER_SRC}},
++	}
++	made := false
++	for w in wants {
++		if w.i.size.x >= w.size.x && w.i.size.y >= w.size.y {continue}
++		if !made {vk.DeviceWaitIdle(d)} // no frame may still use the old one, or the sets
++		made = true
++		size := [2]u32{max(w.size.x, w.i.size.x), max(w.size.y, w.i.size.y)}
++		if w.i.img != 0 {fsr_img_free(w.i)}
++		w.i.size = size
++		w.i.img, w.i.mem = core.vk_image_create(size.x, size.y, w.format, w.usage)
++		info := vk.ImageViewCreateInfo {
++			sType            = .IMAGE_VIEW_CREATE_INFO,
++			image            = w.i.img,
++			viewType         = .D2,
++			format           = w.format,
++			subresourceRange = {aspectMask = {.COLOR}, levelCount = 1, layerCount = 1},
++		}
++		core.vk_check(vk.CreateImageView(d, &info, nil, &w.i.view), "vkCreateImageView")
++	}
++	if !made {return}
++	uses := [Fsr_Pass][3]vk.ImageView {
++		.Edges = {fsr.pic.view, fsr.edges.view, fsr.edges.view},
++		.Easu  = {fsr.pic.view, fsr.big.view, fsr.edges.view},
++		.Rcas  = {fsr.big.view, fsr.out.view, fsr.edges.view},
++	}
++	for views, pass in uses {
++		infos: [3]vk.DescriptorImageInfo
++		writes: [3]vk.WriteDescriptorSet
++		for view, i in views {
++			infos[i] = {sampler = fsr.sampler, imageView = view, imageLayout = .GENERAL}
++			writes[i] = {
++				sType           = .WRITE_DESCRIPTOR_SET,
++				dstSet          = fsr.sets[pass],
++				dstBinding      = u32(i),
++				descriptorCount = 1,
++				descriptorType  = i == 1 ? .STORAGE_IMAGE : .COMBINED_IMAGE_SAMPLER,
++				pImageInfo      = &infos[i],
++			}
++		}
++		vk.UpdateDescriptorSets(d, len(writes), &writes[0], 0, nil)
++	}
++}
++
++// pic, w x h pixels of RGBA8, enlarged to dw x dh at ox, oy of dst, which is
++// in the TRANSFER_DST_OPTIMAL layout and holds blue first with bgra.
++@(private)
++hw_fsr_record :: proc(cmd: vk.CommandBuffer, pic: vk.Buffer, w, h: u32, dst: vk.Image, bgra: bool, ox, oy, dw, dh: i32) {
++	if fsr.layout == 0 {fsr_init(core.vkc.half)}
++	to := [2]u32{u32(dw), u32(dh)}
++	fsr_room({w, h}, to)
++	// What the images held is done with, the last frame's reads too.
++	for i in ([?]vk.Image{fsr.pic.img, fsr.edges.img, fsr.big.img, fsr.out.img}) {
++		image_barrier(cmd, i, .UNDEFINED, .GENERAL)
++	}
++	layer := vk.ImageSubresourceLayers{aspectMask = {.COLOR}, layerCount = 1}
++	up := vk.BufferImageCopy{imageSubresource = layer, imageExtent = {w, h, 1}}
++	vk.CmdCopyBufferToImage(cmd, pic, fsr.pic.img, .GENERAL, 1, &up)
++
++	pc := Fsr_PC{{w, h}, to, {f32(w) / f32(to.x), f32(h) / f32(to.y)}, u32(bgra), f32(100 - hw.sharpness) / 50}
++	for pass in Fsr_Pass {
++		core.vk_barrier(cmd)
++		vk.CmdBindPipeline(cmd, .COMPUTE, fsr.pipes[pass])
++		vk.CmdBindDescriptorSets(cmd, .COMPUTE, fsr.layout, 0, 1, &fsr.sets[pass], 0, nil)
++		vk.CmdPushConstants(cmd, fsr.layout, {.COMPUTE}, 0, size_of(pc), &pc)
++		n := pass == .Edges ? [2]u32{w + 2, h + 2} : to
++		vk.CmdDispatch(cmd, (n.x + 7) / 8, (n.y + 7) / 8, 1)
++	}
++	core.vk_barrier(cmd)
++	down := vk.ImageCopy {
++		srcSubresource = layer,
++		dstSubresource = layer,
++		dstOffset      = {ox, oy, 0},
++		extent         = {to.x, to.y, 1},
++	}
++	vk.CmdCopyImage(cmd, fsr.out.img, .GENERAL, dst, .TRANSFER_DST_OPTIMAL, 1, &down)
++}
++
++// What a window of dw x dh pixels would show of the w x h picture px, for a
++// test: RGBA8, or blue first as such a window holds it. half asks for the
++// 16-bit filter; false when the device has not got it.
++probe_hw_fsr :: proc(px: []u32, w, h, dw, dh: u32, sharpness: int, bgra, half: bool, allocator := context.allocator) -> (out: []u32, ok: bool) {
++	if half && !core.vkc.half {return}
++	d := core.vkc.device
++	if fsr.layout != 0 && fsr.half != half {
++		vk.DeviceWaitIdle(d)
++		for i in ([?]^Fsr_Img{&fsr.pic, &fsr.edges, &fsr.big, &fsr.out}) {fsr_img_free(i)}
++		for p in fsr.pipes {vk.DestroyPipeline(d, p, nil)}
++		vk.DestroyPipelineLayout(d, fsr.layout, nil)
++		vk.DestroySampler(d, fsr.sampler, nil)
++		vk.DestroyDescriptorPool(d, fsr.pool, nil)
++		vk.DestroyDescriptorSetLayout(d, fsr.set_layout, nil)
++		fsr = {}
++	}
++	if fsr.layout == 0 {fsr_init(half)}
++	up := core.vk_buf_create(len(px) * 4, {.TRANSFER_SRC}, {.HOST_VISIBLE, .HOST_COHERENT})
++	defer hw_buf_free(&up)
++	copy(([^]u32)(up.ptr)[:len(px)], px)
++	n := int(dw * dh)
++	down := core.vk_buf_create(n * 4, {.TRANSFER_DST}, {.HOST_VISIBLE, .HOST_COHERENT})
++	defer hw_buf_free(&down)
++	img, mem := core.vk_image_create(dw, dh, bgra ? .B8G8R8A8_UNORM : .R8G8B8A8_UNORM, {.TRANSFER_SRC, .TRANSFER_DST})
++	defer {vk.DestroyImage(d, img, nil); vk.FreeMemory(d, mem, nil)}
++	cmd, fence := core.vk_cmd_create()
++	defer {vk.FreeCommandBuffers(d, core.vkc.pool, 1, &cmd); vk.DestroyFence(d, fence, nil)}
++
++	was := hw.sharpness
++	hw.sharpness = sharpness
++	defer hw.sharpness = was
++	core.vk_begin(cmd, fence)
++	image_barrier(cmd, img, .UNDEFINED, .TRANSFER_DST_OPTIMAL)
++	hw_fsr_record(cmd, up.buf, w, h, img, bgra, 0, 0, i32(dw), i32(dh))
++	image_barrier(cmd, img, .TRANSFER_DST_OPTIMAL, .TRANSFER_SRC_OPTIMAL)
++	r := vk.BufferImageCopy{imageSubresource = {aspectMask = {.COLOR}, layerCount = 1}, imageExtent = {dw, dh, 1}}
++	vk.CmdCopyImageToBuffer(cmd, img, .TRANSFER_SRC_OPTIMAL, down.buf, 1, &r)
++	core.vk_barrier(cmd)
++	core.vk_submit(cmd, fence, 0, 0)
++	vk.WaitForFences(core.vkc.device, 1, &fence, true, max(u64))
++	out = make([]u32, n, allocator)
++	copy(out, ([^]u32)(down.ptr)[:n])
++	return out, true
++}
+diff --git a/ps2/gs/shaders/build.sh b/ps2/gs/shaders/build.sh
+index 79f3959..2807851 100755
+--- a/ps2/gs/shaders/build.sh
++++ b/ps2/gs/shaders/build.sh
+@@ -5 +5 @@ cd "$(dirname "$0")"
+-for f in prim.vert prim.frag upload.comp copy.comp scanout.comp clut.comp clut_list.comp decode.comp fsr.comp fill.comp overlay.vert overlay.frag motion.vert motion.frag motion_frame.comp motion_view.comp; do
++for f in prim.vert prim.frag upload.comp copy.comp scanout.comp clut.comp clut_list.comp decode.comp fsr_edges.comp fsr_easu.comp fsr_rcas.comp fill.comp overlay.vert overlay.frag motion.vert motion.frag motion_frame.comp motion_view.comp; do
+@@ -9,0 +10 @@ glslc -O --target-env=vulkan1.3 -DUNORDERED prim.frag -o prim_add.frag.spv
++glslc -O --target-env=vulkan1.3 -DHALF fsr_easu.comp -o fsr_easu_half.comp.spv
+diff --git a/ps2/gs/shaders/fsr.comp b/ps2/gs/shaders/fsr.comp
+deleted file mode 100644
+index 65754c3..0000000
+--- a/ps2/gs/shaders/fsr.comp
++++ /dev/null
+@@ -1,93 +0,0 @@
+-#version 460
+-#extension GL_EXT_buffer_reference : require
+-#extension GL_GOOGLE_include_directive : require
+-
+-// FidelityFX Super Resolution 1.0 presentation pass. The bundled AMD headers
+-// and their license are kept beside this shader.
+-
+-#define A_GPU 1
+-#define A_GLSL 1
+-#include "ffx_a.h"
+-
+-layout(buffer_reference, std430, buffer_reference_align = 4) buffer Words {
+-	uint w[];
+-};
+-
+-layout(push_constant) uniform PC {
+-	Words input_data;
+-	Words output_data;
+-	uvec2 input_size;
+-	uvec2 output_size;
+-	uint pass;
+-	uint output_bgra;
+-	float sharpness;
+-	uint pad;
+-} pc;
+-
+-vec4 load_color(ivec2 p) {
+-	p = clamp(p, ivec2(0), ivec2(pc.input_size) - 1);
+-	uint c = pc.input_data.w[uint(p.y) * pc.input_size.x + uint(p.x)];
+-	return vec4(
+-		float(c & 0xffu),
+-		float((c >> 8u) & 0xffu),
+-		float((c >> 16u) & 0xffu),
+-		float(c >> 24u)
+-	) / 255.0;
+-}
+-
+-vec4 gather_channel(vec2 p, int channel) {
+-	ivec2 i = ivec2(floor(p * vec2(pc.input_size) - 0.5));
+-	return vec4(
+-		load_color(i + ivec2(0, 1))[channel],
+-		load_color(i + ivec2(1, 1))[channel],
+-		load_color(i + ivec2(1, 0))[channel],
+-		load_color(i)[channel]
+-	);
+-}
+-
+-#define FSR_EASU_F 1
+-AF4 FsrEasuRF(AF2 p) { return gather_channel(p, 0); }
+-AF4 FsrEasuGF(AF2 p) { return gather_channel(p, 1); }
+-AF4 FsrEasuBF(AF2 p) { return gather_channel(p, 2); }
+-
+-#define FSR_RCAS_F 1
+-AF4 FsrRcasLoadF(ASU2 p) { return load_color(ivec2(p)); }
+-void FsrRcasInputF(inout AF1 r, inout AF1 g, inout AF1 b) {}
+-
+-#include "ffx_fsr1.h"
+-
+-uint pack_color(vec3 c) {
+-	uvec3 q = uvec3(round(clamp(c, 0.0, 1.0) * 255.0));
+-	if (pc.pass != 0u && pc.output_bgra != 0u) q = q.bgr;
+-	return q.r | (q.g << 8u) | (q.b << 16u) | 0xff000000u;
+-}
+-
+-layout(local_size_x = 8, local_size_y = 8) in;
+-
+-void main() {
+-	uvec2 p = gl_GlobalInvocationID.xy;
+-	if (any(greaterThanEqual(p, pc.output_size))) return;
+-
+-	AF3 color;
+-	if (pc.pass == 0u) {
+-		AU4 con0, con1, con2, con3;
+-		FsrEasuCon(
+-			con0,
+-			con1,
+-			con2,
+-			con3,
+-			AF1(pc.input_size.x),
+-			AF1(pc.input_size.y),
+-			AF1(pc.input_size.x),
+-			AF1(pc.input_size.y),
+-			AF1(pc.output_size.x),
+-			AF1(pc.output_size.y)
+-		);
+-		FsrEasuF(color, p, con0, con1, con2, con3);
+-	} else {
+-		AU4 con;
+-		FsrRcasCon(con, AF1(pc.sharpness));
+-		FsrRcasF(color.r, color.g, color.b, p, con);
+-	}
+-	pc.output_data.w[p.y * pc.output_size.x + p.x] = pack_color(color);
+-}
+diff --git a/ps2/gs/shaders/fsr.comp.spv b/ps2/gs/shaders/fsr.comp.spv
+deleted file mode 100644
+index 29f10ba67e3d5ff4a820a1b0aef8f6ceebd90398..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 33444
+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
+
+diff --git a/ps2/gs/shaders/fsr.glsl b/ps2/gs/shaders/fsr.glsl
+new file mode 100644
+index 0000000..6b686e1
+--- /dev/null
++++ b/ps2/gs/shaders/fsr.glsl
+@@ -0,0 +1,22 @@
++// Shared by the FSR 1 passes (../gpu_fsr.odin): fsr_edges.comp, then
++// fsr_easu.comp (EASU, which enlarges), then fsr_rcas.comp (RCAS, which
++// sharpens). AMD's headers and their license are beside this file.
++#extension GL_GOOGLE_include_directive : require
++
++#define A_GPU 1
++#define A_GLSL 1
++#include "ffx_a.h"
++
++layout(push_constant) uniform PC {
++	uvec2 input_size; // the game's picture, in the top left of its texture
++	uvec2 output_size;
++	vec2 step; // input_size / output_size. A card's own division may be a little
++	// off, and then picks the next pixel where the two sizes line up
++	uint bgra; // the last pass writes blue first
++	float sharpness; // RCAS's, in stops: 0 the sharpest
++} pc;
++
++// The game's picture, or the enlarged one for RCAS.
++layout(binding = 0) uniform sampler2D src;
++
++layout(local_size_x = 8, local_size_y = 8) in;
+diff --git a/ps2/gs/shaders/fsr_easu.comp b/ps2/gs/shaders/fsr_easu.comp
+new file mode 100644
+index 0000000..821d4b3
+--- /dev/null
++++ b/ps2/gs/shaders/fsr_easu.comp
+@@ -0,0 +1,87 @@
++#version 460
++#extension GL_GOOGLE_include_directive : require
++
++// EASU: each output pixel from the twelve of the game's around it, weighted
++// along the edge there. AMD's filter (ffx_fsr1.h, FsrEasuF), with these
++// changes, which more than halve its cost on a small graphics chip:
++//  - the edges come from fsr_edges.comp, blended by the sampler;
++//  - each pixel is fetched whole, once;
++//  - with HALF, the filter's weights and sums have 16 bits. The edge keeps 32:
++//    AMD's own 16-bit version, which rounds it too, moves far more pixels.
++
++#include "fsr.glsl"
++
++#ifdef HALF
++#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
++#define F float16_t
++#define F2 f16vec2
++#define F3 f16vec3
++#else
++#define F float
++#define F2 vec2
++#define F3 vec3
++#endif
++
++layout(binding = 1, rgba8) uniform writeonly image2D dst;
++layout(binding = 2) uniform sampler2D edges; // linear
++
++// Two pixels' share, x and y from the output pixel: a 16-bit pair is one
++// operation where the hardware has them.
++void tap(inout F2 r, inout F2 g, inout F2 b, inout F2 sum, F2 x, F2 y, F2 along, F2 down, F lobe, F clip, F3 c0, F3 c1) {
++	F2 vx = x * along.x + y * down.x, vy = x * along.y + y * down.y;
++	F2 d2 = min(vx * vx + vy * vy, F2(clip));
++	F2 base = F(2.0 / 5.0) * d2 - F(1.0), window = lobe * d2 - F(1.0);
++	F2 w = (F(25.0 / 16.0) * (base * base) - F(25.0 / 16.0 - 1.0)) * (window * window);
++	r += F2(c0.r, c1.r) * w;
++	g += F2(c0.g, c1.g) * w;
++	b += F2(c0.b, c1.b) * w;
++	sum += w;
++}
++
++void main() {
++	uvec2 ip = gl_GlobalInvocationID.xy;
++	if (any(greaterThanEqual(ip, pc.output_size))) return;
++	vec2 at = vec2(ip) * pc.step + (0.5 * pc.step - 0.5);
++	vec2 whole = floor(at);
++
++	// The edge here: its direction, and its length, which stretches the filter.
++	vec3 e = textureLod(edges, (at + 1.5) / vec2(textureSize(edges, 0)), 0.0).xyz;
++	vec2 dir = e.xy;
++	float d2 = dot(dir, dir);
++	bool none = d2 < 1.0 / 32768.0;
++	dir.x = none ? 1.0 : dir.x;
++	dir *= none ? 1.0 : APrxLoRsqF1(d2);
++	float len = e.z * 0.5;
++	len *= len;
++	float stretch = dot(dir, dir) * APrxLoRcpF1(max(abs(dir.x), abs(dir.y)));
++	vec2 scale = vec2(1.0 + (stretch - 1.0) * len, 1.0 - 0.5 * len);
++	float lobe = 0.5 + ((1.0 / 4.0 - 0.04) - 0.5) * len;
++	F clip = F(APrxLoRcpF1(lobe));
++	F2 along = F2(vec2(dir.x, -dir.y) * scale), down = F2(vec2(dir.y, dir.x) * scale);
++
++	//    b c
++	//  e f g h
++	//  i j k l
++	//    n o
++	ivec2 f = ivec2(whole), last = ivec2(pc.input_size) - 1;
++	ivec4 X = clamp(f.x + ivec4(-1, 0, 1, 2), 0, last.x), Y = clamp(f.y + ivec4(-1, 0, 1, 2), 0, last.y);
++#define AT(x, y) F3(texelFetch(src, ivec2(X[x], Y[y]), 0).rgb)
++	F3 cb = AT(1, 0), cc = AT(2, 0);
++	F3 ce = AT(0, 1), cf = AT(1, 1), cg = AT(2, 1), ch = AT(3, 1);
++	F3 ci = AT(0, 2), cj = AT(1, 2), ck = AT(2, 2), cl = AT(3, 2);
++	F3 cn = AT(1, 3), co = AT(2, 3);
++
++	F2 o = F2(at - whole), r = F2(0.0), g = F2(0.0), b = F2(0.0), sum = F2(0.0);
++#define TAP(x0, y0, c0, x1, y1, c1) tap(r, g, b, sum, F2(x0, x1) - o.x, F2(y0, y1) - o.y, along, down, F(lobe), clip, c0, c1)
++	TAP(0.0, -1.0, cb, 1.0, -1.0, cc);
++	TAP(-1.0, 1.0, ci, 0.0, 1.0, cj);
++	TAP(0.0, 0.0, cf, -1.0, 0.0, ce);
++	TAP(1.0, 1.0, ck, 2.0, 1.0, cl);
++	TAP(2.0, 0.0, ch, 1.0, 0.0, cg);
++	TAP(1.0, 2.0, co, 0.0, 2.0, cn);
++	F3 c = F3(r.x + r.y, g.x + g.y, b.x + b.y) / (sum.x + sum.y);
++
++	// No brighter or darker than the four nearest: the filter overshoots.
++	c = min(max(max(cf, cg), max(cj, ck)), max(min(min(cf, cg), min(cj, ck)), c));
++	imageStore(dst, ivec2(ip), vec4(c, 1.0));
++}
+diff --git a/ps2/gs/shaders/fsr_easu.comp.spv b/ps2/gs/shaders/fsr_easu.comp.spv
+new file mode 100644
+index 0000000000000000000000000000000000000000..09ac0e907965f20350353e8498243ed9b240cf4f
+GIT binary patch
+literal 9840
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/ps2/gs/shaders/fsr_easu_half.comp.spv b/ps2/gs/shaders/fsr_easu_half.comp.spv
+new file mode 100644
+index 0000000000000000000000000000000000000000..24a4a817a1dfcb939ba86e3c9dab1687b9227b38
+GIT binary patch
+literal 10468
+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
+W@#L`v^J=gEzeYFo4>|n<kpBW(d`J@j
+
+literal 0
+HcmV?d00001
+
+diff --git a/ps2/gs/shaders/fsr_edges.comp b/ps2/gs/shaders/fsr_edges.comp
+new file mode 100644
+index 0000000..c1a8c49
+--- /dev/null
++++ b/ps2/gs/shaders/fsr_edges.comp
+@@ -0,0 +1,33 @@
++#version 460
++#extension GL_GOOGLE_include_directive : require
++
++// The part of EASU that depends on the game's picture alone: how each of its
++// pixels' brightness changes across and down, and how much of an edge that
++// is. AMD's shader works it out again for every output pixel
++// (ffx_fsr1.h, FsrEasuSetF).
++
++#include "fsr.glsl"
++
++// A border of one around the picture: EASU reads one pixel past its edges.
++layout(binding = 1, rgba16f) uniform writeonly image2D dst;
++
++float luma(ivec2 p) {
++	vec3 c = texelFetch(src, clamp(p, ivec2(0), ivec2(pc.input_size) - 1), 0).rgb;
++	return c.b * 0.5 + (c.r * 0.5 + c.g);
++}
++
++// From 0 where the brightness turns back to 1 where it goes on evenly.
++float edge(float across, float a, float b) {
++	float l = ASatF1(abs(across) * APrxLoRcpF1(max(abs(a), abs(b))));
++	return l * l;
++}
++
++void main() {
++	uvec2 at = gl_GlobalInvocationID.xy;
++	if (any(greaterThanEqual(at, pc.input_size + 2u))) return;
++	ivec2 p = ivec2(at) - 1;
++	float c = luma(p);
++	float l = luma(p + ivec2(-1, 0)), r = luma(p + ivec2(1, 0));
++	float u = luma(p + ivec2(0, -1)), d = luma(p + ivec2(0, 1));
++	imageStore(dst, ivec2(at), vec4(r - l, d - u, edge(r - l, r - c, c - l) + edge(d - u, d - c, c - u), 0.0));
++}
+diff --git a/ps2/gs/shaders/fsr_edges.comp.spv b/ps2/gs/shaders/fsr_edges.comp.spv
+new file mode 100644
+index 0000000000000000000000000000000000000000..42d880591585962ee511df9adfbcb18f92704f41
+GIT binary patch
+literal 3284
+zcmZ9OU5Hjy6o$9+&5RE7r6XA>TFf+2LgNqQgkojdz)U%oW@rR4h(l12^mkd~rzVwI
+zA<>Q6O*eWanB7FtkJ5F}O+j9IAz5G)X{FiooZ0KJIh(WCYrX4duXpV;=bKj7@Z8ip
+zC-tYB(z!XQS_@NGQteN@)jmGCeRAciuT8I9GrHP<`KeXK8M7eur5^Tf<i%aj@6j=a
+zY(YB68DxMu`WGVevY0y#YU~i=3j5Ak6T6i*qjw<_oTBa;p51E9T4L6YICI1X3e2v>
+z78jU(i7i7szr)^N+pVhqCD|tzdyU?;qt~11(ldwX*>luyMeAiBL~fyWJL_zfZ6AY(
+z^=`xOIb!DCi*4=*;tG3JWpy@aTW=KkV&?M967FFmx;fS>SJ+GGXA=(N2FZUU2Z^oE
+zw)f$(zP*fBmVNY8{Y_*{+@2q0w-0;PevI87wC_lBt2;AB(P!-JOuEw~dLQDwdcL;r
+zjhOvCo^^AhpC{4f<5@e|t>qoYJf1=KY;AqdBCL8|Q?quJKZ9;R-k0a?Ww*At{b+X(
+zu|-sUo85EYVONiHoYPU{1}o-tEMv|ouoLLo#(H0;+3nH#<+83~PoHLovG%0xd*`yQ
+zv-yew@>b%kufd#^60`dT?7yPNZ?VPfC-Tl_Tl{|N+lTXYIj5^2{=Hwp`dN_mFS>I*
+zkLY)QkSyo859uIJ@GjWvend=haSZQcPj%OCqI>_&$b91uBI2FQ^{tG_`4pIUaR{-l
+zzN6%MH}4|i_W2&W>mPjLhY>M*RsWk^F52R+6X)OJ5yZOtIY;}$j5%BT+k|}q8ABrH
+zBDy_C&M)X<=Ct`jS?3ZW?-htOClKSNskxE;SH!wg%*=QEw~U$Bg*cyW^yIs98PP9(
+zFk`=G+;>0X{y;a*6>)!}i<fbKVH;<E`*OW2=*H>`>?*qF=<{ymbsTYKzE?4yYuL^w
+zxVP|Gdj(>AlY2K#bAo#hwwQTM?(@L(m)!fX#Y;~8IgYY5_coY#88<)2vDG{mU>K_}
+zxDTLvj=tdj2|02<fduzO_)G3fv3V-)#y7by!)Z=%za3r7ye9WSF#RR>A#CxI({PUC
+zxSIQ2VB%%m-8qh}=6Mf>vHF7ha&*tp7u-*hBX_?Y!F>e1<bEGEPsQE%CigWs%?a+K
+z=wjwIxvvG&UvgiEEnae3pW`^L=KcVfcp3Llj$^BNZon{BUvPgI-E;H>_fzD^-S2&H
+zAH!dA-;B*uaW}rnebRU&xNkuhGq1^gE13S0`!;OxlGFAa$8k0Hr@+L^xE(o;t>(EC
+z!&rU6{b_X1(I?N-#D9jIK@Q~a#OLU~AO3v=_9d9P&MvUCInHlLVBeu@o7?8g=C^GM
+zorlv>vUcFR3fx+O?=EobwfTNpXFB7{(akl^@3p`EFQM!Ad#(L4y8ly&8)N<}=;HC+
+zd=A~-#Qm-r^9DK(zqKjpA7S@@wa9q^%ors&e~;hUlymq2Oxt+{uS4iO)f}8>;D-y`
+zT7kb`;MR*de2{VHV6Jg7hhymaV-CmBor8GH;bV01;B*At-o#@LC((JTIp}ZB;Uh3(
+qlz6v(B;NVx+nRs#eggB(<*VO1yP1IRoPTfn%inE(zpr!hTI7H1RtMVv
+
+literal 0
+HcmV?d00001
+
+diff --git a/ps2/gs/shaders/fsr_rcas.comp b/ps2/gs/shaders/fsr_rcas.comp
+new file mode 100644
+index 0000000..ad460f8
+--- /dev/null
++++ b/ps2/gs/shaders/fsr_rcas.comp
+@@ -0,0 +1,24 @@
++#version 460
++#extension GL_GOOGLE_include_directive : require
++
++// RCAS: sharpen the enlarged picture, each pixel from its four neighbours.
++
++#include "fsr.glsl"
++
++layout(binding = 1, rgba8) uniform writeonly image2D dst;
++
++#define FSR_RCAS_F 1
++AF4 FsrRcasLoadF(ASU2 p) { return texelFetch(src, clamp(p, ivec2(0), ivec2(pc.output_size) - 1), 0); }
++void FsrRcasInputF(inout AF1 r, inout AF1 g, inout AF1 b) {}
++
++#include "ffx_fsr1.h"
++
++void main() {
++	uvec2 p = gl_GlobalInvocationID.xy;
++	if (any(greaterThanEqual(p, pc.output_size))) return;
++	AU4 con;
++	FsrRcasCon(con, AF1(pc.sharpness));
++	vec3 c;
++	FsrRcasF(c.r, c.g, c.b, p, con);
++	imageStore(dst, ivec2(p), vec4(pc.bgra != 0u ? c.bgr : c, 1.0));
++}
+diff --git a/ps2/gs/shaders/fsr_rcas.comp.spv b/ps2/gs/shaders/fsr_rcas.comp.spv
+new file mode 100644
+index 0000000000000000000000000000000000000000..e3664960f49e8fe310564342f0dbfc2986feb325
+GIT binary patch
+literal 4576
+zcmZvfS*TW37>2j!m=>N)X>_PeQHxTFR3fR4H`#@t6<riWm^Nr-MIl|J{^pQYP=tht
+zm_(^Ln?hv}nFQ5ES(HhU&;T}EScGLs*z^2ny|Os8ak;+t{l@jJwf9+nXUC}iO}{?P
+zfac8R(SA+)8QgR<eUJt;{o3=?X}3-r|JdWR$4{7er3M3=&bFO4XEkRur!n_sJT!C8
+zJQXd*3dZXlO>=-Th&bv8Gfpo<->I-I=1Ukp!6SPhxU*S~Oo-+tvMBqE>X}Y)#*#C3
+z?DUZvRB=`<cR|Hjm)vlM`K@`tDcsqve@M}}7HduI;*nsVv#An@zO&sO<@1ni=?KQT
+z#O^9GQyY&d*m&ooAImJKulO=%{jE_vnb{cXF9)l;ozXO{8-i!HagScxxr~!9|GqH#
+z`91pXA?(`%WMi1Weu9Tl|3VbnjUeBmVk9@Y;8x*`Z|zG8zJmR7JxdEG?;4gdo6|L1
+z)bwxfsq1p6vu5??dz$$S#&U-F#GWg;<Xeesz1lxhbjDI|taS_@b8lfbb|)kLJCINE
+zq~4uiYn2c8X2J5|_9L6S<~}Z1-uUMF+2Wekd%;J0aCh(w8_{&XYkeD$t+|uodNzSI
+zmv{YQ&!^lubZ`f<emj|!`FCnvZvs3w#(4|bo>`Ck{s~ywIQ64{d_EQMXlrh<=iMj0
+z`vRO=zeF~N^`}R(Nn$VRe%x!~rgi-!&WGX5=VP4XFn&w^0v##2P9VF7KY`UdUx$}H
+z+03vX(>X`(`If@T`?$U-MD$#2gY)cIi~ibghm+rqjXm7OFoygZZ0zY940&tX!|d}9
+zI{DoUIqOpXo7uX>^5(YpZ!^s8o|xMf>@EDFf`0?cb)i-NJF@j($WZqrcD_$bXp}X!
+zh%H_Qmh;>i+jsLQO>Hs9=MS)JdaC#w1IxKTU3@i-^C#GR;~2(V%B<aNV*397g>2lr
+z==Ejb<H&OQ5xV^zq^6anCf}RXbOO5;IQcr*=;YIWDY`meCwhI7uP<0mzvN5o{&02d
+zf#AfpH@#z@g<hY;9)v8XUt(u1FO;?Hr@rJn8@oE+P;l~T-#gzh^!g;<aAZ0CdgohJ
+z^7$=EzKgM|^Nj%~pZ2};jYY3d@?DB7r(g2j%vtc9t;XNI^a;17aOMcNws87~TL<U9
+z_=H<uxZ3xX!qvX7!rAxQcSGT7-%W+9eK*6|!`gRi;cDOQg{ysc!r717_l?5UzIzI%
+zZx?6YUcH8&HlrD?-8!P%Q0eTcw$V+Xzwy(~8lu};`Pn<y5#6>*=bmUA-L+Lr?Oa22
+zyDL9?Zy%!DQ|a7OZKLb1Vrpj(qT5^iF8!aizf<X4ySDMWvBcC*yL#>WD!<-qf4|bX
+zc5M@LS`|~fdhH)pe!bWJQKfV3+9u{LRZQ*bwcl3t#l7_Gt|;%%=h*r;&2=s-+#SgJ
+zs7w4i!8rr&oo78U4wo3ND>3dy)<<1p+yhPw_sVx8F@7mATt{NeMb<}MVmu5shWla7
+zu4PH7`w_7BNo^A2F=X#7u6uE@n~yB--6r|}B!|B0;`;=$G1Vpi0&w!XUi*;z3&F<F
+zCNUNxo8O)#|59Z}oxg)U&{ti2mm?cfUGhH*PJVl350n2nurahrjOUTfZ@-iOMP&Ip
+z|G<)8U3^y|8&h5W&c6iqe59V$$f-x2J&WxcWY0lt*CNMOo$HJ3I%M}dw(F5&tIk@Y
+z8%jOV8B^QnhE+Oi(>A(|VEsljw42Es-KL`RT+QI4scrhO6<NJ^ns7V7_ElZ_x(iv}
+zJ@D?*zDtrv-n)x<9C$AC70lW&HRJhDKE1dKSuVM*MwT;9a!mxw`+F#Mlfe3^i`{+5
+ze$)Kkhr1t6-fvmBIbeDJCM4cI^0_{BvD*)p_q~hV2Vi;g$8IjN-#x#J;U0jK_j?!a
+zL9o1kHxlm)VwqQ6><)tEecxht2rOUceFz`Fjea}hI}c9YZ(_KI!SeoXNxUP(GOxPW
+z{S21(J&WD1V0rV-U<dtO_6V|luqO51ef;h58RGzB3j6PGjDw67*!$Z<8_&d7h2MgW
+zclJXJIe#~JZ~q3_$9ucFuNj9K-qV$*a|gDDZ;`FTf!IFl`gyN6hW7f^SpFFI1N~>=
+zXAEN+L)+YozC%{;6Yl%M`A&uVp>Ry}rsuBxBS3%c)%$+TVlDQ@`>p!=w}-z${-yeB
+G82<r<ZmjPB
+
+literal 0
+HcmV?d00001
+
+diff --git a/tests/gs_fsr/main.odin b/tests/gs_fsr/main.odin
+new file mode 100644
+index 0000000..8e7ea6c
+--- /dev/null
++++ b/tests/gs_fsr/main.odin
+@@ -0,0 +1,247 @@
++// FSR 1 on the GPU GS (PS_UPSCALER=fsr1) against AMD's own formulas worked out
++// here per pixel (ps2/gs/shaders/ffx_fsr1.h, FsrEasuF and FsrRcasF): at
++// fractional, whole and no enlargement, by different amounts across and down,
++// at three sharpness settings, red first and blue first, with the filter in 16
++// bits and in 32, and over what a larger picture left behind.
++package main
++
++import "core:fmt"
++import "core:math"
++import "core:os"
++import "ps:core"
++import "ps:ps2/gs"
++
++@(private = "file")
++failed := 0
++
++@(private = "file")
++Pic :: struct {
++	px:   []u32, // RGBA8, red lowest
++	w, h: int,
++}
++
++@(private = "file")
++seed: u64 = 0x2545f4914f6cdd1d
++
++// xorshift64*, fixed seed: the same picture every run.
++@(private = "file")
++rnd :: proc() -> u64 {
++	seed ~= seed >> 12
++	seed ~= seed << 25
++	seed ~= seed >> 27
++	return seed * 0x2545f4914f6cdd1d
++}
++
++// What a game's frame has: soft shading, slanted hard edges, lines one pixel
++// wide, flat black and white, and a corner of noise. Its alpha is noise too,
++// as the GS leaves it: the window's must be solid.
++@(private = "file")
++picture :: proc(w, h: int) -> Pic {
++	p := Pic{make([]u32, w * h), w, h}
++	for y in 0 ..< h {
++		for x in 0 ..< w {
++			fx, fy := f32(x) / f32(w), f32(y) / f32(h)
++			c := [3]f32{0.2 + 0.6 * fx, 0.5 + 0.4 * math.sin(fy * 9 + fx * 4), 0.8 - 0.5 * fy}
++			if 3 * x + 5 * y < w + h {c = c.bgr * 0.4}
++			if 2 * x - y > w {c = {0.9, 0.7, 0.1}}
++			if (x + 2 * y) % 23 == 0 {c = {0.05, 0.1, 0.3}}
++			if x > w / 3 && x < w / 2 && y > h / 3 && y < h / 2 {c = 0}
++			if x > w / 2 && x < w / 2 + 9 && y > h / 3 && y < h / 2 {c = x % 3 == 0 ? 0 : 1}
++			if x > w * 3 / 4 && y > h * 3 / 4 {
++				r := rnd()
++				c = {f32(r >> 16 & 0xff), f32(r >> 24 & 0xff), f32(r >> 32 & 0xff)} / 255
++			}
++			p.px[y * w + x] = pack(c) & 0xffffff | u32(rnd() >> 56) << 24
++		}
++	}
++	return p
++}
++
++@(private = "file")
++pack :: proc(c: [3]f32) -> u32 {
++	v: [3]u32
++	for &o, i in v {o = u32(math.round(clamp(c[i], 0, 1) * 255))}
++	return v.r | v.g << 8 | v.b << 16 | 0xff000000
++}
++
++// The pixel at x, y, and past an edge the edge's.
++@(private = "file")
++load :: proc(p: Pic, x, y: int) -> [3]f32 {
++	v := p.px[clamp(y, 0, p.h - 1) * p.w + clamp(x, 0, p.w - 1)]
++	return {f32(v & 0xff), f32(v >> 8 & 0xff), f32(v >> 16 & 0xff)} / 255
++}
++
++@(private = "file")
++luma :: proc(c: [3]f32) -> f32 {
++	return c.b * 0.5 + (c.r * 0.5 + c.g)
++}
++
++// ffx_a.h's approximations.
++@(private = "file")
++rcp_lo :: proc(a: f32) -> f32 {return transmute(f32)(0x7ef07ebb - transmute(u32)a)}
++@(private = "file")
++rcp_med :: proc(a: f32) -> f32 {
++	b := transmute(f32)(0x7ef19fff - transmute(u32)a)
++	return b * (-b * a + 2)
++}
++@(private = "file")
++rsq_lo :: proc(a: f32) -> f32 {return transmute(f32)(0x5f347d74 - transmute(u32)a >> 1)}
++
++@(private = "file")
++lo3 :: proc(a, b: [3]f32) -> [3]f32 {return {min(a.r, b.r), min(a.g, b.g), min(a.b, b.b)}}
++@(private = "file")
++hi3 :: proc(a, b: [3]f32) -> [3]f32 {return {max(a.r, b.r), max(a.g, b.g), max(a.b, b.b)}}
++
++// FsrEasuF for the output pixel x, y.
++@(private = "file")
++easu :: proc(p: Pic, x, y, dw, dh: int) -> [3]f32 {
++	k := [2]f32{f32(p.w) / f32(dw), f32(p.h) / f32(dh)}
++	pp := [2]f32{f32(x), f32(y)} * k + (0.5 * k - 0.5)
++	fp := [2]f32{math.floor(pp.x), math.floor(pp.y)}
++	pp -= fp
++	fx, fy := int(fp.x), int(fp.y)
++	dir: [2]f32
++	len: f32
++	for i in 0 ..< 4 { // f, g, j and k
++		sx, sy := i & 1, i >> 1
++		w := (sx == 1 ? pp.x : 1 - pp.x) * (sy == 1 ? pp.y : 1 - pp.y)
++		cx, cy := fx + sx, fy + sy
++		c := luma(load(p, cx, cy))
++		step := [2][2]int{{1, 0}, {0, 1}}
++		for s, axis in step {
++			a, b := luma(load(p, cx - s.x, cy - s.y)), luma(load(p, cx + s.x, cy + s.y))
++			l := clamp(abs(b - a) * rcp_lo(max(abs(b - c), abs(c - a))), 0, 1)
++			dir[axis] += (b - a) * w
++			len += l * l * w
++		}
++	}
++	d2 := dir.x * dir.x + dir.y * dir.y
++	if d2 < 1.0 / 32768 {
++		dir.x = 1
++	} else {
++		dir *= rsq_lo(d2)
++	}
++	len *= 0.5
++	len *= len
++	stretch := (dir.x * dir.x + dir.y * dir.y) * rcp_lo(max(abs(dir.x), abs(dir.y)))
++	scale := [2]f32{1 + (stretch - 1) * len, 1 - 0.5 * len}
++	lobe := 0.5 + ((1.0 / 4.0 - 0.04) - 0.5) * len
++	clip := rcp_lo(lobe)
++	sum: [3]f32
++	weight: f32
++	for ty in -1 ..= 2 {
++		for tx in -1 ..= 2 {
++			if (tx == -1 || tx == 2) && (ty == -1 || ty == 2) {continue} // the corners
++			ox, oy := f32(tx) - pp.x, f32(ty) - pp.y
++			v := [2]f32{ox * dir.x + oy * dir.y, ox * -dir.y + oy * dir.x} * scale
++			r2 := min(v.x * v.x + v.y * v.y, clip)
++			base, window := 2.0 / 5.0 * r2 - 1, lobe * r2 - 1
++			w := (25.0 / 16.0 * (base * base) - (25.0 / 16.0 - 1)) * (window * window)
++			sum += load(p, fx + tx, fy + ty) * w
++			weight += w
++		}
++	}
++	f, g, j, q := load(p, fx, fy), load(p, fx + 1, fy), load(p, fx, fy + 1), load(p, fx + 1, fy + 1)
++	return lo3(hi3(hi3(f, g), hi3(j, q)), hi3(lo3(lo3(f, g), lo3(j, q)), sum / weight))
++}
++
++// FsrRcasF for the pixel x, y.
++@(private = "file")
++rcas :: proc(p: Pic, x, y: int, stops: f32) -> [3]f32 {
++	b, d, e, f, h := load(p, x, y - 1), load(p, x - 1, y), load(p, x, y), load(p, x + 1, y), load(p, x, y + 1)
++	mn, mx := lo3(lo3(b, d), lo3(f, h)), hi3(hi3(b, d), hi3(f, h))
++	lobe := min(f32)
++	for i in 0 ..< 3 {
++		// 0 / 0 where all four are black, or white: the other limit holds.
++		hit := min(f32)
++		if mx[i] > 0 {hit = max(hit, -min(mn[i], e[i]) / (4 * mx[i]))}
++		if mn[i] < 1 {hit = max(hit, (1 - max(mx[i], e[i])) / (4 * mn[i] - 4))}
++		lobe = max(lobe, hit)
++	}
++	lobe = max(-(0.25 - 1.0 / 16.0), min(lobe, 0)) * math.pow(2, -stops)
++	return (lobe * b + lobe * d + lobe * h + lobe * f + e) * rcp_med(4 * lobe + 1)
++}
++
++@(private = "file")
++fsr :: proc(p: Pic, dw, dh: int, sharpness: int) -> Pic {
++	big := Pic{make([]u32, dw * dh), dw, dh}
++	defer delete(big.px)
++	for &v, i in big.px {v = pack(easu(p, i % dw, i / dw, dw, dh))}
++	out := Pic{make([]u32, dw * dh), dw, dh}
++	for &v, i in out.px {v = pack(rcas(big, i % dw, i / dw, f32(100 - sharpness) / 50))}
++	return out
++}
++
++// A value may be off by what a device's rounding between the passes comes to
++// at full sharpness, four levels; and one in LOOSE by more, where the picture
++// turns from one edge to another and a rounding picks the other.
++@(private = "file")
++OFF :: 4
++@(private = "file")
++LOOSE :: 400
++
++@(private = "file")
++check :: proc(p: Pic, dw, dh: int, sharpness: int, bgra, half: bool) {
++	got, ok := gs.probe_hw_fsr(p.px, u32(p.w), u32(p.h), u32(dw), u32(dh), sharpness, bgra, half)
++	if !ok {
++		fmt.eprintfln("FAIL gs_fsr: no picture, %d bits", half ? 16 : 32)
++		failed += 1
++		return
++	}
++	defer delete(got)
++	want := fsr(p, dw, dh, sharpness)
++	defer delete(want.px)
++	bad, edge, clear, worst, at := 0, 0, 0, 0, 0
++	for v, i in got {
++		if v >> 24 != 0xff {clear += 1}
++		x, y := i % dw, i / dw
++		for c in 0 ..< 3 {
++			g := int(v >> uint(8 * (bgra ? 2 - c : c)) & 0xff)
++			off := abs(g - int(want.px[i] >> uint(8 * c) & 0xff))
++			if off > OFF {
++				bad += 1
++				if x == 0 || y == 0 || x == dw - 1 || y == dh - 1 {edge += 1}
++			}
++			if off > worst {worst, at = off, i}
++		}
++	}
++	// The outermost pixels by themselves too: they are few, and the ones that
++	// a wrong size or a missing clamp gets wrong.
++	if bad * LOOSE > 3 * dw * dh || edge * LOOSE > 3 * 2 * (dw + dh) || clear > 0 {
++		fmt.eprintfln(
++			"FAIL gs_fsr: %dx%d to %dx%d, sharpness %d, %s first, %d bits: of %d values %d off by over %d, %d of them at the border, the worst by %d at %d,%d; %d pixels not solid",
++			p.w, p.h, dw, dh, sharpness, bgra ? "blue" : "red", half ? 16 : 32, 3 * dw * dh, bad, OFF, edge, worst, at % dw, at / dw, clear,
++		)
++		failed += 1
++	}
++}
++
++main :: proc() {
++	if !gs.hw_init(nil, 1) {
++		fmt.eprintln("gs_fsr: skip, no Vulkan device")
++		return
++	}
++	large, small := picture(160, 112), picture(97, 64)
++	Case :: struct {
++		p:         Pic,
++		dw, dh:    int,
++		sharpness: int,
++		bgra:      bool,
++	}
++	// The largest first: the others then have its leavings around them.
++	cases := [?]Case {
++		{large, 373, 261, 90, true},
++		{large, 320, 224, 100, false},
++		{small, 97, 64, 90, true},
++		{small, 131, 199, 50, true},
++		{small, 211, 65, 0, false},
++		{small, 388, 256, 90, true},
++		{small, 291, 192, 90, true},
++	}
++	for c in cases {
++		if core.vkc.half {check(c.p, c.dw, c.dh, c.sharpness, c.bgra, true)}
++		check(c.p, c.dw, c.dh, c.sharpness, c.bgra, false)
++	}
++	if failed > 0 {os.exit(1)}
++	fmt.printfln("gs_fsr: %d pictures as AMD's formulas have them, %s", len(cases), core.vkc.half ? "in 16 bits and in 32" : "in 32 bits")
++}

@@ -490,7 +490,7 @@ config_value :: proc(c: Config, option: Config_Option) -> string {
 	switch option {
 	case .Sw: return on(c.software)
 	case .Scale: return fmt.tprintf("%dx", c.scale)
-	case .Upscaler: return c.upscaler == .Fsr1 ? "fsr1" : "linear"
+	case .Upscaler: return upscaler_name(c.upscaler)
 	case .Sharpness: return fmt.tprintf("%d%%", c.sharpness)
 	case .Aspect: return aspect_name(c.aspect)
 	case .Loc: return c.loc == "" ? "none" : c.loc

@@ -68,16 +68,17 @@
     },
     {
       "id": "upscaler", "label": "Output upscaler", "group": "Video",
-      "help": "How the picture is stretched to your window. FSR 1 is sharper when the window is bigger than the internal resolution.",
+      "help": "How the picture is stretched to your window. FSR 1 is sharper when the window is bigger than the internal resolution. FSR 3 is an experiment: it builds each picture from several frames, and is slow on graphics built into the processor.",
       "choices": [
         { "label": "FSR 1", "set": { "upscaler": "\"fsr1\"" } },
+        { "label": "FSR 3 (experimental)", "set": { "upscaler": "\"fsr3\"" } },
         { "label": "Linear", "set": { "upscaler": "\"linear\"" } }
       ],
       "defaults": { "upscaler": "\"fsr1\"" }
     },
     {
-      "id": "sharpness", "label": "FSR 1 sharpness", "group": "Video",
-      "help": "How far FSR 1 sharpens the picture it enlarges. Linear output is never sharpened.",
+      "id": "sharpness", "label": "FSR sharpness", "group": "Video",
+      "help": "How far FSR 1 or FSR 3 sharpens the picture it enlarges. Linear output is never sharpened.",
       "choices": [
         { "label": "0%", "set": { "sharpness": "0" } },
         { "label": "10%", "set": { "sharpness": "10" } },

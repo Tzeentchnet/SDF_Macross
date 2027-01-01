@@ -35,6 +35,7 @@ Menu_State :: struct {
 	running:  Config, // as the running game has it
 	vulkan:   bool,
 	captions: bool, // subtitles can be switched in the running game
+	fsr3:     bool, // and so can FSR 3: the game was started with it
 	page:     Ui_Page,
 	rows:     [MENU_ROWS]Ui_Row,
 	stick:    Ui_Stick,
@@ -71,6 +72,7 @@ menu_init :: proc(l: Local, cfg: Config) {
 	menu.on, menu.l = true, l
 	menu.cfg, menu.running = cfg, cfg
 	menu.cfg.dirty, menu.running.dirty = {}, {}
+	menu.fsr3 = cfg.upscaler == .Fsr3
 	if core.env("HEADLESS") != "1" {host.pad_hook = menu_pad}
 }
 
@@ -153,13 +155,26 @@ menu_run :: proc() {
 
 // ------------------------------------------------------------ the page
 
+// When what r is set to now reaches the running game.
+menu_applies :: proc(m: ^Menu_State, r: Option_Row) -> Applies {
+	// The renderer sets aside what FSR 3 needs as it starts, or not at all.
+	if r == .Upscaler && m.cfg.upscaler == .Fsr3 && !m.fsr3 {return .Next_Start}
+	return option_applies(r, m.vulkan, m.captions)
+}
+
 // The options chosen that the running game does not have yet.
 menu_waiting :: proc(m: ^Menu_State, when_: Applies) -> (out: bit_set[Config_Option]) {
 	differs := config_differs(m.cfg, m.running)
 	for r in Option_Row {
-		if option_applies(r, m.vulkan, m.captions) == when_ {out += option_settings(r) & differs}
+		if r == .Preset {continue} // the two rows after it have its settings
+		if menu_applies(m, r) == when_ {out += option_settings(r) & differs}
 	}
 	return
+}
+
+// The upscaler the running game is to use now: the one it has while FSR 3 waits.
+menu_upscaler :: proc(m: ^Menu_State) -> Upscaler {
+	return menu_applies(m, .Upscaler) == .Now ? m.cfg.upscaler : m.running.upscaler
 }
 
 // Rows, help and marks for what is chosen now. The strings live in the temp
@@ -183,7 +198,7 @@ menu_page :: proc(m: ^Menu_State) {
 	case:
 		r := Option_Row(p.sel)
 		note := ""
-		switch option_applies(r, m.vulkan, m.captions) {
+		switch menu_applies(m, r) {
 		case .Now:
 			if r == .Subtitles {note = " Changes from the next line on."}
 		case .On_Close: note = " Changes when you go back to the game."
@@ -197,7 +212,10 @@ menu_page :: proc(m: ^Menu_State) {
 menu_status :: proc(o: gs.Output, vulkan: bool) -> string {
 	if o.from.x == 0 || o.from.y == 0 {return "Paused"}
 	how := vulkan ? "linear" : "software renderer"
-	if o.fsr {how = "FSR 1"}
+	#partial switch o.by {
+	case .Fsr1: how = "FSR 1"
+	case .Fsr3: how = "FSR 3"
+	}
 	return fmt.tprintf("Paused. Picture: %dx%d, shown at %dx%d (%s)", o.from.x, o.from.y, o.to.x, o.to.y, how)
 }
 
@@ -235,9 +253,13 @@ menu_press :: proc(m: ^Menu_State, a: Ui_Action) -> Menu_Event {
 @(private = "file")
 menu_apply :: proc() {
 	c, run := &menu.cfg, &menu.running
-	if menu.vulkan && (c.upscaler != run.upscaler || c.sharpness != run.sharpness) {
-		host.output_scaling(c.upscaler == .Fsr1, c.sharpness)
-		run.upscaler, run.sharpness = c.upscaler, c.sharpness
+	upscaler := menu_upscaler(&menu.state)
+	if menu.vulkan && (upscaler != run.upscaler || c.sharpness != run.sharpness) {
+		by := [Upscaler]gs.Upscaler{.Linear = .Linear, .Fsr1 = .Fsr1, .Fsr3 = .Fsr3}
+		if !host.output_scaling(by[upscaler], c.sharpness) && upscaler == .Fsr3 {
+			menu.problem = "FSR 3 does not work on this graphics card."
+		}
+		run.upscaler, run.sharpness = upscaler, c.sharpness
 	}
 	if c.fullscreen != run.fullscreen {
 		if display_switch(c.fullscreen) {

@@ -1,0 +1,484 @@
+diff --git a/docs/settings.md b/docs/settings.md
+index 7d242b4..859d8b5 100644
+--- a/docs/settings.md
++++ b/docs/settings.md
+@@ -26 +26,2 @@ variable always wins over both.
+-| `PS_MOTION_LOG` | PS2 | `1` prints a line for each frame: how many triangles were found in the frame before, and whether the HUD came apart. |
++| `PS_MOTION_JITTER` | PS2 | Turns `PS_MOTION` on and moves each frame's 3D by part of a pixel, which a temporal upscaler needs. The HUD, movies and menus stay. `<n>` takes the next of `n` places each frame, in AMD's order. `<x>,<y>` moves every frame by that much, right and down, in pixels of the internal resolution. Nothing takes the movement out again yet, so the picture shakes. |
++| `PS_MOTION_LOG` | PS2 | `1` prints a line for each frame: how far its 3D was moved, how many triangles were found in the frame before, and whether the HUD came apart. |
+diff --git a/docs/testing.md b/docs/testing.md
+index 55026db..074a89b 100644
+--- a/docs/testing.md
++++ b/docs/testing.md
+@@ -190 +190 @@ from the jobs beside it.
+-| `gs_motion` | What `PS_MOTION=1` works out for a temporal upscaler: the triangle matcher on 160 frames of a tiled ground whose tiles are known, with a shaking camera and a cut; then, on the Vulkan GS at scales 1 to 3, every pixel's motion and depth against the triangle in front there, and the HUD taken off the picture: the scene under it bit for bit the frame without one, and both together the picture shown. Without a Vulkan device that part is skipped, which it says on stderr |
++| `gs_motion` | What `PS_MOTION=1` works out for a temporal upscaler: the triangle matcher on 160 frames of a tiled ground whose tiles are known, with a shaking camera and a cut; then, on the Vulkan GS at scales 1 to 3, every pixel's motion and depth against the triangle in front there, and the HUD taken off the picture: the scene under it bit for bit the frame without one, and both together the picture shown; all of it again with the 3D moved by part of a pixel each frame (`PS_MOTION_JITTER`), which must not show in the motion, and by whole pixels, which must give the same scene that far over, the HUD and a menu staying where they are. Without a Vulkan device that part is skipped, which it says on stderr |
+diff --git a/ps2/gs/gpu.odin b/ps2/gs/gpu.odin
+index b7ef44d..5b7c8f3 100644
+--- a/ps2/gs/gpu.odin
++++ b/ps2/gs/gpu.odin
+@@ -2956 +2956,6 @@ hw_draw :: proc(c: ^Ctx, kind: u64) {
+-	if motion_on {motion_prim(c, kind)}
++	shifted := false
++	if motion_on {
++		motion_prim(c, kind)
++		shifted = motion_shift(c, kind)
++	}
++	defer if shifted {motion_unshift()}
+diff --git a/ps2/gs/gpu_motion.odin b/ps2/gs/gpu_motion.odin
+index 52291a3..9704864 100644
+--- a/ps2/gs/gpu_motion.odin
++++ b/ps2/gs/gpu_motion.odin
+@@ -13,0 +14,9 @@
++// Such an upscaler also wants each frame's 3D moved by another part of a pixel
++// (motion_jitter), so that its pixels fall on other points of the scene and
++// several frames together hold more of it than one. motion_shift moves what
++// has perspective, a primitive at a time, before anything looks at where it
++// lies. The clear, fades, movies and the HUD have none and stay. The vectors
++// leave the shift out: a scene that stands still has no motion. A frame is
++// moved only when the one before had something solid: an upscaler has nothing
++// to follow in a menu.
++//
+@@ -27,0 +37 @@ import "core:fmt"
++import "core:strconv"
+@@ -75,0 +86 @@ Motion_View_PC :: struct {
++	jitter:                          [2]f32, // the frame before's, less this one's
+@@ -85,0 +97 @@ Motion_Rec :: struct {
++	jitter:          [2]f32, // output pixels its 3D is moved by
+@@ -91,0 +104 @@ Motion_Rec :: struct {
++	early:           int, // those the scene went on over in the frame before
+@@ -111,0 +125 @@ mot: struct {
++	still:                 [3][2]f32, // where motion_shift took queue's corners from
+@@ -126 +140,2 @@ motion_init :: proc() {
+-	motion_on = core.env("MOTION") == "1" || view != ""
++	jitter := core.env("MOTION_JITTER")
++	motion_on = core.env("MOTION") == "1" || view != "" || jitter != ""
+@@ -135,0 +151,16 @@ motion_init :: proc() {
++	if jitter != "" {
++		x, comma, y := strings.partition(jitter, ",")
++		ok, ok_y: bool
++		if comma == "" {
++			motion_jitter.n, ok = strconv.parse_int(x)
++			ok &&= motion_jitter.n > 0
++		} else {
++			motion_jitter.at.x, ok = strconv.parse_f32(x)
++			motion_jitter.at.y, ok_y = strconv.parse_f32(y)
++			ok &&= ok_y
++		}
++		if !ok {
++			motion_jitter = {}
++			fmt.eprintfln("gs: MOTION_JITTER is a number of places or <x>,<y>, not %q", jitter)
++		}
++	}
+@@ -251,0 +283,40 @@ wipes :: proc(c: ^Ctx, kind: u64, r: ^Motion_Rec) -> bool {
++// Whether the primitive has perspective, and so is part of the 3D scene: a
++// texture's 1 / w is not 1, or its corners lie at different depths.
++@(private = "file")
++solid_place :: proc(c: ^Ctx, vs: []Vertex) -> bool {
++	for v in vs {
++		if c.tme && !c.fst && v.q != 1 || v.z != vs[0].z {return true}
++	}
++	return false
++}
++
++// Move the primitive in queue by the frame's jitter, if it is part of the
++// scene: true, and motion_unshift puts it back, as a strip's next triangle
++// takes two of its corners. Points and sprites stay: they cover whole pixels.
++@(private)
++motion_shift :: proc(c: ^Ctx, kind: u64) -> bool {
++	r := &mot.recs[mot.at]
++	if !mot.live || !c.on_display || r.jitter == {} || kind == 0 || kind > 5 {return false}
++	vs := queue[:kind < 3 ? 2 : 3]
++	if !solid_place(c, vs) {
++		// A picture in the midst of the scene, such as a briefing's portrait,
++		// looks like the HUD until the scene goes on over it. It is not taken
++		// off, so it must move with the rest: when as many runs began in the
++		// frame before, and none of them was the last, this one is not either.
++		if !c.tme || c.z_write || (r.split ? r.starts : r.starts + 1) > r.early {return false}
++		for v in vs {if motion_hud_z <= 0 || v.z < motion_hud_z {return false}}
++	}
++	d := r.jitter / f32(hw.scale)
++	for &v, i in queue {
++		mot.still[i] = {v.x, v.y}
++		v.x += d.x
++		v.y += d.y
++	}
++	return true
++}
++
++@(private)
++motion_unshift :: proc() {
++	for &v, i in queue {v.x, v.y = mot.still[i].x, mot.still[i].y}
++}
++
+@@ -278,0 +350,4 @@ motion_prim :: proc(c: ^Ctx, kind: u64) {
++		prev := &mot.recs[(mot.at + RECS - 1) % RECS]
++		follows := prev.done && prev.serial + 1 == r.serial
++		r.jitter = follows && prev.n > 0 ? motion_jitter_at(motion_jitter, r.serial) : {}
++		r.early = follows ? prev.starts - int(prev.split) : 0
+@@ -295,0 +371 @@ motion_prim :: proc(c: ^Ctx, kind: u64) {
++	t.shift = solid_place(c, queue[:])
+@@ -338,2 +414,2 @@ motion_finish :: proc() {
+-			"motion: frame %d at %x %dx%d: solid %d, matched %d, by order %d, lost %d of %d%s%s; HUD %s; matched in %.2f ms",
+-			r.serial, r.fbp, r.w, r.h, r.stats.solid, r.stats.matched, r.stats.order, r.stats.lost, r.stats.seen,
++			"motion: frame %d at %x %dx%d, jitter %.3f,%.3f: solid %d, matched %d, by order %d, lost %d of %d%s%s; HUD %s; matched in %.2f ms",
++			r.serial, r.fbp, r.w, r.h, r.jitter.x, r.jitter.y, r.stats.solid, r.stats.matched, r.stats.order, r.stats.lost, r.stats.seen,
+@@ -375 +451,3 @@ pass :: proc(cmd: vk.CommandBuffer, pipe: vk.Pipeline, layout: vk.PipelineLayout
+-// slot's ring for motion.vert.
++// slot's ring for motion.vert: where they were drawn, jitter and all, as
++// motion.frag looks for them in the depth buffer. Where they were before is
++// moved by the same, so the jitter is not part of the motion.
+@@ -385,0 +464 @@ solid_verts :: proc(r, prev: ^Motion_Rec) #no_bounds_check {
++		j := t.shift ? r.jitter / f32(hw.scale) : {}
+@@ -389 +468 @@ solid_verts :: proc(r, prev: ^Motion_Rec) #no_bounds_check {
+-			out[mot.ntv + i] = {x = v.x, y = v.y, z = v.z, was_x = p.v[i].x * k, was_y = p.v[i].y * k, was_w = k}
++			out[mot.ntv + i] = {x = v.x + j.x, y = v.y + j.y, z = v.z, was_x = (p.v[i].x + j.x) * k, was_y = (p.v[i].y + j.y) * k, was_w = k}
+@@ -598,0 +678 @@ motion_show :: proc(s: ^Slot, fbp, dbx, dby: u32) {
++		old.jitter - r.jitter,
+@@ -610,0 +691 @@ Probe_Motion :: struct {
++	jitter:     [2]f32, // output pixels
+@@ -622 +703 @@ probe_hw_motion :: proc(allocator := context.allocator) -> (p: Probe_Motion, ok:
+-	p.stats, p.split = r.stats, r.split
++	p.stats, p.split, p.jitter = r.stats, r.split, r.jitter
+diff --git a/ps2/gs/motion.odin b/ps2/gs/motion.odin
+index acaa3a4..3539082 100644
+--- a/ps2/gs/motion.odin
++++ b/ps2/gs/motion.odin
+@@ -27,0 +28,26 @@ motion_hud_z: f64
++// How each frame's 3D is moved by part of a pixel, for an upscaler that builds
++// its picture from several frames: with n set (MOTION_JITTER=<n>), by the next
++// of n places spread over the pixel, AMD's own sequence; with at set
++// (MOTION_JITTER=<x>,<y>), by that much every time. In pixels of the internal
++// resolution, right and down: what FSR 2 and 3 take as jitterOffset.
++Motion_Jitter :: struct {
++	n:  int,
++	at: [2]f32,
++}
++motion_jitter: Motion_Jitter
++
++// The jitter of frame number serial.
++motion_jitter_at :: proc "contextless" (j: Motion_Jitter, serial: u64) -> [2]f32 {
++	if j.n <= 0 {return j.at}
++	halton :: proc "contextless" (i, base: int) -> (r: f32) {
++		f := f32(1)
++		for i := i; i > 0; i /= base {
++			f /= f32(base)
++			r += f * f32(i % base)
++		}
++		return
++	}
++	i := int(serial % u64(j.n)) + 1
++	return {halton(i, 2) - 0.5, halton(i, 3) - 0.5}
++}
++
+@@ -60,0 +87 @@ Motion_Tri :: struct {
++	shift:  bool, // the frame's jitter moves it; v is where it is without
+diff --git a/ps2/gs/shaders/motion_view.comp b/ps2/gs/shaders/motion_view.comp
+index 99c5494..768b66a 100644
+--- a/ps2/gs/shaders/motion_view.comp
++++ b/ps2/gs/shaders/motion_view.comp
+@@ -19,0 +20 @@ layout(push_constant) uniform PC {
++	vec2 jitter; // how much farther the frame before was moved by its jitter
+@@ -53 +54 @@ void main() {
+-	vec2 q = vec2(p) + mv;
++	vec2 q = vec2(p) + mv + pc.jitter;
+diff --git a/ps2/gs/shaders/motion_view.comp.spv b/ps2/gs/shaders/motion_view.comp.spv
+index f0c528761311ce888d1717755a5990689bc0eb6c..86dd674adcf89457dc98525cd1f1a5dff3531b68 100644
+GIT binary patch
+literal 9968
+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
+
+literal 9856
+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
+
+diff --git a/tests/gs_motion/main.odin b/tests/gs_motion/main.odin
+index fa3b52d..2978eee 100644
+--- a/tests/gs_motion/main.odin
++++ b/tests/gs_motion/main.odin
+@@ -18 +18,7 @@
+-// mipmap addresses, and two read a texture uploaded anew between them. Needs a
++// mipmap addresses, and two read a texture uploaded anew between them.
++//
++// Once more with each frame's 3D moved by part of a pixel (motion_jitter): the
++// same checks hold, each pixel taken where it now falls on the scene and the
++// motion free of the shift. Moved by a whole pixel, the scene is the one that
++// is not moved, a pixel over, with a picture the scene goes on over; the HUD's
++// layer stays; and a menu, with nothing solid, is not moved at all. Needs a
+@@ -293,0 +300,12 @@ sprite :: proc(flags: u64, x0, y0, x1, y1: f32, rgba: u64, z: u64, u, v: u64) {
++// The texture as a flat strip, the way a game may draw its HUD instead.
++@(private = "file")
++flat :: proc(x0, y0, x1, y1: f32, z: u64) {
++	reg(0x00, 4 | TME | ABE) // PRIM: TRIANGLESTRIP
++	for i in 0 ..< 4 {
++		x, y := f32(i & 1), f32(i >> 1)
++		reg(0x01, 0x80808080 | u64(transmute(u32)f32(1)) << 32)
++		reg(0x02, u64(transmute(u32)x) | u64(transmute(u32)y) << 32)
++		xyz(x0 + (x1 - x0) * x, y0 + (y1 - y0) * y, z)
++	}
++}
++
+@@ -300 +318,4 @@ LERP, ADD :: 1 << 2 | 1 << 6, 2 << 2 | 1 << 6 // ALPHA_1: (Cs - Cd) * As + Cd, C
+-Hud :: enum {None, Plain, Twice, Date}
++PICTURE :: [2]f32{230, 20} // Early's, 40 x 40
++
++@(private = "file")
++Hud :: enum {None, Plain, Twice, Date, Early, Menu}
+@@ -304 +325,2 @@ Hud :: enum {None, Plain, Twice, Date}
+-// a sprite no layer can hold.
++// a sprite no layer can hold; Early is a picture that the scene goes on over,
++// and then the HUD; Menu draws the HUD and none of the world.
+@@ -329 +351,2 @@ frame :: proc(t: int, c: Camera, hud: Hud, tris: ^[dynamic]gs.Motion_Tri, holes:
+-	for &w in world(t, c) {
++	for &w, n in world(t, c) {
++		if hud == .Menu {break}
+@@ -338,2 +361,14 @@ frame :: proc(t: int, c: Camera, hud: Hud, tris: ^[dynamic]gs.Motion_Tri, holes:
+-		reg(0x00, 3 | TME) // PRIM: TRIANGLE
+-		for v, i in m.v {
++		// Every fourth as a strip whose first triangle is a line: the second
++		// takes two corners that were drawn with before.
++		strip := n % 4 == 0
++		reg(0x00, strip ? 4 | TME : 3 | TME) // PRIM: TRIANGLESTRIP or TRIANGLE
++		if strip {
++			line := m
++			line.v, line.uv = {m.v[0], m.v[0], m.v[1]}, {m.uv[0], m.uv[0], m.uv[1]}
++			gs.motion_tri_name(&line, w.holes ? 2 : 1)
++			append(tris, line)
++			append(holes, false)
++		}
++		order := [4]int{0, 0, 1, 2}
++		for i in order[strip ? 0 : 1:] {
++			v := m.v[i]
+@@ -362,0 +398,12 @@ frame :: proc(t: int, c: Camera, hud: Hud, tris: ^[dynamic]gs.Motion_Tri, holes:
++	if hud == .Early {
++		upload(HUD_TEX, 64, 64, picture(64, 64, 5))
++		reg(0x06, tex0(HUD_TEX, 64, 64))
++		reg(0x42, LERP)
++		flat(PICTURE.x, PICTURE.y, PICTURE.x + 40, PICTURE.y + 40, HUD_Z)
++		// The scene again: a pane in front of the picture's corner.
++		reg(0x00, 3 | ABE)
++		reg(0x01, 0x40208040)
++		xyz(PICTURE.x + 20, PICTURE.y + 20, HUD_Z - 64)
++		xyz(PICTURE.x + 60, PICTURE.y + 20, HUD_Z - 128)
++		xyz(PICTURE.x + 20, PICTURE.y + 60, HUD_Z - 128)
++	}
+@@ -374,0 +422 @@ frame :: proc(t: int, c: Camera, hud: Hud, tris: ^[dynamic]gs.Motion_Tri, holes:
++		flat(240, 90, 280, 130, HUD_Z)
+@@ -407,0 +456 @@ check_pixels :: proc(name: string, scale: int, p: ^gs.Probe_Motion, cur, prev: [
++	row := make([dynamic]int, context.temp_allocator) // the triangles that reach a row
+@@ -408,0 +458,5 @@ check_pixels :: proc(name: string, scale: int, p: ^gs.Probe_Motion, cur, prev: [
++		clear(&row)
++		for &t, i in cur {
++			at := (f32(y) - p.jitter.y) / f32(scale)
++			if min(t.v[0].y, t.v[1].y, t.v[2].y) - 1 <= at && max(t.v[0].y, t.v[1].y, t.v[2].y) + 1 >= at {append(&row, i)}
++		}
+@@ -410 +464 @@ check_pixels :: proc(name: string, scale: int, p: ^gs.Probe_Motion, cur, prev: [
+-			at := [2]f32{f32(x), f32(y)} / f32(scale)
++			at := ([2]f32{f32(x), f32(y)} - p.jitter) / f32(scale) // on the scene
+@@ -418 +472,2 @@ check_pixels :: proc(name: string, scale: int, p: ^gs.Probe_Motion, cur, prev: [
+-			for &t, i in cur {
++			for i in row {
++				t := &cur[i]
+@@ -510,0 +566,41 @@ check_joined :: proc(name: string, scale: int, p: ^gs.Probe_Motion) {
++// What motion_jitter moves and what it leaves: moved by one GS pixel each way,
++// every sample falls where its neighbour's did.
++@(private = "file")
++jitter_tests :: proc(scale: u32, tris: ^[dynamic]gs.Motion_Tri, holes: ^[dynamic]bool) {
++	shown :: proc(scale: u32, at: [2]f32, hud: Hud, tris: ^[dynamic]gs.Motion_Tri, holes: ^[dynamic]bool) -> (p: gs.Probe_Motion) {
++		// What a frame is moved by depends on the one before.
++		gs.motion_jitter = {at = at}
++		for t in 4 ..= 6 {frame(t, camera(30), hud, tris, holes)}
++		ok: bool
++		p, ok = gs.probe_hw_motion()
++		if !ok {fail("FAIL gs_motion jitter scale %d: no frame", scale)}
++		return
++	}
++	s := int(scale)
++	for hud in ([2]Hud{.Plain, .Early}) {
++		a, b := shown(scale, {}, hud, tris, holes), shown(scale, {f32(s), f32(s)}, hud, tris, holes)
++		if a.w != b.w || a.h != b.h || a.w == 0 {fail("FAIL gs_motion jitter scale %d: %dx%d and %dx%d", scale, a.w, a.h, b.w, b.h); return}
++		if !a.split || !b.split {fail("FAIL gs_motion jitter scale %d, %v: HUD split %v, moved %v", scale, hud, a.split, b.split)}
++		if !slice.equal(a.hud, b.hud) {fail("FAIL gs_motion jitter scale %d, %v: the HUD moved", scale, hud)}
++		bad, seen, flat := 0, 0, 0
++		for y in s ..< a.h {
++			for x in s ..< a.w {
++				// The glow over the scene is a sprite, which stays.
++				if x >= 30 * s && x <= 131 * s && y >= 40 * s && y <= 121 * s {continue}
++				v, w := a.scene[(y - s) * a.w + x - s], b.scene[y * a.w + x]
++				seen += 1
++				if v != a.scene[y * a.w + x] {flat += 1}
++				for sh in ([3]uint{0, 8, 16}) {
++					if abs(int(v >> sh & 0xff) - int(w >> sh & 0xff)) > 2 {bad += 1; break}
++				}
++			}
++		}
++		// A sample on the edge of a texel or a triangle may fall either way.
++		if bad * 500 > seen {fail("FAIL gs_motion jitter scale %d, %v: %d of %d pixels are not a pixel over", scale, hud, bad, seen)}
++		if flat * 4 < seen {fail("FAIL gs_motion jitter scale %d, %v: %d of %d pixels differ from their neighbour: too few to tell", scale, hud, flat, seen)}
++	}
++	menu := shown(scale, {f32(s), f32(s)}, .Menu, tris, holes)
++	if menu.jitter != {} {fail("FAIL gs_motion jitter scale %d: a menu moved by %v", scale, menu.jitter)}
++	gs.motion_jitter = {}
++}
++
+@@ -549 +645,9 @@ child :: proc(scale: u32) -> ! {
+-	for s, n in steps {
++	PLACES :: 7
++	was: [2]f32
++	for i in 0 ..< 2 * len(steps) {
++		// The second time each frame is moved by another of PLACES.
++		s, n := steps[i % len(steps)], i
++		if i == len(steps) {
++			gs.motion_jitter = {n = PLACES}
++			s.cut = true // nothing of the last step is in the first
++		}
+@@ -556,0 +661,4 @@ child :: proc(scale: u32) -> ! {
++		if i < len(steps) ? p.jitter != {} : p.jitter == was || max(abs(p.jitter.x), abs(p.jitter.y)) > 0.5 {
++			fail("FAIL gs_motion %s scale %d: moved by %v after %v", s.name, scale, p.jitter, was)
++		}
++		was = p.jitter
+@@ -581,2 +689,6 @@ child :: proc(scale: u32) -> ! {
+-	same("under a hud", scale, 5, 20, .Plain, &tris[0], &holes)
+-	same("under a hud again", scale, 7, 24, .Twice, &tris[0], &holes)
++	for at in ([2][2]f32{{}, {0.3, -0.45}}) {
++		gs.motion_jitter = {at = at}
++		same("under a hud", scale, 5, 20, .Plain, &tris[0], &holes)
++		same("under a hud again", scale, 7, 24, .Twice, &tris[0], &holes)
++	}
++	jitter_tests(scale, &tris[0], &holes)

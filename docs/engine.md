@@ -292,7 +292,7 @@ The scanout buffer is also device-local. Host-visible readback is allocated
 and copied only for screenshots, thumbnails, and other CPU consumers rather
 than every presented frame.
 
-### FSR 1 and temporal-upscaling limits
+### FSR 1
 
 The Vulkan presentation path offers AMD FidelityFX Super Resolution 1.0.2:
 EASU spatial upscaling followed by RCAS sharpening. It operates only on the
@@ -300,35 +300,286 @@ current color image, so it fits the PS2 GS output available here. When either
 internal dimension exceeds the centered 4:3 presentation target, the renderer
 uses the existing linear downscale instead.
 
-FSR writes its final pixels through a buffer-to-swapchain copy. Windows
-commonly exposes a `B8G8R8A8` swapchain, so packing that buffer as RGBA swaps
-red and blue only in the presented window even though GS screenshots and the
-software/Vulkan frame data remain correct. The RCAS output now packs BGRA for
-that surface and RGBA for `R8G8B8A8`; unrecognized swapchain formats fall back
-to the image-blit path. This corrects blue character art and red ship
-thrusters without changing texture, CLUT, or GS framebuffer interpretation.
+Framework patch `0011` made it more than twice as fast at 1x. The formulas are still
+AMD's, but the old shader read the picture from a plain buffer, and a small
+graphics chip spent more time finding and unpacking the pixels than on the
+filter. Now:
 
-FSR 3 temporal upscaling, DLSS Super Resolution, FSR 3 Frame Interpolation,
-and DLSS Frame Generation are not exposed. The current GS renderer does not
-produce the required conventional depth surface, per-pixel motion vectors,
-temporal jitter/history, camera transforms, reactive masks, or UI separation.
-It also lacks the presentation pacing and latency integration required for
-generated frames. AMD's integration guide warns that missing motion vectors
-cause ghosting and that poor temporal inputs amplify artifacts in interpolated
-frames. Frame generation would also be the wrong substitute for validating and
-optimizing real frames throughout every mission.
+1. The picture is copied to a texture, where the card's own hardware does that
+   work.
+2. A first pass finds the edges, once for each pixel the game drew. AMD's shader
+   finds them again for each pixel of the window.
+3. EASU enlarges the picture, with 16-bit arithmetic if the card has it.
+4. RCAS sharpens it, and the result is copied to the window.
 
-The public projects surveyed do not establish a PS2 precedent for those
-features:
+GPU time in first-mission flight at 1x. A frame has 16.7 ms, and the last two
+columns are the game and FSR 1 together:
 
+| Picture | Radeon integrated, old | Radeon integrated, new | Whole frame, old | Whole frame, new |
+|---|---:|---:|---:|---:|
+| 960x720 | 1.7 ms | 0.5 ms | 8.8 ms | 7.8 ms |
+| 1280x960 | 3.4 ms | 1.4 ms | 10.2 ms | 8.5 ms |
+| 1440x1080 | 4.3 ms | 1.8 ms | 11.2 ms | 9.3 ms |
+| 1920x1440 | 7.8 ms | 2.9 ms | 15.0 ms | 10.6 ms |
+| 2880x2160 (4K, 4:3) | 17.8 ms | 7.0 ms | 25.2 ms | 14.8 ms |
+
+So at 4K that chip went from about 40 frames a second to within the limit, with
+little to spare. Enlarging from 2x instead costs 0.6 to 1.2 ms more. On the RTX
+5070 it went from 0.65 to 0.32 ms at 4K. These pictures were drawn off screen, so
+showing them on a 4K display is not included.
+
+Between 5% and 8% of the colour values differ from the old shader's, most of them
+by one step of 255, and the two look the same side by side. The framework test
+[`gs_fsr`](testing.md#renderer-tests) compares the result with AMD's formulas.
+
+Windows commonly exposes a `B8G8R8A8` swapchain, and the copy to it does not
+reorder colours. RCAS therefore writes blue first for that format and red first
+for `R8G8B8A8`; unrecognized swapchain formats fall back to the image-blit path.
+An earlier version always wrote red first, which made character art blue and ship
+thrusters red in the window while screenshots stayed correct.
+
+### Motion vectors and the HUD layer
+
+FSR 2 and 3 build a sharper picture from several frames. For that they must
+know where each pixel was in the frame before and how far away it is, and they
+must not touch the HUD. The GS is told none of this: it gets finished
+triangles in screen positions. Framework patch `0010` works it out, `0012`
+adds the sub-pixel shift below, `0013` the see-through mask, and `0015` what the
+later missions needed. All are off by default, and [FSR 3](#fsr-3) turns on what
+it needs.
+
+- **Motion.** A triangle's corners keep their places on its texture from frame
+  to frame, so those places name it. Where many triangles share a name, such
+  as the tiles of the sea, the order they are drawn in and the way they were
+  already moving tell them apart. Each frame's solid triangles are drawn again
+  to write how far every pixel moved.
+- **Cut-off ground.** The game cuts large triangles off at the edge of the view,
+  and the pieces are different ones every frame. Near the camera one can fill half
+  the picture. Where such a piece was is worked out from how the triangles around it
+  moved.
+- **Cuts.** When most triangles are new or moved too far, and they also cover most of
+  the picture, the camera has cut to another place. The frame then says so instead of
+  giving wrong vectors. Going by their number alone is not enough: an aircraft that
+  flies in can bring more triangles than everything that was there.
+- **HUD.** The game draws its HUD last, at depth `0x7fffffff`. The picture is
+  copied just before, and the HUD is also drawn into a layer of its own.
+- **Sub-pixel shift.** FSR gains detail only if its pixels fall on slightly
+  different points of the scene each frame. So every triangle with perspective is
+  moved by the same part of a pixel, in the order of places that AMD uses. The HUD,
+  movies, fades and menus have no perspective and stay where they are. The motion
+  leaves the shift out, as FSR expects.
+- **See-through mask.** Smoke, engine glow and explosions have no motion of their
+  own here: the vectors are those of the solid thing behind them, and FSR would
+  smear them. The mask gives, for every pixel, the share of its colour that comes
+  from such things, so that FSR can rely less on earlier frames there. It is
+  worked out as the game draws, so things hidden behind the jet do not count.
+  Markings that lie on a surface move with it and do not count either. Movies and
+  menus are all mask, and the HUD that is taken off is not in it.
+
+`MACROSS_MOTION=1` turns it on for a run. F7 then changes what the window
+shows: the motion, the depth, the scene without its HUD, the HUD alone, both
+joined again, the last frame moved by the vectors, what that gets wrong, and the
+see-through mask in orange.
+In the motion picture the colour is the direction (right red, down yellow to
+green, left cyan, up violet) and its strength the speed. Stripes mark solid
+surfaces whose place in the frame before is not known, and blue means nothing solid.
+`MACROSS_MOTION_VIEW` starts with one of them, by the name in the framework's
+`docs/settings.md`, and `MACROSS_MOTION_LOG=1` logs a line for each frame.
+
+`MACROSS_MOTION_JITTER=40` turns on the shift, with 40 places to go through.
+Only FSR 3 takes it out again, so without FSR 3 the picture shakes: it is for
+testing only. FSR 3 chooses the number itself, as AMD advises: 8 places times the
+square of the enlargement, which is 40 from 1x to 1440x1080. Two numbers, such as
+`0.5,0`, move every frame by that many pixels right and down instead.
+
+Cost per frame in first-mission flight, on the
+[profiling route](performance-audit.md), two runs each. A frame has 16.7 ms:
+
+| Graphics card | Internal resolution | GPU, off | GPU, on | Host work, off | Host work, on |
+|---|---:|---:|---:|---:|---:|
+| Radeon integrated graphics | 1x | 7.3 ms | 8.4 ms | 7.7 ms | 8.3 ms |
+| Radeon integrated graphics | 2x | 19.7 ms | 25.1 ms | 19.5 ms | 24.8 ms |
+| GeForce RTX 5070 | 2x | 2.1 ms | 2.4 ms | 7.8 ms | 8.2 ms |
+
+GPU is the mean and host work, which includes waiting for the GPU, the median.
+The game's own picture is byte for byte the same with it on. With it off, frame
+times are the same as without the patch. On a route of
+10,830 frames through the first mission, with firing and transforming, the HUD
+came off all 6,306 frames that had one.
+
+These times are from before the see-through mask. On the Radeon the mask adds
+0.5 ms of GPU time at 1x and 3.0 ms at 2x, and on the GeForce too little to measure.
+The sub-pixel shift adds no time that could be measured on either.
+
+How the shift and the mask were checked, in the first mission and its briefings:
+
+- Shifted by exactly one pixel, the 3D was the unshifted picture one pixel over in
+  all 12 scenes, on the GeForce and the Radeon. The HUD had not changed.
+- Four 1x frames with the HUD off, each shifted by half a pixel another way, were
+  woven together. They matched the real 2x picture almost exactly (58 to 89 dB);
+  one 1x frame enlarged did not (26 to 39 dB).
+- AMD's FSR 3.1.6, run outside the game from 1x to 1440x1080, came closer to an 8x
+  picture with the shift (36.4 dB) than without it (35.9 dB). Plain bicubic
+  enlargement reached 34.4 dB. The jet's stepped edges became smooth.
+- The mask was tried the same way, on ten frames of the launch and the flight, all
+  with the shift. FSR reached 36.4 dB with it, 34.6 dB without it, and bicubic
+  enlargement 34.1 dB. Where the mask covers more than a quarter of the pixel, the
+  three were 36.5, 32.7 and 37.0 dB: FSR adds nothing to smoke, but no longer spoils
+  it. Missile trails lost their speckles and broken edges. Giving FSR twice the
+  mask's value, up to 0.9, was slightly better still: 36.6 and 37.1 dB.
+- The mask was the same from run to run. Between the two cards it differed in at
+  most 0.03% of the pixels.
+
+Known limits:
+
+- See-through things still have no motion of their own. The mask only tells an
+  upscaler to rely on them less, so smoke and glow gain less detail than solid
+  things do.
+- Glowing marks that pass behind the radar join again slightly brighter than
+  the game draws them.
+- A flat picture that the scene is drawn over, such as the portrait in a briefing,
+  is shifted only from the second frame it appears in.
+- Texture packs are untested. A HUD drawn from a pack stays in the picture.
+
+### FSR 3
+
+AMD's FSR 3.1.4 can enlarge the picture in place of FSR 1, as framework patches
+`0014` and `0015`. It is an experiment and off by default. The options window, the
+menu in the game and RecompLauncher offer it as
+[an output upscaler](settings.md#output-upscaler). For a single run:
+
+```powershell
+.\tools\run.ps1 -Renderer Vulkan -Scale 1 -Upscaler FSR3
+```
+
+`MACROSS_UPSCALER=fsr3` does the same. In a game that started with FSR 3, the menu can
+switch between FSR 3, FSR 1 and linear at any moment, which is the easiest way to
+compare them.
+
+- **AMD's own shaders.** They come from the FidelityFX SDK 1.1.4 and are compiled
+  into the renderer, so there is no library to ship, and any card that can run them
+  may. The framework does what AMD's library does around them. Two places in them are
+  changed, each marked `ps-recomp`.
+- **The HUD stays out of it.** FSR 3 gets the scene without the HUD. The HUD is
+  enlarged as FSR 1 would and laid over the result, and FSR 1's sharpening goes over
+  both, so the sharpness option works as before.
+- **FSR 1 fills in.** Menus, films and loading screens have no 3D to follow, so
+  FSR 1 enlarges them. It also does all the work on a card that cannot run FSR 3.
+- **The game has to start with it**, because the motion vectors need memory that is set
+  aside then. Chosen in the menu of a game that did not, it waits for the next start,
+  and the game keeps the upscaler it has until then.
+
+Pictures from 15 missions, from the briefing and the launch to 30 seconds of flight,
+enlarged from 1x to 1440x1080 and compared with an 8x picture, without the HUD and
+with the sharpness at its default. Higher is closer; the figures are the means of the
+missions' own means:
+
+| Part of the picture | FSR 3 | FSR 1 | Plain bicubic |
+|---|---:|---:|---:|
+| Everything | 34.4 dB | 32.3 dB | 33.2 dB |
+| Solid things | 34.0 dB | 31.5 dB | 32.5 dB |
+| Smoke, glow and the like | 31.4 dB | 30.8 dB | 31.5 dB |
+
+FSR 3 was the closest over the whole picture in every one of the 15, by 0.7 to 3.1 dB
+over FSR 1. The sea loses its speckle, and coasts, buildings and the machine's outline
+get smoother. In an earlier check on ten frames of the first mission, before patch
+`0015`, the two cards agreed within 0.1 dB on average, and so did AMD's own 3.1.6
+library on nine of them.
+
+The later missions showed four faults that the first one had not. Patch `0015` fixes
+them:
+
+- Large pieces of ground near the camera smeared while moving, as their motion was not
+  known.
+- Dark dots ran along the border of whatever had just come into view. AMD's shader
+  counted pixels without a past as black ones.
+- An aircraft or an explosion with thousands of triangles could pass for a camera cut,
+  and the picture lost its detail for a moment.
+- Lasers and tracer rounds came out speckled and 10 to 30 of 255 brightness levels too
+  dark. The mask now goes up to 1 where AMD advises to stop at 0.9.
+
+What was tried is the first 15 to 30 seconds of flight in all 35 story phases and the 9
+special missions, 22 on each card, flown by a script in a test build that starts any
+mission. None crashed, and Vulkan's validation layer reported no error. Nobody has
+played whole missions with FSR 3 yet.
+
+Known limits:
+
+- Limbs that move fast close to the camera get frayed edges where they uncover the
+  background. This is how AMD's method behaves there; FSR 1 shows steps instead.
+- In space a turning camera can dim the stars. In the mission measured, where the whole
+  sky counts as see-through, 84 to 100% of their light was left, and 97 to 99% with
+  FSR 1.
+- Edges seen through an engine's flame stay as stepped as with FSR 1. AMD's library
+  does the same there: the mask tells it to rely on the newest frame.
+- On NVIDIA, the same frames can give a picture that differs in the last digit of
+  its 16-bit colours from one run to the next. It cannot be seen.
+- Texture packs, the two-player battles and the tutorial were not tried.
+
+#### What FSR 3 costs
+
+GPU time in first-mission flight at 1x on the integrated Radeon, drawn off screen.
+A frame has 16.7 ms. FSR 3's own time includes the HUD, the sharpening and the copy
+to the window; the whole frame also includes the motion vectors, which take 2.0 ms:
+
+| Picture | FSR 3 | Whole frame with FSR 3 | Whole frame with FSR 1 | Full speed with FSR 3 |
+|---|---:|---:|---:|---|
+| 960x720 | 4.9 ms | 13.4 ms | 7.5 ms | Yes |
+| 1280x960 | 7.1 ms | 15.6 ms | 8.1 ms | Yes, with little to spare |
+| 1440x1080 | 8.5 ms | 16.9 ms | 8.5 ms | No, about 59 FPS |
+| 1920x1440 | 13.6 ms | 22.2 ms | 10.0 ms | No, about 45 FPS |
+
+- In a real 1280x960 window the Radeon held 59.7 to 59.9 FPS for two and a half
+  minutes, flight included, with no late frame.
+- **The window the game opens by itself can be too large for it.** It grows with the
+  display's scaling: on the test PC it opened at 1728x1296, and there the Radeon
+  averaged 53 FPS over the second minute, flight included.
+- **On a faster card it is cheap.** On the RTX 5070 FSR 3 took 0.3 ms at 1440x1080,
+  0.4 ms at 1920x1440 and 0.8 ms at 2880x2160, and the motion vectors 0.2 ms.
+- **Some later missions are heavier for the Radeon.** The table below is from a real
+  window, held to the console's 59.94 FPS, over 29 seconds of flight. The missions
+  are the heaviest of the 35 story phases on that chip, and the first one flown:
+
+| Mission (the game's number) | FSR 3 at 1280x960 | FSR 3 at 960x720 | FSR 1 at 1280x960 |
+|---|---:|---:|---:|
+| 32, film story | 55.5 FPS | 58.6 FPS | 59.9 FPS |
+| 27, film story | 55.4 and 55.8 FPS | 59.1 FPS | 56.7 and 59.7 FPS |
+| 19, last of the TV story | 59.2 FPS | not measured | not measured |
+| 1, TV story | 59.9 FPS | not measured | not measured |
+
+  The 56.7 comes from a single bad second that did not return in the second run.
+
+- On the RTX 5070 mission 27 ran at 57.7 to 59.9 FPS at 1920x1400 in four runs. Another
+  program was rendering on the same card at times. At 1280x960 it held 59.9 FPS.
+- Finding the triangles again takes the processor 0.2 to 1 ms in most frames. Single
+  frames in which thousands of new ones appear took up to 15 ms.
+- At 2x internal resolution the Radeon is over budget before any upscaler.
+
+Before this was built, AMD's signed libraries were timed on the same chip:
+
+- FSR 3.1.6 took 7.6 ms at 1280x960 and 9.0 ms at 1440x1080, without the mask. The
+  shaders of 3.1.4 were faster, and the two gave nearly the same picture.
+- FSR 2.3.4 took 7.5 ms at 1440x1080.
+- FSR 4 is not an option on this chip: AMD's library (SDK 2.4.0) offers only those
+  two versions for it.
+
+### Limits on temporal upscaling
+
+DLSS and frame generation are still not offered, and FSR 3 only as the experiment
+above. Frame generation also needs presentation pacing and latency work, and would
+be the wrong substitute for making every mission run at full speed.
+
+What other projects do:
+
+- [gta-sa-ps2-recompiled](https://github.com/batinium/gta-sa-ps2-recompiled/blob/main/docs/UPSCALING.md),
+  a PS2 port with MetalFX and DLSS, draws much of its scene natively and takes
+  motion from those draws' matrices in both frames. Everything else gets the
+  camera's motion, and its HUD goes through the upscaler with the picture.
 - PCSX2 exposes FidelityFX Contrast Adaptive Sharpening, not FSR temporal
   reconstruction.
 - RPCS3 and Xenia contain FSR 1 EASU/RCAS presentation implementations.
 - RT64/Zelda64Recomp matches draw calls, interpolates transforms, and
   re-renders them; it is not FSR 3 or DLSS optical-flow frame generation.
-- No public PS2 static recompilation or emulator implementation of FSR 3,
-  DLSS Super Resolution, FSR 3 Frame Interpolation, or DLSS Frame Generation
-  was found in the surveyed sources.
 
 Adding DLSS through Streamline would also require a separate compatibility,
 redistribution, and GPL review before any implementation decision. Source

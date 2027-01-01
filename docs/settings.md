@@ -45,7 +45,7 @@ Hold **Tab**, or **Y** (Triangle) on a controller, and the menu shrinks to the
 option you are on. Change it while you hold the button, and you see what the
 upscaler and the sharpness do to the same picture.
 
-![The FSR 1 sharpness option at the foot of the clear picture](images/ui/settings-hold-tab.png)
+![The FSR sharpness option at the foot of the clear picture](images/ui/settings-hold-tab.png)
 
 The line under the menu's title says what you are looking at. "Picture:
 640x448, shown at 1280x960 (FSR 1)" means that the game draws 640x448 pixels
@@ -55,9 +55,9 @@ and FSR 1 enlarges them to 1280x960.
 
 | When | Options |
 |---|---|
-| At once | Output upscaler, FSR 1 sharpness, display, show the options window, and radio subtitles from the next line on |
+| At once | Output upscaler (FSR 3 only if the game was started with it), FSR sharpness, display, show the options window, and radio subtitles from the next line on |
 | When you go back to the game | Render preset, internal resolution |
-| The next time you start the game | Text language, English system messages, renderer, aspect ratio |
+| The next time you start the game | Text language, English system messages, renderer, aspect ratio, and FSR 3 otherwise |
 
 A star marks each option that is waiting for the next start. With the software
 renderer, the preset, resolution, upscaler and sharpness wait for it too.
@@ -128,14 +128,30 @@ How the picture is enlarged to fill your window or screen.
 - **FSR 1** keeps edges crisp, and suits 1x and 2x. It cannot add detail that
   the game did not draw.
 - **Linear** is softer.
+- **FSR 3 (experimental)** builds each picture from several frames, so it shows more
+  detail than FSR 1, and steadier edges. It is meant for 1x and 2x.
 
-FSR 1 only works when your window is at least as large as the internal
+FSR 1 and FSR 3 only work when your window is at least as large as the internal
 resolution. When it is smaller, the picture is shrunk with the linear filter,
 whatever you choose here.
 
-### FSR 1 sharpness
+**Before you choose FSR 3:**
 
-How strongly FSR 1 sharpens the picture, from 0% to 100% in steps of 10. The
+- It can slow the game down on graphics built into the processor. The one AMD chip
+  tested fell to about 55 FPS in the two heaviest missions, in a 1280x960 window. A
+  GeForce RTX 5070 kept full speed there.
+- It takes effect the next time you start the game. Once the game has started with it,
+  you can switch between all three at any moment, which makes it easy to compare them.
+- Only the 3D view uses it. In menus and films the line under the menu's title says
+  "FSR 1". If it says so in flight too, in a game started with FSR 3, your graphics card
+  cannot run it.
+- Nobody has played the whole game with it yet. Limbs that move fast close to the
+  camera can look frayed. If anything else looks wrong, go back to FSR 1, and
+  [report it](https://github.com/Tzeentchnet/SDF_Macross/issues).
+
+### FSR sharpness
+
+How strongly FSR 1 or FSR 3 sharpens the picture, from 0% to 100% in steps of 10. The
 default is 90%. Try a lower value if edges look harsh or grainy. It does nothing
 when the line under the menu's title says "linear".
 
