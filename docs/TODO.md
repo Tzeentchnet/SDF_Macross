@@ -53,14 +53,13 @@ The measurements are in
 - [ ] Look for slow scenes in the remaining missions, and repeat the
   second-mission transformation route.
 - [ ] **Decide on FSR 3.** The renderer can now supply
-  [motion vectors, depth and a separate HUD](engine.md#motion-vectors-and-the-hud-layer),
+  [motion vectors, depth, a separate HUD and the sub-pixel shift](engine.md#motion-vectors-and-the-hud-layer),
   and [its cost is known](engine.md#what-fsr-3-would-cost): integrated graphics
   hold full speed only up to about 1280x960, while a faster card has plenty of
   room. So it could be a choice for faster cards, not the default. It still needs
-  the picture shifted by part of a pixel each frame and a mask for see-through
-  things. Leave DLSS and frame generation until then.
-- [ ] Check the motion vectors and the HUD layer past the first mission: menus
-  over the 3D view, Battroid, space, and boss fights.
+  a mask for see-through things. Leave DLSS and frame generation until then.
+- [ ] Check the motion vectors, the HUD layer and the sub-pixel shift past the
+  first mission: menus over the 3D view, Battroid, space, and boss fights.
 
 ## 3. Other usability work
 

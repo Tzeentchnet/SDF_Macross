@@ -51,7 +51,7 @@ The framework's `gs_hw` compares the Vulkan renderer with the software one,
 including a change of resolution while running, `gs_overlay` checks the picture
 a menu draws over the game, `gs_fsr` checks [FSR 1](engine.md#fsr-1) against
 AMD's formulas worked out on the processor, and `gs_motion` checks the
-[motion vectors and HUD layer](engine.md#motion-vectors-and-the-hud-layer).
+[motion vectors, HUD layer and sub-pixel shift](engine.md#motion-vectors-and-the-hud-layer).
 They need a graphics card but no disc. Run them after a change to a framework
 patch:
 

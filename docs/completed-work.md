@@ -3,6 +3,17 @@
 This file is the archive for finished tasks. Active work belongs in
 [`TODO.md`](TODO.md).
 
+## 2027-01-01 - Sub-pixel shift for FSR 3
+
+- [x] Made the Vulkan renderer able to
+  [shift each frame's 3D by part of a pixel](engine.md#motion-vectors-and-the-hud-layer),
+  as framework patch `0012`, while the HUD, movies and menus stay still. FSR 2
+  and 3 need this to gain detail. Off by default; no upscaler uses it yet.
+- [x] Checked it in the first mission on NVIDIA and AMD, and with AMD's own FSR 3
+  library: with the shift the picture came closer to an 8x one than without it.
+- [x] Widened the framework test `gs_motion` to cover it. It passed at 1x to 3x on
+  both cards, and it failed as it should on each of 14 faults put in on purpose.
+
 ## 2027-01-01 - Faster FSR 1, and what FSR 3 would cost
 
 - [x] Made [FSR 1](engine.md#fsr-1) more than twice as fast at 1x, as framework

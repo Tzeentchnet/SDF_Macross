@@ -10,3 +10,4 @@
 0009-vulkan-gs-perf-opts.patch
 0010-motion-vectors-and-hud-layer.patch
 0011-faster-fsr1.patch
+0012-sub-pixel-shift.patch

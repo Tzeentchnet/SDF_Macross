@@ -343,8 +343,9 @@ thrusters red in the window while screenshots stayed correct.
 FSR 2 and 3 build a sharper picture from several frames. For that they must
 know where each pixel was in the frame before and how far away it is, and they
 must not touch the HUD. The GS is told none of this: it gets finished
-triangles in screen positions. Framework patch `0010` works it out. It is off
-by default and nothing uses it yet, so no option of the game turns it on.
+triangles in screen positions. Framework patch `0010` works it out, and `0012`
+adds the sub-pixel shift below. Both are off by default and nothing uses them yet,
+so no option of the game turns them on.
 
 - **Motion.** A triangle's corners keep their places on its texture from frame
   to frame, so those places name it. Where many triangles share a name, such
@@ -355,6 +356,11 @@ by default and nothing uses it yet, so no option of the game turns it on.
   another place, and the frame says so instead of giving wrong vectors.
 - **HUD.** The game draws its HUD last, at depth `0x7fffffff`. The picture is
   copied just before, and the HUD is also drawn into a layer of its own.
+- **Sub-pixel shift.** FSR gains detail only if its pixels fall on slightly
+  different points of the scene each frame. So every triangle with perspective is
+  moved by the same part of a pixel, in the order of places that AMD uses. The HUD,
+  movies, fades and menus have no perspective and stay where they are. The motion
+  leaves the shift out, as FSR expects.
 
 `MACROSS_MOTION=1` turns it on for a run. F7 then changes what the window
 shows: the motion, the depth, the scene without its HUD, the HUD alone, both
@@ -364,6 +370,12 @@ green, left cyan, up violet) and its strength the speed. Stripes mark solid
 surfaces not found in the frame before, and blue means nothing solid.
 `MACROSS_MOTION_VIEW` starts with one of them, by the name in the framework's
 `docs/settings.md`, and `MACROSS_MOTION_LOG=1` logs a line for each frame.
+
+`MACROSS_MOTION_JITTER=40` turns on the shift, with 40 places to go through.
+Nothing takes it out again yet, so the picture shakes: it is for testing only. AMD
+advises 8 places times the square of the enlargement, which is 40 from 1x to
+1440x1080. Two numbers, such as `0.5,0`, move every frame by that many pixels
+right and down instead.
 
 Cost per frame in first-mission flight, on the
 [profiling route](performance-audit.md), two runs each. A frame has 16.7 ms:
@@ -380,6 +392,18 @@ times are the same as without the patch. On a route of
 10,830 frames through the first mission, with firing and transforming, the HUD
 came off all 6,306 frames that had one.
 
+The shift adds no time that could be measured. How it was checked, in the first
+mission and its briefings:
+
+- Shifted by exactly one pixel, the 3D was the unshifted picture one pixel over in
+  all 12 scenes, on the GeForce and the Radeon. The HUD had not changed.
+- Four 1x frames with the HUD off, each shifted by half a pixel another way, were
+  woven together. They matched the real 2x picture almost exactly (58 to 89 dB);
+  one 1x frame enlarged did not (26 to 39 dB).
+- AMD's FSR 3.1.6, run outside the game from 1x to 1440x1080, came closer to an 8x
+  picture with the shift (36.4 dB) than without it (35.9 dB). Plain bicubic
+  enlargement reached 34.4 dB. The jet's stepped edges became smooth.
+
 Known limits:
 
 - See-through things, such as engine glow, smoke and explosions, take the
@@ -387,16 +411,17 @@ Known limits:
   a mask for them.
 - Glowing marks that pass behind the radar join again slightly brighter than
   the game draws them.
+- A flat picture that the scene is drawn over, such as the portrait in a briefing,
+  is shifted only from the second frame it appears in.
 - Texture packs, and anything after the first mission, are untested. A HUD
   drawn from a pack stays in the picture.
 
 ### Limits on temporal upscaling
 
 FSR 2 and 3, DLSS and frame generation are still not offered. Besides the
-inputs above, FSR 3 needs each frame drawn a fraction of a pixel aside from the
-last and a mask for see-through things. Frame generation also needs presentation
-pacing and latency work, and would be the wrong substitute for making every
-mission run at full speed.
+inputs above, FSR 3 needs a mask for see-through things. Frame generation also
+needs presentation pacing and latency work, and would be the wrong substitute for
+making every mission run at full speed.
 
 What other projects do:
 
@@ -441,8 +466,8 @@ within 0.1 ms.
   the two versions above for it.
 - At 2x internal resolution the Radeon is over budget before any upscaler.
 
-These times say nothing about how good the picture is: the sub-pixel shift and
-the mask do not exist yet. Only the first mission was measured.
+These times were taken without the sub-pixel shift, which costs next to nothing, and
+without the mask, which does not exist yet. Only the first mission was measured.
 
 ### Widescreen
 
