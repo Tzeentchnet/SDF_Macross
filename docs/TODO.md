@@ -53,8 +53,9 @@ The measurements are in
 - [ ] Look for slow scenes in the remaining missions, and repeat the
   second-mission transformation route.
 - [ ] **Offer FSR 3 in the settings.** [It works](engine.md#fsr-3) as an experiment
-  that a run has to be started with. Play more of the game with it first: menus
-  over the 3D view, Battroid, space and boss fights. Then add it to the options
+  that a run has to be started with. A script has flown the start of every story
+  phase with it. First play whole missions by hand, with boss fights and the pause
+  menu over the 3D view. Then add it to the options
   window, the menu in the game and RecompLauncher, with a note that it must be chosen
   before the start. [Its cost](engine.md#what-fsr-3-costs) makes it a choice for
   faster cards, not the default. Leave DLSS and frame generation until then.

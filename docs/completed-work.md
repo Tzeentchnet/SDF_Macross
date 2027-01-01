@@ -3,6 +3,24 @@
 This file is the archive for finished tasks. Active work belongs in
 [`TODO.md`](TODO.md).
 
+## 2027-01-01 - FSR 3 in the later missions
+
+- [x] Flew the start of all 35 story phases and the 9 special missions with
+  [FSR 3](engine.md#fsr-3), 22 on each graphics card, with a script in a test build. No
+  crash, and no error from Vulkan's validation layer.
+- [x] Fixed the four faults this showed, as framework patch `0015`: smeared ground near
+  the camera, dark dots at the border of what has just come into view, aircraft taken
+  for a camera cut, and lasers and tracer rounds that were too dark.
+- [x] Compared 15 missions with an 8x picture: 34.4 dB on average, where FSR 1 reaches
+  32.3 dB and plain bicubic enlargement 33.2 dB. FSR 3 was the closest in each of them.
+- [x] Measured [the frame rate](engine.md#what-fsr-3-costs) in the heaviest ones. At
+  1280x960 the integrated Radeon drops to about 55 FPS in two missions of the film
+  story, where FSR 1 holds full speed.
+- [x] Widened the framework tests `gs_motion` and `gs_fsr3` to cover the four faults.
+  They passed on both cards, and failed as they should with each fix taken out.
+- [x] Made sure that nothing changes without it: 130 pictures from two missions, drawn
+  with FSR 1 and linear scaling, were byte for byte those of the build before.
+
 ## 2027-01-01 - FSR 3, as an experiment
 
 - [x] Built [AMD's FSR 3.1.4](engine.md#fsr-3) into the Vulkan renderer from AMD's

@@ -1,0 +1,1197 @@
+diff --git a/docs/testing.md b/docs/testing.md
+index 3a070c0..7ec44a6 100644
+--- a/docs/testing.md
++++ b/docs/testing.md
+@@ -191 +191 @@ from the jobs beside it.
+-| `gs_motion` | What `PS_MOTION=1` works out for a temporal upscaler: the triangle matcher on 160 frames of a tiled ground whose tiles are known, with a shaking camera and a cut; then, on the Vulkan GS at scales 1 to 3, every pixel's motion and depth against the triangle in front there, and the HUD taken off the picture: the scene under it bit for bit the frame without one, and both together the picture shown; the mask of see-through things against values worked out by hand, for each way the game can blend, cut-outs, markings, hidden things and new surfaces over them, also after a state is loaded and after the scale changes; all of it again with the 3D moved by part of a pixel each frame (`PS_MOTION_JITTER`), which must not show in the motion, and by whole pixels, which must give the same scene that far over, the HUD and a menu staying where they are. Without a Vulkan device that part is skipped, which it says on stderr |
++| `gs_motion` | What `PS_MOTION=1` works out for a temporal upscaler: the triangle matcher on 160 frames of a tiled ground whose tiles are known, with a shaking camera, a cut, and a crowd of triangles flying in, which is none; the tiles nearest to the camera are cut off at a plane before it, and where those pieces were must be guessed within a pixel; then, on the Vulkan GS at scales 1 to 3, every pixel's motion and depth against the triangle in front there, and the HUD taken off the picture: the scene under it bit for bit the frame without one, and both together the picture shown; the mask of see-through things against values worked out by hand, for each way the game can blend, cut-outs, markings, hidden things and new surfaces over them, also after a state is loaded and after the scale changes; all of it again with the 3D moved by part of a pixel each frame (`PS_MOTION_JITTER`), which must not show in the motion, and by whole pixels, which must give the same scene that far over, the HUD and a menu staying where they are. Without a Vulkan device that part is skipped, which it says on stderr |
+@@ -193 +193 @@ from the jobs beside it.
+-| `gs_fsr3` | FSR 3 (`PS_UPSCALER=fsr3`) at scales 1, 2 and 4, each frame sent the way a window gets it: with the camera still and moving, and with part of the buffer on show, the picture is nearer to the same scene drawn much larger than FSR 1's is; the same frames, also each shown twice, give the same picture; nothing is left of the scene before a cut, and no trail behind a see-through thing that flies by; the HUD is as FSR 1 enlarges it and changes nothing beside it; sharpness changes only the sharpening; more drawn into a frame that was shown already; a menu, a black screen and a picture sent straight to the buffer are FSR 1's; a window that changes its size. `-- <scale>` runs one scale. Without a Vulkan device that can do FSR 3 it says so on stderr and exits 0, which is a skip, not a pass |
++| `gs_fsr3` | FSR 3 (`PS_UPSCALER=fsr3`) at scales 1, 2 and 4, each frame sent the way a window gets it: with the camera still and moving, and with part of the buffer on show, the picture is nearer to the same scene drawn much larger than FSR 1's is; the same frames, also each shown twice, give the same picture; nothing is left of the scene before a cut, and no trail behind a see-through thing that flies by; a thin bright one keeps its light; no dark dots where new ground comes in at the side, and no smear on a solid thing not found in the frame before; the HUD is as FSR 1 enlarges it and changes nothing beside it; sharpness changes only the sharpening; more drawn into a frame that was shown already; a menu, a black screen and a picture sent straight to the buffer are FSR 1's; a window that changes its size. `-- <scale>` runs one scale. Without a Vulkan device that can do FSR 3 it says so on stderr and exits 0, which is a skip, not a pass |
+diff --git a/ps2/gs/gpu_fsr3.odin b/ps2/gs/gpu_fsr3.odin
+index 7e7ac04..476eefc 100644
+--- a/ps2/gs/gpu_fsr3.odin
++++ b/ps2/gs/gpu_fsr3.odin
+@@ -6 +6,2 @@
+-// spaces and with one line changed (rw_luma_history). This file does what that
++// spaces and with two places changed, marked ps-recomp (rw_luma_history, and the
++// end of InitPassData's accumulation). This file does what that
+diff --git a/ps2/gs/gpu_motion.odin b/ps2/gs/gpu_motion.odin
+index 744ecd6..91d563a 100644
+--- a/ps2/gs/gpu_motion.odin
++++ b/ps2/gs/gpu_motion.odin
+@@ -503 +503 @@ motion_finish :: proc() {
+-	if r.stats.matched > 0 {solid_verts(r, prev)}
++	if r.stats.matched > 0 {solid_verts(r, prev, motion_guesses[:])}
+@@ -518,2 +518,2 @@ motion_finish :: proc() {
+-			"motion: frame %d at %x %dx%d, jitter %.3f,%.3f: solid %d, matched %d, by order %d, lost %d of %d%s%s; see-through %d; HUD %s; matched in %.2f ms",
+-			r.serial, r.fbp, r.w, r.h, r.jitter.x, r.jitter.y, r.stats.solid, r.stats.matched, r.stats.order, r.stats.lost, r.stats.seen,
++			"motion: frame %d at %x %dx%d, jitter %.3f,%.3f: solid %d, matched %d, by order %d, lost %d of %d, guessed %d%s%s; see-through %d; HUD %s; matched in %.2f ms",
++			r.serial, r.fbp, r.w, r.h, r.jitter.x, r.jitter.y, r.stats.solid, r.stats.matched, r.stats.order, r.stats.lost, r.stats.seen, r.stats.guessed,
+@@ -554 +554 @@ pass :: proc(cmd: vk.CommandBuffer, pipe: vk.Pipeline, layout: vk.PipelineLayout
+-// The frame's matched triangles, those that reach the picture, into the
++// The frame's matched triangles and guesses, those that reach the picture, into the
+@@ -559 +559 @@ pass :: proc(cmd: vk.CommandBuffer, pipe: vk.Pipeline, layout: vk.PipelineLayout
+-solid_verts :: proc(r, prev: ^Motion_Rec) #no_bounds_check {
++solid_verts :: proc(r, prev: ^Motion_Rec, guesses: []Motion_Guess) #no_bounds_check {
+@@ -575,0 +576,10 @@ solid_verts :: proc(r, prev: ^Motion_Rec) #no_bounds_check {
++	for &g in guesses {
++		if mot.ntv + 3 > SOLID_VERTS {return}
++		t := &r.tris[g.tri]
++		j := t.shift ? r.jitter / f32(hw.scale) : {}
++		for v, i in t.v {
++			w := g.was[i]
++			out[mot.ntv + i] = {x = v.x + j.x, y = v.y + j.y, z = v.z, was_x = w.x + j.x * w.z, was_y = w.y + j.y * w.z, was_w = w.z}
++		}
++		mot.ntv += 3
++	}
+diff --git a/ps2/gs/motion.odin b/ps2/gs/motion.odin
+index 90dd23e..0469904 100644
+--- a/ps2/gs/motion.odin
++++ b/ps2/gs/motion.odin
+@@ -11,0 +12,4 @@
++//
++// A triangle the game cut off at the edge of the view has a new name every
++// frame. Near the camera such a piece of the ground can fill the screen, so
++// where it was is worked out from how its neighbours moved (motion_guesses).
+@@ -100 +104,2 @@ Motion_Stats :: struct {
+-	cut:     bool, // more lost than kept: the camera cut to another place
++	guessed: int, // not found, but where they were follows from others (motion_guesses)
++	cut:     bool, // more lost than kept, both by number and by area: the camera cut to another place
+@@ -111,0 +117,18 @@ MEET :: 48 // the most, squared, that corners may miss their neighbours' by
++// A triangle of a frame that has no fellow in the one before, such as a piece of
++// the ground cut off anew at the edge of the view, and where it was even so.
++Motion_Guess :: struct {
++	tri: i32,
++	was: [3][3]f32, // of each corner: x, y and 1, all times its q now over its q then
++}
++// The last frame's, by motion_match.
++motion_guesses: [dynamic]Motion_Guess
++
++@(private = "file")
++NEAR :: 32 // triangles a guess goes by
++@(private = "file")
++NEAR_LOOK :: 512 // how far from it in the drawing order, either way
++@(private = "file")
++NEAR_MISS :: 1.5 // pixels that what is found of them may miss one by
++@(private = "file")
++GUESS_ALL :: 256 // times to work a movement out in a frame: a tenth of it is usual
++
+@@ -183,0 +207 @@ mm: struct {
++	near:   [3 * NEAR]Near,
+@@ -293,0 +318,146 @@ leaps :: #force_inline proc "contextless" (c, p: ^Motion_Tri) -> bool {
++// A corner of a triangle that was found, for a guess by it.
++@(private = "file")
++Near :: struct {
++	now: [4]f64, // x and y from the picture's middle, in halves of its width; 1; q
++	was: [3]f64, // x, y and 1 then, times q now over q then
++}
++
++// A thing that moves without bending, or the camera past it, takes every such
++// now to its was by one matrix: q is one over the distance, so x / q, y / q
++// and 1 / q are a place in space, whatever the lens.
++@(private = "file")
++Move :: [4][3]f64
++
++@(private = "file")
++move :: #force_inline proc "contextless" (m: ^Move, p: [4]f64) -> [3]f64 {return m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3] * p[3]}
++
++// The one that fits the triangles with ok set best, by least squares. What they
++// leave open, as those of a flat ground do, stays as if nothing had moved.
++@(private = "file")
++move_fit :: proc "contextless" (near: []Near, ok: []bool) -> (m: Move) #no_bounds_check {
++	g: [4][7]f64
++	for o, i in ok {
++		if !o {continue}
++		for c in near[3 * i:][:3] {
++			d := c.was - c.now.xyz
++			for r in 0 ..< 4 {
++				for k in r ..< 4 {g[r][k] += c.now[r] * c.now[k]}
++				for k in 0 ..< 3 {g[r][4 + k] += c.now[r] * d[k]}
++			}
++			for r in 0 ..< 4 {g[r][r] += 1e-6}
++		}
++	}
++	for r in 1 ..< 4 {
++		for k in 0 ..< r {g[r][k] = g[k][r]}
++	}
++	for r in 0 ..< 4 {
++		for s in 0 ..< 4 {
++			if s == r {continue}
++			f := g[s][r] / g[r][r]
++			for k in r ..< 7 {g[s][k] -= f * g[r][k]}
++		}
++	}
++	for r in 0 ..< 4 {
++		for k in 0 ..< 3 {m[r][k] = g[r][4 + k] / g[r][r] + (r == k ? 1 : 0)}
++	}
++	return
++}
++
++// Which of the triangles m takes to where they were; miss as Near's x and y.
++@(private = "file")
++move_holds :: proc "contextless" (m: ^Move, near: []Near, ok: []bool, miss: f64) -> (n: int) #no_bounds_check {
++	for &o, i in ok {
++		o = true
++		for c in near[3 * i:][:3] {
++			p := move(m, c.now)
++			d := p.xy / p.z - c.was.xy / c.was.z
++			o &&= p.z > 0 && d.x * d.x + d.y * d.y < miss * miss
++		}
++		n += int(o)
++	}
++	return
++}
++
++// How what is drawn around triangle j of cur moved: the movement of most of the
++// found triangles of its kind nearest to it in the drawing order, which are the
++// rest of its model or of the ground. False if four in five do not share one.
++@(private = "file")
++move_near :: proc(cur, prev: []Motion_Tri, j: int, size: [2]f32) -> (best: Move, q: f64, found: bool) #no_bounds_check {
++	pick: [NEAR]i32
++	n := 0
++	for d := 1; d <= NEAR_LOOK && n < NEAR; d += 1 {
++		for i in ([2]int{j - d, j + d}) {
++			if i < 0 || i >= len(cur) || n == NEAR || cur[i].was < 0 || cur[i].kind != cur[j].kind {continue}
++			a, b := &cur[i], &prev[cur[i].was]
++			if min(a.v[0].w, a.v[1].w, a.v[2].w, b.v[0].w, b.v[1].w, b.v[2].w) <= 0 {continue}
++			pick[n] = i32(i)
++			n += 1
++			q += f64(a.v[0].w + a.v[1].w + a.v[2].w)
++		}
++	}
++	if n < 4 {return}
++	q /= f64(3 * n)
++	half, mid := f64(size.x) / 2, [2]f64{f64(size.x), f64(size.y)} / 2
++	near := mm.near[:3 * n]
++	for i, at in pick[:n] {
++		a, b := &cur[i], &prev[cur[i].was]
++		for k in 0 ..< 3 {
++			v, o := [4]f64{f64(a.v[k].x), f64(a.v[k].y), 0, f64(a.v[k].w)}, [4]f64{f64(b.v[k].x), f64(b.v[k].y), 0, f64(b.v[k].w)}
++			x, y := (v.xy - mid) / half, (o.xy - mid) / half
++			w := v.w / o.w
++			near[3 * at + k] = {{x.x, x.y, 1, v.w / q}, {y.x * w, y.y * w, w}}
++		}
++	}
++	// From three of them, and then from all that agree with those; another
++	// three if too few do.
++	most := 0
++	for t in 0 ..< 8 {
++		ok_: [NEAR]bool
++		ok := ok_[:n]
++		for &o, i in ok {o = n < 9 || i == t * n / 24 || i == t * n / 24 + n / 3 || i == t * n / 24 + 2 * n / 3}
++		m: Move
++		hold := 0
++		for round in 0 ..< 3 {
++			if round > 0 && hold < 4 {break}
++			m = move_fit(near, ok)
++			hold = move_holds(&m, near, ok, NEAR_MISS / half)
++		}
++		if hold > most {most, best = hold, m}
++		if most * 20 >= n * 17 || n < 9 {break}
++	}
++	return best, q, most >= 4 && most * 5 >= n * 4
++}
++
++// Where the triangles of cur were that motion_match did not find.
++@(private = "file")
++guess :: proc(cur, prev: []Motion_Tri, size: [2]f32) #no_bounds_check {
++	m: Move
++	q: f64
++	good: bool
++	at, tries := -1, 0
++	half, mid := f64(size.x) / 2, [2]f64{f64(size.x), f64(size.y)} / 2
++	for &c, j in cur {
++		if c.was >= 0 {continue}
++		a, b, d := c.v[0], c.v[1], c.v[2]
++		if max(a.x, b.x, d.x) < 0 || max(a.y, b.y, d.y) < 0 || min(a.x, b.x, d.x) > size.x || min(a.y, b.y, d.y) > size.y {continue}
++		if min(a.w, b.w, d.w) <= 0 {continue}
++		if at < 0 || j - at > 8 || cur[at].kind != c.kind {
++			if tries == GUESS_ALL {return}
++			tries += 1
++			at = j
++			m, q, good = move_near(cur, prev, j, size)
++		}
++		if !good {continue}
++		g := Motion_Guess {
++			tri = i32(j),
++		}
++		ok := true
++		for v, k in c.v {
++			p := move(&m, {(f64(v.x) - mid.x) / half, (f64(v.y) - mid.y) / half, 1, f64(v.w) / q})
++			ok &&= p.z > 0
++			g.was[k] = {f32(p.x * half + p.z * mid.x), f32(p.y * half + p.z * mid.y), f32(p.z)}
++		}
++		if ok {append(&motion_guesses, g)}
++	}
++}
++
+@@ -298,0 +469 @@ motion_match :: proc(cur, prev: []Motion_Tri, size: [2]f32) -> (st: Motion_Stats
++	clear(&motion_guesses)
+@@ -311,0 +483 @@ motion_match :: proc(cur, prev: []Motion_Tri, size: [2]f32) -> (st: Motion_Stats
++		motion_guesses = make([dynamic]Motion_Guess, a)
+@@ -502,0 +675 @@ motion_match :: proc(cur, prev: []Motion_Tri, size: [2]f32) -> (st: Motion_Stats
++	all, gone: f32 // their area in the picture, of each and of those that count as lost
+@@ -503,0 +677,4 @@ motion_match :: proc(cur, prev: []Motion_Tri, size: [2]f32) -> (st: Motion_Stats
++		v: [3][2]f32
++		for p, i in c.v {v[i] = {clamp(p.x, 0, size.x), clamp(p.y, 0, size.y)}}
++		area := abs((v[1].x - v[0].x) * (v[2].y - v[0].y) - (v[2].x - v[0].x) * (v[1].y - v[0].y))
++		all += area
+@@ -511 +688,4 @@ motion_match :: proc(cur, prev: []Motion_Tri, size: [2]f32) -> (st: Motion_Stats
+-				st.lost += int(seen && leaps(&c, p))
++				if leaps(&c, p) {
++					st.lost += int(seen)
++					gone += area
++				}
+@@ -517,0 +698 @@ motion_match :: proc(cur, prev: []Motion_Tri, size: [2]f32) -> (st: Motion_Stats
++		gone += area
+@@ -519 +700,3 @@ motion_match :: proc(cur, prev: []Motion_Tri, size: [2]f32) -> (st: Motion_Stats
+-	st.cut = 2 * st.lost > st.seen
++	// Not by number alone: an aircraft that flies into the picture can bring
++	// more triangles than all that was there.
++	st.cut = 2 * st.lost > st.seen && 2 * gone > all
+@@ -523,0 +707,3 @@ motion_match :: proc(cur, prev: []Motion_Tri, size: [2]f32) -> (st: Motion_Stats
++	} else {
++		guess(cur, prev, size)
++		st.guessed = len(motion_guesses)
+diff --git a/ps2/gs/shaders/fsr3/fsr3upscaler/ffx_fsr3upscaler_accumulate.h b/ps2/gs/shaders/fsr3/fsr3upscaler/ffx_fsr3upscaler_accumulate.h
+index 8ce6d18..3f633b0 100644
+--- a/ps2/gs/shaders/fsr3/fsr3upscaler/ffx_fsr3upscaler_accumulate.h
++++ b/ps2/gs/shaders/fsr3/fsr3upscaler/ffx_fsr3upscaler_accumulate.h
+@@ -130,0 +131,3 @@ void InitPassData(FfxInt32x2 iPxHrPos, FFX_PARAMETER_INOUT AccumulationPassCommo
++    // ps-recomp: with no history of its own a pixel's is black, and must not count for
++    // what its neighbours have: it showed as dark dots where last frame's picture ends.
++    params.fAccumulation *= FfxFloat32(params.bIsNewSample == false);
+diff --git a/ps2/gs/shaders/fsr3_accumulate.comp.spv b/ps2/gs/shaders/fsr3_accumulate.comp.spv
+index 1724a9f715cb70ce8365358bdb026a0cb31d116e..39330e2a5cd6e1213d8ecd12a9052c4e8f62ce01 100644
+GIT binary patch
+literal 22696
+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
+
+literal 22692
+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
+
+diff --git a/ps2/gs/shaders/fsr3_accumulate_half.comp.spv b/ps2/gs/shaders/fsr3_accumulate_half.comp.spv
+index bfe85c3ec816c0869ea43ff8584f0d7898d4262e..862c3205a0377ca4598477be5a89ea7a15b38c34 100644
+GIT binary patch
+literal 23504
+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
+ZmA9{-0e433%voMp{$$4DeX1Ny`+tomwIToj
+
+literal 23500
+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
+
+diff --git a/ps2/gs/shaders/fsr3_inputs.comp b/ps2/gs/shaders/fsr3_inputs.comp
+index 1d72632..6a8e9a5 100644
+--- a/ps2/gs/shaders/fsr3_inputs.comp
++++ b/ps2/gs/shaders/fsr3_inputs.comp
+@@ -18,2 +18,7 @@ void main() {
+-	imageStore(depth, p, vec4(uintBitsToFloat(pc.px.w[2u * i + 1u])));
+-	imageStore(motion, p, vec4(m == NO_MOTION ? vec2(0.0) : unpackHalf2x16(m), 0.0, 0.0));
++	float d = uintBitsToFloat(pc.px.w[2u * i + 1u]);
++	imageStore(depth, p, vec4(d));
++	// A solid thing that was not found in the frame before came from outside the
++	// picture as far as AMD's passes know: they start over there. Taken to have
++	// stood still it would be mixed with what was there, and smear.
++	vec2 v = m != NO_MOTION ? unpackHalf2x16(m) : d > 0.0 ? vec2(-2.0) * vec2(pc.size) : vec2(0.0);
++	imageStore(motion, p, vec4(v, 0.0, 0.0));
+@@ -21,3 +26,4 @@ void main() {
+-	// such things are half of the picture or more. Never all: AMD's advice is
+-	// to stop at 0.9.
+-	imageStore(mask, p, vec4(min(float(pc.mask.w[i]) * (2.0 / 255.0), 0.9)));
++	// such things are half of the picture or more, and there nothing of the
++	// frames before. AMD advises to stop at 0.9, but the tenth that then stays
++	// dims what is there all at once, such as a laser or tracer rounds.
++	imageStore(mask, p, vec4(min(float(pc.mask.w[i]) * (2.0 / 255.0), 1.0)));
+diff --git a/ps2/gs/shaders/fsr3_inputs.comp.spv b/ps2/gs/shaders/fsr3_inputs.comp.spv
+index 73b8a7118b589eb2a9bbe32720de74db5b4c96a5..efa34eac77e7f1caba75303562e54880591df85b 100644
+GIT binary patch
+literal 3076
+zcmZ{k`)ieT9LJyS%vm^{yJ^dma~iJbG7U|}E;@5I1)-_fO)+f#5;-rWKNJ&>%NtY!
+zFHp^iMroQL=#N6UG^{8{{TIwXAyOmi^*ZPI$b+~qywB%;`#zuV$yK&YPO2-CDaq92
+zR#HB7No7(2D}5=Yw;L0Ds!RI5RclwZeYkUT+rpRU8!;`(C4XW!rWUVB&?+#v>AkIx
+zWESWG>%k6i6pVrC<kPPXJeI;7edL=7tpqE`Chut}lLtC|)fpRp#;BW~(dAOz6B(U#
+z^~+~;_O0&OjIKJ>IcU_Foa)*$I(sm-2lO$OwT!in^E5-t^Hi01#L`^m)aEhXW4!k@
+z1w2)fbEUh}Pn-8x0G^PaE{mmF-f{TK>+4<VtDN=qTZFH?zV@lFa@N;x7QXWO=77G+
+z;oCq4a}=;@mv6$y`^W=(nThN@stfz$@Oj|TJ`Ji)`}1jhJ-p`y?#=iHpiVqPHP$e>
+z!_N%(Cipxs*9@q#x#n=Q?v%b+STCTzwP%yZZz(?q-uadD<cwPCl%Is^XYS5acK6jq
+z|9(&RO#j)b&6;5^z*l7CR(N+vyLp}iS$i9@yJx<6P<^7FbOG>q2OUs#eiQvWq2^L=
+zzsg;yu92JSg*R?FRNlKYt{-Y1=a0VD!iW8Jc)x)@&HTOv_3o{eJ^DMFIp0nV`r3=K
+zd+xD^0jN3jH|MrgepJqwZ#zC7ea)%t{(GYDkKq5~D4Ty+BPZm8WpUhnb0-b~bs}^l
+z@Wu&yI}Dv@UU$}ck3c>8+MBZP&0~&H=tMbcv6<tz&K!Nsq3k>K*uQV<B=A0Bo-^=!
+zi%D0=XOWYnxFp`wO{7AKMa&%ENH6o;MdSYdjdW2Z=O1|Y>=Mu}?WTT5iI#WjHD0TG
+zzBtu&Lp^@KA$+};B|!U9D)=^D0keQ_#(c&v1L`l}<6gcBj8Q*|k9*n&)Z61qsOLU5
+z^(%ln`;@;2bq;0q(aR6;<{YMuy<Gw7yq_9goVsyf|1Sc2Zvgt4!(M*`;~?g_3hz9v
+zAm+ISuf9kfV}1h0sb7uGH*_7Sx0bnl=RX5;wE=VK_X|+JFOB;Z-dOdK>o<6Fd8}#N
+z??7K|=J$QC2Ij8^=J&0y0qP_FI(Xl`@k`k@-~AgvKjXA_qqoMJKwBlK0_OCsZvg8-
+z)ZGYg-2#ZZ@4%~%8k^wNS;N{<<6U@dQKN?11IU|!ch>{-8KAax{bt(Y9^QwyXa8fP
+z))x4fM|;#7gx40e{N}#btw5W-`@i!6*a7<47<<_T^vS}0^s^uB=lKS`(2s%l=6{sC
+zyc_Cqm$eOnB5-%*o!9@UJ-~T=7sk8e#_CsuUQY9W0&gF~!2AcG9`kG44?YLR$!|w*
+z{!hU&u%A52pMgU_y|v6^jImi+{a@UJF@FH#%sT?YH~N%@?+tioaz^9K<NY3n9s~Yw
+zy5HXa7eIec=)Qzk=bglN_zGTMZO$+J4(9VaXt##{ttY@3h#frz?~a}Xv7=wZp8~Nr
+z-@vPTct^iQr!DrzJGJlAK$~}}{9UR$1FhlC)SUy)Fc)Y)3u2z{;k9SsJofH9+Oz+4
+L7m@!ZTRZq4*c|Be
+
+literal 2888
+zcmZ{k?N8Qa6vuyX3&<eEcnS-46O)=1=G5j=P)db1wjd^zw3;DcFMKGatyT&uMYU=@
+zh^{yIx+Yn(nr`JEqx}gkv$_0yZm!dQYjSPh`<(MV=Q`&)*L8k(p}eyyt1QcEvIny3
+z+45SOm1kwB%1ue$Xv~PIEb;w=BZJ+?PaN#tvh`_q)MbV2CVuy<A*uqo3LHN0))7SZ
+zFxUacz!aDUpMrYw8MhX!PB2G5`C5?WV1R7uuFhrgA7`wbdn3+0a`ic`khq6(oOO*W
+z<~YwS_jr!0Oq`8IjjF_L%W<B;y}Lj^U0KV$*0G;f<Z?f&N;+n#FLUa1x!>h}@2dtp
+zQnCxByE9Io_t*hkVL!TTmTGy&5vy*jcV(=0KGwI0SaoAPr?J}kSl=vS)r~CxW3?l;
+zfehy8z^h-qi5Tyr2s}#*w)ZF({%Z6haOtl@%ISY1?SBy6^(6P^{stf?9-|s#nElC5
+zGkOzx5tyqPsco)yZq}JHHV^9sjJI|hd3;Otc69sKE|N29$!V`c8fWh9$#(YT;{3j+
+zb7p*7@>w(d9q45_y9?bJ(r=y(An)(ScJ|D-5ot`+Q*H(>@8DUaoNr?McBHxFJ+HQN
+zC)dbL?MAw94^rK`bKelsJoX>w8bJ^LD7tT8Oe?>yBE5U_=9lsIX3qV|VXSA-cFtX%
+zVH{}=<IOpd?EB@6{w9fW8EZ~$=ig<H<H(iH<!pJb69%)4HHY@J1S@)f5B*=3w)sx!
+zWI3bG(F~9i)}2SLRCf(N>wbcC8Eai_zcH6}{BAx6_8N7+MW3C?c7(lvJvlkKGrpBS
+zusaf-;cRjLP^CP#VJgu7!djGM{e$idT?G1-J=Aw*dVurtB4462+?zOgmv8d{vEJoQ
+zpudj_&i!-1Z^Q4weC~f9$S)DI2e}uxNB%ovoWXt|?-^e}y6)hU9{_TmQ~htGeQ3+a
+zS$;q_=V|JAwo5?H`>Ew?l3N0v|0&?v8-Q`<@T@-qW1^qS==ReEqMx78<!7klo}YpH
+z<cHy^kyn7cwan!={0lHwH!zoRzXJKQY2R<??v;;RSJBPovZnj40b})<-*0yqnBV_Q
+z^EV=20`if6ANmMze;?B}ihLOu=RW;C@YZ+*=!<zWr{D2wU<^dv*U_!(3`X5I(B-4X
+z0dzTQSUYOGiLNhd)KYsK`ylY{b^&9?scl`~OrLcokcYq&h<iDLZV&#SM(v~M(VzaP
+zeGFY+)OH4%u-^vyhL{-7@=oI91D?m)o=3mu@xSC<Fb%%vO?D&S2i~LqCC>Iqq|4dX
+z_aT@C&a%3*ZH%_O_tA_z1H6x3V7`2u@wYgualeBZU@rHV!#T3AIiTMa+(+ng=8k?p
+zMmJX9sRaAAH~ZCZzw^k?fd5}H3tyl+3;u`2EPRPBAMf!My4?R~;cGa3@gB#h;kmy7
+u`sPv}=Mv}tVl90ea~{~kdZ2#+L_ZhM_2*$fp51=*=l@d{vG0;?8@LDDX2?4L
+
+diff --git a/tests/gs_fsr3/main.odin b/tests/gs_fsr3/main.odin
+index f4db724..d985c5e 100644
+--- a/tests/gs_fsr3/main.odin
++++ b/tests/gs_fsr3/main.odin
+@@ -14 +14,4 @@
+-// - a see-through thing that flies by leaves no trail: the mask tells of it;
++// - a see-through thing that flies by leaves no trail, and a thin one is not
++//   dimmed: the mask tells of it;
++// - what comes into the picture at its side has no dark dots in it, and a solid
++//   thing that was not found in the frame before is not smeared;
+@@ -110,0 +114 @@ Frame :: struct {
++	thin:  bool, // it is a line, two pixels wide
+@@ -113,0 +118,2 @@ Frame :: struct {
++	dim:   int, // how much darker the light is, of 128
++	torn:  int, // not 0: a board in front of the scene, cut up in another way for each
+@@ -115,0 +122,2 @@ Frame :: struct {
++BOARD :: [4]f32{180, 60, 260, 140}
++@(private = "file")
+@@ -165 +173 @@ draw :: proc(f: Frame) {
+-		context.user_index = tints[f.hue]
++		context.user_index = tints[f.hue] - f.dim * 0x010101
+@@ -183,0 +192,15 @@ draw :: proc(f: Frame) {
++	if f.torn != 0 {
++		// Its texture's filter is its own, so nothing says where it was.
++		reg(0x06, MARKS | 1 << 14 | 6 << 26 | 6 << 30 | 1 << 34 | 1 << 35) // DECAL
++		reg(0x14, 0)
++		at := [2]f32{f32(f.torn) * 7, f32(f.torn %% 5)}
++		for c in ([2][3][2]f32{{{0, 0}, {1, 0}, {0, 1}}, {{1, 0}, {0, 1}, {1, 1}}}) {
++			reg(0x00, 3 | TME) // PRIM: TRIANGLE
++			for p, i in c {
++				st := (p * 0.75 + at / 64 + [2]f32{0, f32(f.torn %% 7 * i) / 64}) / 50
++				reg(0x01, 0x80808080 | u64(transmute(u32)f32(0.02)) << 32)
++				reg(0x02, u64(transmute(u32)st.x) | u64(transmute(u32)st.y) << 32)
++				xyz(BOARD[0] + p.x * (BOARD[2] - BOARD[0]) + shift, BOARD[1] + p.y * (BOARD[3] - BOARD[1]) + shift, 1e8 / 10)
++			}
++		}
++	}
+@@ -209 +232 @@ draw :: proc(f: Frame) {
+-	if f.extra == .Veil {sprite(ABE, f.veil.x, f.veil.y, f.veil.x + 24, f.veil.y + 24, 0x70ffffff, HUD_Z / 2)}
++	if f.extra == .Veil {sprite(ABE, f.veil.x, f.veil.y, f.veil.x + (f.thin ? 2 : 24), f.veil.y + 24, 0x70ffffff, HUD_Z / 2)}
+@@ -418,0 +442,40 @@ checks :: proc(zoom: int) {
++	// The camera goes to one side under a light that flickers: what comes into
++	// the picture there has no past, which must not count as black where the
++	// last frame ends.
++	for speed in ([4]f64{0.2, 0.35, 0.5, 2}) {
++		@(static) step: f64
++		step = speed
++		got := run(proc(i: int) -> Frame {return {eye = way(AT) + {f64(i) * step, 0}, dim = (i & 1) * 16}})
++		one, dark := fsr1(), 0
++		for y in 90 * zoom ..< 200 * zoom {
++			for x in w - 50 * zoom ..< w - zoom {
++				around := 255
++				for dy in -zoom ..= zoom {
++					for dx in -zoom ..= zoom {around = min(around, channel(one[(y + dy) * w + x + dx], 1))}
++				}
++				dark += int(channel(got[y * w + x], 1) * 10 < around * 7)
++			}
++		}
++		if dark > 0 {fail("coming into the picture at speed %v: %d dark pixels", speed, dark)}
++	}
++
++	// A thing not found in the frame before is not mixed with what was there.
++	{
++		got := run(proc(i: int) -> Frame {return {eye = way(AT), torn = i + 1000}})
++		c := near(got, fsr1(), int(BOARD[0] + 2) * zoom, int(BOARD[1] + 2) * zoom, int(BOARD[2] - 2) * zoom, int(BOARD[3] - 2) * zoom)
++		least := scale == 1 ? 17.5 : scale == 2 ? 21.0 : 24.0 // taken to stand still it is 13.9, 17.9 and 20.7
++		if c < least {fail("a thing that was not found before: %.2f dB", c)}
++	}
++
++	// A bright line doing so, like a laser over a dark scene, is as bright as one
++	// frame has it.
++	{
++		got := run(proc(i: int) -> Frame {return {eye = way(AT), extra = .Veil, veil = {230 + f32(i) * 7, 130}, thin = true, dim = 100}})
++		one := fsr1()
++		sum: [2]int
++		for y in 133 * zoom ..< 151 * zoom {
++			for x in 227 * zoom ..< 235 * zoom {sum += {channel(got[y * w + x], 1), channel(one[y * w + x], 1)}}
++		}
++		if sum[0] * 100 < sum[1] * 98 {fail("a bright line flying by has %.1f%% of its light", 100 * f64(sum[0]) / f64(sum[1]))}
++	}
++
+diff --git a/tests/gs_motion/main.odin b/tests/gs_motion/main.odin
+index 134c94e..d939743 100644
+--- a/tests/gs_motion/main.odin
++++ b/tests/gs_motion/main.odin
+@@ -8,0 +9,3 @@
++// The tiles nearest to the camera are cut off at a plane before it, as a game
++// does, which makes other triangles of them every frame: where those were must
++// be guessed from the ground around them, and rightly.
+@@ -107 +110 @@ project :: proc(t: ^World_Tri, c: Camera) -> (out: gs.Motion_Tri, ok: bool) {
+-	gs.motion_tri_name(&out, t.holes ? 2 : 1)
++	gs.motion_tri_name(&out, 1) // both textures are of one format and size
+@@ -140,0 +144,36 @@ world :: proc(t: int, c: Camera) -> []World_Tri {
++@(private = "file")
++EDGE :: 46 // how far ahead of the camera the ground begins
++@(private = "file")
++PIECE :: 1 << 20 // the ids of what is left of triangles that reach over the edge
++
++// The world as the game cuts it off there, but for the objects.
++@(private = "file")
++cut_off :: proc(w: []World_Tri, c: Camera) -> []World_Tri {
++	out := make([dynamic]World_Tri, context.temp_allocator)
++	st, ct := math.sincos(c.turn)
++	for &t in w {
++		far: [3]f64
++		for p, i in t.v {far[i] = (p.at.x - c.at.x) * st + (p.at.z - c.at.z) * ct - EDGE}
++		if t.id < 0 || min(far[0], far[1], far[2]) >= 0 {
++			append(&out, t)
++			continue
++		}
++		left: [4]Point
++		n := 0
++		for p, i in t.v {
++			k := (i + 1) % 3
++			if far[i] >= 0 {
++				left[n] = p
++				n += 1
++			}
++			if (far[i] < 0) != (far[k] < 0) {
++				f := far[i] / (far[i] - far[k])
++				left[n] = {p.at + (t.v[k].at - p.at) * f, p.uv + (t.v[k].uv - p.uv) * f32(f)}
++				n += 1
++			}
++		}
++		for k in 2 ..< n {append(&out, World_Tri{id = PIECE + 2 * t.id + k, v = {left[0], left[k - 1], left[k]}, slide = t.slide})}
++	}
++	return out[:]
++}
++
+@@ -162,0 +202,14 @@ objects :: proc(out: ^[dynamic]World_Tri, t: int, cam: Camera, i0, i1: int) {
++// A thing of more triangles than all the rest, small as it is in the picture.
++@(private = "file")
++crowd :: proc(out: ^[dynamic]World_Tri, cam: Camera) {
++	st, ct := math.sincos(cam.turn)
++	for i in 0 ..< 2500 {
++		x, y := f64(i % 50) * 0.4 - 10, f64(i / 50) * 0.3 - 9
++		at := cam.at + {x * ct + 60 * st, y, 60 * ct - x * st}
++		uv := [2]f32{f32(i % 50), f32(i / 50)} + 0.25
++		append(out, World_Tri{id = -1000 - i, v = {{at, uv}, {at + {0.3 * ct, 0, -0.3 * st}, uv + {5, 0}}, {at + {0, 0.3, 0}, uv + {0, 5}}}})
++	}
++}
++@(private = "file")
++CROWD :: 120 // the frame it flies into the picture at, which is no cut
++
+@@ -176,0 +230,23 @@ camera :: proc(t: int) -> Camera {
++// The triangle of the frame before that a guess stands for.
++@(private = "file")
++guessed :: proc(t: ^gs.Motion_Tri, g: gs.Motion_Guess) -> (p: gs.Motion_Tri) {
++	for w, i in g.was {p.v[i] = {w.x / w.z, w.y / w.z, 0, t.v[i].w / w.z}}
++	return
++}
++
++// How far two places for a triangle's fellow put the same pixel of it apart,
++// at most; -1 when it shows none of a coarse grid's.
++@(private = "file")
++apart :: proc(t, a, b: ^gs.Motion_Tri) -> (most: f32) {
++	most = -1
++	for y := f32(4); y < H; y += 8 {
++		for x := f32(4); x < W; x += 8 {
++			p, inside := gs.motion_at(t, a, x, y)
++			if !inside {continue}
++			q, _ := gs.motion_at(t, b, x, y)
++			most = max(most, abs(p.x - q.x), abs(p.y - q.y))
++		}
++	}
++	return
++}
++
+@@ -186,0 +263,3 @@ match_tests :: proc() {
++	pieces, known, off := 0, 0, 0
++	worst: f32
++	before: Camera
+@@ -195 +274,5 @@ match_tests :: proc() {
+-		for &w in world(t, c) {
++		defer before = c
++		shapes := make([dynamic]World_Tri, context.temp_allocator)
++		everything := slice.to_dynamic(cut_off(world(t, c), c), context.temp_allocator)
++		if t >= CROWD && t < CROWD + 10 {crowd(&everything, c)}
++		for &w in everything {
+@@ -204,0 +288 @@ match_tests :: proc() {
++			append(&shapes, w)
+@@ -214,0 +299,19 @@ match_tests :: proc() {
++		// The ground stands still, so where a piece of it was is known.
++		guess := make(map[int]gs.Motion_Guess, context.temp_allocator)
++		for g in gs.motion_guesses {guess[int(g.tri)] = g}
++		if len(guess) != st.guessed {fail("FAIL gs_motion: frame %d: %d guesses, %d said", t, len(guess), st.guessed)}
++		for &m, j in cur.tris {
++			g, have := guess[j]
++			if have && m.was >= 0 {fail("FAIL gs_motion: frame %d: triangle %d is found and guessed", t, j)}
++			if cur.ids[j] < 0 || m.was >= 0 {continue}
++			there, ok := project(&shapes[j], before)
++			if !ok {continue}
++			p: gs.Motion_Tri
++			if have {p = guessed(&m, g)}
++			d := apart(&m, have ? &p : &there, &there)
++			if d < 0 {continue}
++			pieces += 1
++			known += int(have)
++			off += int(d > 1)
++			worst = max(worst, d)
++		}
+@@ -215,0 +319 @@ match_tests :: proc() {
++			if cur.ids[j] >= PIECE {continue}
+@@ -230 +334,5 @@ match_tests :: proc() {
+-	fmt.printfln("gs_motion: %d frames, %d triangles, %d wrongly matched, %d not found, %d cuts", FRAMES, seen, wrong, lost, cuts)
++	if pieces < 1000 || known * 50 < pieces * 49 || off * 200 > pieces {
++		fail("FAIL gs_motion: of %d pieces of the ground %d guessed, %d of them wrongly, by up to %.2f pixels", pieces, known, off, worst)
++	}
++	fmt.printfln("gs_motion: %d frames, %d triangles, %d wrongly matched, %d not found, %d cuts; %d pieces, %d guessed, %d wrongly, by up to %.2f pixels",
++		FRAMES, seen, wrong, lost, cuts, pieces, known, off, worst)
+@@ -476 +584 @@ frame :: proc(t: int, c: Camera, hud: Hud, tris: ^[dynamic]gs.Motion_Tri, holes:
+-	for &w, n in world(t, c) {
++	for &w in cut_off(world(t, c), c) {
+@@ -488 +596 @@ frame :: proc(t: int, c: Camera, hud: Hud, tris: ^[dynamic]gs.Motion_Tri, holes:
+-		strip := n % 4 == 0
++		strip := w.id %% 4 == 0
+@@ -493 +601 @@ frame :: proc(t: int, c: Camera, hud: Hud, tris: ^[dynamic]gs.Motion_Tri, holes:
+-			gs.motion_tri_name(&line, w.holes ? 2 : 1)
++			gs.motion_tri_name(&line, 1)
+@@ -586,0 +695,2 @@ check_pixels :: proc(name: string, scale: int, p: ^gs.Probe_Motion, cur, prev: [
++	guess := make(map[int]gs.Motion_Guess, context.temp_allocator)
++	for g in gs.motion_guesses {guess[int(g.tri)] = g}
+@@ -653 +763,3 @@ check_pixels :: proc(name: string, scale: int, p: ^gs.Probe_Motion, cur, prev: [
+-				if was := cur[best].was; was < 0 {
++				was := cur[best].was
++				g, have := guess[best]
++				if was < 0 && !have {
+@@ -656 +768,2 @@ check_pixels :: proc(name: string, scale: int, p: ^gs.Probe_Motion, cur, prev: [
+-					w, _ := gs.motion_at(&cur[best], &prev[was], at.x, at.y)
++					p := have ? guessed(&cur[best], g) : prev[was]
++					w, _ := gs.motion_at(&cur[best], &p, at.x, at.y)
+@@ -865 +978 @@ child :: proc(scale: u32) -> ! {
+-		if p.stats.solid != st.solid || p.stats.matched != st.matched || p.stats.cut != st.cut || st.cut != s.cut {
++		if p.stats.solid != st.solid || p.stats.matched != st.matched || p.stats.guessed != st.guessed || p.stats.cut != st.cut || st.cut != s.cut {
+@@ -867,0 +981 @@ child :: proc(scale: u32) -> ! {
++		if s.name == "moving" && st.guessed < 4 {fail("FAIL gs_motion scale %d: %d guesses", scale, st.guessed)}

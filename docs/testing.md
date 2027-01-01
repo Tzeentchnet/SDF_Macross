@@ -54,7 +54,8 @@ AMD's formulas worked out on the processor, `gs_motion` checks the
 [motion vectors, HUD layer, sub-pixel shift and see-through
 mask](engine.md#motion-vectors-and-the-hud-layer), and `gs_fsr3` checks
 [FSR 3](engine.md#fsr-3) on a scene of its own: closer to a much larger picture than
-FSR 1, no trails, nothing left after a cut, and the HUD untouched.
+FSR 1, no trails, nothing left after a cut, no dark dots where new ground comes into
+view, thin beams as bright as they should be, and the HUD untouched.
 They need a graphics card but no disc. Run them after a change to a framework
 patch:
 
