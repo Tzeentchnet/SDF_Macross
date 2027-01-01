@@ -292,7 +292,7 @@ The scanout buffer is also device-local. Host-visible readback is allocated
 and copied only for screenshots, thumbnails, and other CPU consumers rather
 than every presented frame.
 
-### FSR 1 and temporal-upscaling limits
+### FSR 1
 
 The Vulkan presentation path offers AMD FidelityFX Super Resolution 1.0.2:
 EASU spatial upscaling followed by RCAS sharpening. It operates only on the
@@ -308,27 +308,79 @@ that surface and RGBA for `R8G8B8A8`; unrecognized swapchain formats fall back
 to the image-blit path. This corrects blue character art and red ship
 thrusters without changing texture, CLUT, or GS framebuffer interpretation.
 
-FSR 3 temporal upscaling, DLSS Super Resolution, FSR 3 Frame Interpolation,
-and DLSS Frame Generation are not exposed. The current GS renderer does not
-produce the required conventional depth surface, per-pixel motion vectors,
-temporal jitter/history, camera transforms, reactive masks, or UI separation.
-It also lacks the presentation pacing and latency integration required for
-generated frames. AMD's integration guide warns that missing motion vectors
-cause ghosting and that poor temporal inputs amplify artifacts in interpolated
-frames. Frame generation would also be the wrong substitute for validating and
-optimizing real frames throughout every mission.
+### Motion vectors and the HUD layer
 
-The public projects surveyed do not establish a PS2 precedent for those
-features:
+FSR 2 and 3 build a sharper picture from several frames. For that they must
+know where each pixel was in the frame before and how far away it is, and they
+must not touch the HUD. The GS is told none of this: it gets finished
+triangles in screen positions. Framework patch `0010` works it out. It is off
+by default and nothing uses it yet, so no option of the game turns it on.
 
+- **Motion.** A triangle's corners keep their places on its texture from frame
+  to frame, so those places name it. Where many triangles share a name, such
+  as the tiles of the sea, the order they are drawn in and the way they were
+  already moving tell them apart. Each frame's solid triangles are drawn again
+  to write how far every pixel moved.
+- **Cuts.** When most triangles are new or moved too far, the camera has cut to
+  another place, and the frame says so instead of giving wrong vectors.
+- **HUD.** The game draws its HUD last, at depth `0x7fffffff`. The picture is
+  copied just before, and the HUD is also drawn into a layer of its own.
+
+`MACROSS_MOTION=1` turns it on for a run. F7 then changes what the window
+shows: the motion, the depth, the scene without its HUD, the HUD alone, both
+joined again, the last frame moved by the vectors, and what that gets wrong.
+In the motion picture the colour is the direction (right red, down yellow to
+green, left cyan, up violet) and its strength the speed. Stripes mark solid
+surfaces not found in the frame before, and blue means nothing solid.
+`MACROSS_MOTION_VIEW` starts with one of them, by the name in the framework's
+`docs/settings.md`, and `MACROSS_MOTION_LOG=1` logs a line for each frame.
+
+Cost per frame in first-mission flight, on the
+[profiling route](performance-audit.md), two runs each. A frame has 16.7 ms:
+
+| Graphics card | Internal resolution | GPU, off | GPU, on | Host work, off | Host work, on |
+|---|---:|---:|---:|---:|---:|
+| Radeon integrated graphics | 1x | 7.3 ms | 8.4 ms | 7.7 ms | 8.3 ms |
+| Radeon integrated graphics | 2x | 19.7 ms | 25.1 ms | 19.5 ms | 24.8 ms |
+| GeForce RTX 5070 | 2x | 2.1 ms | 2.4 ms | 7.8 ms | 8.2 ms |
+
+GPU is the mean and host work, which includes waiting for the GPU, the median.
+The game's own picture is byte for byte the same with it on. With it off, frame
+times are the same as without the patch. On a route of
+10,830 frames through the first mission, with firing and transforming, the HUD
+came off all 6,306 frames that had one.
+
+Known limits:
+
+- See-through things, such as engine glow, smoke and explosions, take the
+  motion of whatever solid thing is behind them. A temporal upscaler would need
+  a mask for them.
+- Glowing marks that pass behind the radar join again slightly brighter than
+  the game draws them.
+- Texture packs, and anything after the first mission, are untested. A HUD
+  drawn from a pack stays in the picture.
+
+### Limits on temporal upscaling
+
+FSR 2 and 3, DLSS and frame generation are still not offered. Besides the
+inputs above, FSR 3 needs each frame drawn a fraction of a pixel aside from the
+last, a mask for see-through things, and its own passes, whose cost on
+integrated graphics has not been measured. At 2x the tested Radeon is over
+budget before any of it, so there it would have to work from 1x. Frame
+generation also needs presentation pacing and latency work, and would be the
+wrong substitute for making every mission run at full speed.
+
+What other projects do:
+
+- [gta-sa-ps2-recompiled](https://github.com/batinium/gta-sa-ps2-recompiled/blob/main/docs/UPSCALING.md),
+  a PS2 port with MetalFX and DLSS, draws much of its scene natively and takes
+  motion from those draws' matrices in both frames. Everything else gets the
+  camera's motion, and its HUD goes through the upscaler with the picture.
 - PCSX2 exposes FidelityFX Contrast Adaptive Sharpening, not FSR temporal
   reconstruction.
 - RPCS3 and Xenia contain FSR 1 EASU/RCAS presentation implementations.
 - RT64/Zelda64Recomp matches draw calls, interpolates transforms, and
   re-renders them; it is not FSR 3 or DLSS optical-flow frame generation.
-- No public PS2 static recompilation or emulator implementation of FSR 3,
-  DLSS Super Resolution, FSR 3 Frame Interpolation, or DLSS Frame Generation
-  was found in the surveyed sources.
 
 Adding DLSS through Streamline would also require a separate compatibility,
 redistribution, and GPL review before any implementation decision. Source

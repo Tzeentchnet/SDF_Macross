@@ -8,3 +8,4 @@
 0007-frame-profile.patch
 0008-vu1-simd-and-inline-resolve.patch
 0009-vulkan-gs-perf-opts.patch
+0010-motion-vectors-and-hud-layer.patch

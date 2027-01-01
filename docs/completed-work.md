@@ -3,6 +3,17 @@
 This file is the archive for finished tasks. Active work belongs in
 [`TODO.md`](TODO.md).
 
+## 2026-12-31 - Motion vectors and the HUD layer
+
+- [x] Added [motion vectors, depth and a separate HUD](engine.md#motion-vectors-and-the-hud-layer)
+  to the Vulkan renderer, as framework patch `0010`. They are the inputs FSR 2
+  and 3 need. Off by default; no upscaler uses them yet.
+- [x] Added pictures of them for checking by eye, with `MACROSS_MOTION=1` and F7.
+- [x] Measured the cost: 1.1 ms of GPU time a frame at 1x on the Radeon in
+  flight, 5.4 ms at 2x, and nothing when off.
+- [x] Added the framework test `gs_motion`. It passed at 1x to 3x on NVIDIA and
+  AMD, and it failed as it should on each of five faults put in on purpose.
+
 ## 2026-12-30 - In-game settings menu
 
 - [x] Added [a menu over the running game](settings.md),

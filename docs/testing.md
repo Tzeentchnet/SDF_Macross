@@ -48,17 +48,20 @@ foreach ($Test in "runlog", "menu", "runtime_localization") {
 ## Renderer tests
 
 The framework's `gs_hw` compares the Vulkan renderer with the software one,
-including a change of resolution while running, and `gs_overlay` checks the
-picture a menu draws over the game. Both need a graphics card but no disc. Run
-them after a change to a framework patch:
+including a change of resolution while running, `gs_overlay` checks the picture
+a menu draws over the game, and `gs_motion` checks the
+[motion vectors and HUD layer](engine.md#motion-vectors-and-the-hud-layer).
+They need a graphics card but no disc. Run them after a change to a framework
+patch:
 
 ```powershell
 $Odin = ".tools\dev-2026-12\dist\odin.exe"
 $env:PATH += ";$PWD\port"
-foreach ($Test in "gs_overlay", "gs_hw") {
+foreach ($Test in "gs_overlay", "gs_motion", "gs_hw") {
     & $Odin build .deps\ps-recomp\tests\$Test -collection:ps=.deps\ps-recomp "-out:.build\$Test.exe"
 }
 .build\gs_overlay.exe
+foreach ($Scale in 1, 2, 3) { .build\gs_motion.exe $Scale }
 foreach ($Scale in 1, 2, 3) { .build\gs_hw.exe $Scale; .build\gs_hw.exe $Scale gst }
 ```
 

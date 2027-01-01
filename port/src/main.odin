@@ -7,6 +7,7 @@
 //   config.odin    the player's options in <data>/settings.tsv
 //   loc.odin       text from a localization mod's CSV, and subtitles
 //   display.odin   the window's size and sharpness, fullscreen and F11
+//   motion.odin    F7's pictures of the motion vectors, with MACROSS_MOTION=1
 //   runlog.odin    what the log says about the PC, the settings and frame times
 //
 // Command line:
@@ -256,6 +257,7 @@ main :: proc() {
 // Run at each vblank, on the thread that owns the window.
 vblank :: proc() {
 	display_vblank()
+	motion_vblank()
 	menu_vblank()
 	if run.export == "" {runlog_vblank()}
 }
@@ -269,6 +271,7 @@ quit :: proc() {
 // Before the window opens and before the game reads the disc: the mods'
 // replacement files.
 setup :: proc() -> bool {
+	motion_setup()
 	if len(run.tables) > 0 || len(run.dirs) > 0 || run.cfg.subtitles || run.export != "" {
 		if !loc_verify_revision() {return false}
 		run.live = run.export == ""

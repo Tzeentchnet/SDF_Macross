@@ -55,9 +55,13 @@ The measurements are in
 - [ ] Test on Intel graphics, and on more than one driver version.
 - [ ] Look for slow scenes in the remaining missions, and repeat the
   second-mission transformation route.
-- [ ] Leave FSR 2 and 3, DLSS and frame generation until the renderer can supply
-  motion vectors, depth and a separate 2D layer. See
-  [the limits](engine.md#fsr-1-and-temporal-upscaling-limits).
+- [ ] **Decide on FSR 3.** The renderer can now supply
+  [motion vectors, depth and a separate HUD](engine.md#motion-vectors-and-the-hud-layer).
+  Measure FSR 3's own passes on integrated graphics first. If it fits there at
+  1x, it also needs the picture shifted by part of a pixel each frame and a mask
+  for see-through things. Leave DLSS and frame generation until then.
+- [ ] Check the motion vectors and the HUD layer past the first mission: menus
+  over the 3D view, Battroid, space, and boss fights.
 
 ## 3. Other usability work
 

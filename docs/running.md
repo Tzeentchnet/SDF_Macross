@@ -16,8 +16,8 @@ always draw at the monitor's own resolution. Changed options are saved in the
 migration](localization.md#settings-and-migration) gives the order in which
 settings files and environment variables apply.
 
-Measured performance, the Vulkan speckle fix, adaptive-audio behavior, and why
-FSR 3, DLSS, and frame generation are not yet viable are documented in
+Measured performance, the Vulkan speckle fix, adaptive-audio behavior, and what
+FSR 3, DLSS, and frame generation still need are documented in
 [Rendering and presentation](engine.md#rendering-and-presentation).
 
 ## The game's command line

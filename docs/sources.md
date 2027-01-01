@@ -67,10 +67,23 @@ upscaling from temporal reconstruction and frame interpolation:
   and [DLSS Frame Generation guide](https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS_G.md)
   document NVIDIA's integration path.
 
-Repository and code searches found no public PS2 static recompilation or
-emulator implementation of FSR 3 temporal upscaling, DLSS Super Resolution,
-FSR 3 Frame Interpolation, or DLSS Frame Generation. That is a bounded survey,
-not proof that no private or unindexed implementation exists.
+These were checked on 2026-12-31, for the motion vectors and HUD layer. No code
+was copied from any of them:
+
+- [gta-sa-ps2-recompiled's upscaling notes](https://github.com/batinium/gta-sa-ps2-recompiled/blob/main/docs/UPSCALING.md)
+  (GPL-3.0) describe a PS2 port with MetalFX and DLSS. It takes motion from the
+  matrices of the draws it makes natively, and the camera's motion elsewhere.
+- [KillzoneRecomp-Extended](https://github.com/Tzeentchnet/KillzoneRecomp-Extended),
+  a PS2 port, has an experimental FSR 3.1.6 mode. Its README says that the
+  approximate inputs can leave artifacts on the HUD and where things uncover.
+- [ForzaHorizon1-ReImagined issue 51](https://github.com/FH1-ReImagined/ForzaHorizon1-ReImagined/issues/51),
+  an Xbox 360 port, reports FSR 3 on any Vulkan graphics card, built from the
+  MIT-licensed GLSL shaders of FidelityFX SDK v1.1.4.
+- [Recompia pull request 901](https://github.com/Dittobyte/Recompia/pull/901)
+  explains a temporal upscaler whose result was thrown away because it ran at
+  the wrong place in the frame.
+
+The survey is bounded: private or unindexed work may exist.
 
 Hashes, dates, and integration policies are machine-readable in
 [`recomp.lock.json`](../recomp.lock.json) and

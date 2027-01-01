@@ -1,0 +1,2385 @@
+diff --git a/docs/settings.md b/docs/settings.md
+index f086094..7d242b4 100644
+--- a/docs/settings.md
++++ b/docs/settings.md
+@@ -23,0 +24,3 @@ variable always wins over both.
++| `PS_MOTION` | PS2 | Vulkan only. `1` works out what a temporal upscaler needs of each frame: how far every pixel moved, its depth, and the picture and the HUD apart. Nothing uses it yet, and the game's picture stays the same. The HUD needs a port that says at what depth its game draws it. |
++| `PS_MOTION_VIEW` | PS2 | Turns `PS_MOTION` on and shows a part of it in place of the game's picture: `motion`, `depth`, `scene`, `hud`, `joined` (the two together again), `moved` (the frame before, moved to where this one has it) or `error` (four times the difference). |
++| `PS_MOTION_LOG` | PS2 | `1` prints a line for each frame: how many triangles were found in the frame before, and whether the HUD came apart. |
+diff --git a/docs/testing.md b/docs/testing.md
+index d1a6207..a3cb639 100644
+--- a/docs/testing.md
++++ b/docs/testing.md
+@@ -32,0 +33 @@ odin run tests/gs_hw -collection:ps=.
++odin run tests/gs_motion -collection:ps=.
+@@ -187,0 +189 @@ from the jobs beside it.
++| `gs_motion` | What `PS_MOTION=1` works out for a temporal upscaler: the triangle matcher on 160 frames of a tiled ground whose tiles are known, with a shaking camera and a cut; then, on the Vulkan GS at scales 1 to 3, every pixel's motion and depth against the triangle in front there, and the HUD taken off the picture: the scene under it bit for bit the frame without one, and both together the picture shown. Without a Vulkan device that part is skipped, which it says on stderr |
+diff --git a/ps2/gs/display.odin b/ps2/gs/display.odin
+index cd99702..d95558b 100644
+--- a/ps2/gs/display.odin
++++ b/ps2/gs/display.odin
+@@ -18 +18,2 @@ skip_readout: bool
+-// read a shown buffer back; see track_display.
++// read a shown buffer back; see track_display. None is while motion vectors
++// are wanted (motion_on): they come from the draws.
+@@ -172 +173 @@ track_display :: proc(pmode: u64) {
+-	on := skip_wanted && !replays && since_flip <= FLIP_WINDOW && !feedback
++	on := skip_wanted && !replays && !motion_on && since_flip <= FLIP_WINDOW && !feedback
+diff --git a/ps2/gs/gpu.odin b/ps2/gs/gpu.odin
+index a17904f..3f62d32 100644
+--- a/ps2/gs/gpu.odin
++++ b/ps2/gs/gpu.odin
+@@ -629,0 +630 @@ hw_init :: proc(win: ^sdl.Window, scale: u32) -> bool {
++	motion_init()
+@@ -646,2 +647,5 @@ hw_init :: proc(win: ^sdl.Window, scale: u32) -> bool {
+-hw_vram_describe :: proc() {
+-	info := vk.DescriptorBufferInfo{buffer = hw.vram.buf, offset = 0, range = vk.DeviceSize(vk.WHOLE_SIZE)}
++hw_vram_describe :: proc() {hw_set_buffer(hw.draw_set, hw.vram)}
++
++@(private)
++hw_set_buffer :: proc(set: vk.DescriptorSet, b: core.Vk_Buf) {
++	info := vk.DescriptorBufferInfo{buffer = b.buf, offset = 0, range = vk.DeviceSize(vk.WHOLE_SIZE)}
+@@ -650 +654 @@ hw_vram_describe :: proc() {
+-		dstSet          = hw.draw_set,
++		dstSet          = set,
+@@ -759,0 +764 @@ hw_begin_slot :: proc() {
++	if motion_on {motion_slot()}
+@@ -1085,0 +1091 @@ hw_flush_upload_run :: proc() {
++	if motion_on {motion_hud_writes(span)}
+@@ -1110,0 +1117 @@ hw_submit :: proc(wait, signal: vk.Semaphore) {
++	if motion_on {motion_hud_flush()}
+@@ -1197,0 +1205 @@ hw_copy :: proc(sbp, sbw, spsm, dbp, dbw, dpsm, sx, sy, dx, dy, w, h: u32) {
++	if motion_on {motion_hud_writes(dst)}
+@@ -2959,0 +2968 @@ hw_draw :: proc(c: ^Ctx, kind: u64) {
++	if motion_on {motion_prim(c, kind)}
+@@ -2963,0 +2973 @@ hw_draw :: proc(c: ^Ctx, kind: u64) {
++	hud := motion_on && motion_hud_prim(c, kind)
+@@ -3161,0 +3172,4 @@ hw_draw :: proc(c: ^Ctx, kind: u64) {
++	if hud {
++		if tile {hw_flush_upload()} // the texture into local memory, where the HUD's layer reads it
++		motion_hud_keep(c, out[:n])
++	}
+@@ -3170,0 +3185 @@ hw_frame :: proc(psm, fbp, fbw, dbx, dby: u32, w, h: int) {
++	if motion_on {motion_frame(fbp, dbx, dby, w, h)}
+@@ -3187,0 +3203 @@ hw_frame :: proc(psm, fbp, fbw, dbx, dby: u32, w, h: int) {
++		if motion_on {motion_show(s, fbp, dbx, dby)}
+@@ -3426,0 +3443 @@ hw_snap_copy :: proc(b: core.Vk_Buf, save: bool) {
++		motion_reset()
+@@ -3491,0 +3509 @@ hw_state_get :: proc(d: []u8, pos: ^int) {
++	motion_reset()
+diff --git a/ps2/gs/gpu_motion.odin b/ps2/gs/gpu_motion.odin
+new file mode 100644
+index 0000000..52291a3
+--- /dev/null
++++ b/ps2/gs/gpu_motion.odin
+@@ -0,0 +1,647 @@
++#+build !wasi
++// What a temporal upscaler (FSR 2 or 3) needs of each frame and the GS never
++// has: where every pixel's surface was in the frame before, its depth, and
++// the picture without the HUD, which must not go through the upscaler, with
++// the HUD as a layer of its own.
++//
++// A frame is what the game draws into one shown buffer until it goes on to
++// the next. Its triangles that write depth are kept as they are drawn
++// (motion_prim). When the frame is done, motion.odin finds each one in the
++// frame before, and motion.frag draws them again, writing at each pixel where
++// the triangle on show there was. What is blended over the solid scene has no
++// motion of its own and takes that of the surface behind it.
++//
++// The HUD is the last unbroken run of primitives at motion_hud_z or nearer
++// that write no depth. The picture is copied as the run starts; the run's own
++// primitives are drawn a second time into two planes nobody shows: as they
++// are, over black, and as black, over white. The first is what the HUD adds
++// to a picture and the second what it lets through of it, so that
++//	scene * let through + added = the game's own picture.
++// One layer cannot hold where the game's picture reached full brightness on
++// the way: a mark that glows, dimmed by a panel over it, joins again a little
++// brighter than the game had it.
++//
++// Nothing here changes local memory, so the game's picture stays as it is.
++package ps2_gs
++
++import "core:fmt"
++import "core:strings"
++import "core:time"
++import vk "vendor:vulkan"
++import "ps:core"
++
++// Frames kept: the one being drawn, the one on show, and the one before that.
++@(private = "file")
++RECS :: 3
++@(private = "file")
++HUD_VERTS :: 1 << 14 // a slot's HUD vertices, two planes' (1 MiB)
++@(private = "file")
++HUD_STATES :: 1 << 11
++@(private = "file")
++SOLID_VERTS :: 3 * MOTION_CAP // a slot's solid vertices (2.3 MiB)
++// Times in a frame that something may be drawn over what looked like the HUD
++// before the frame is left in one piece.
++@(private = "file")
++HUD_STARTS :: 4
++@(private = "file")
++NO_DEPTH :: 0x3f // no format: reads as 0, the farthest (shaders/common.glsl)
++
++// shaders/motion_draw.glsl Vert.
++@(private = "file")
++Motion_Vert :: struct {
++	x, y, z:             f32,
++	was_x, was_y, was_w: f32,
++	_:                   [2]f32,
++}
++#assert(size_of(Motion_Vert) == 32)
++
++@(private = "file")
++Motion_PC :: struct {
++	vram, verts, px:           vk.DeviceAddress,
++	zpsm, zbp, fbw, w, scale: u32,
++	_:                         u32,
++}
++
++@(private = "file")
++Motion_Frame_PC :: struct {
++	vram, planes, px, hud: vk.DeviceAddress,
++	zpsm, zbp, fbw, cover: u32,
++	w, h, scale, split:    u32,
++}
++
++@(private = "file")
++Motion_View_PC :: struct {
++	outp, px, scene, hud, old:       vk.DeviceAddress,
++	view, fw, fh, x, y, w, h, scale: u32,
++}
++
++// A frame, being drawn or done.
++@(private = "file")
++Motion_Rec :: struct {
++	serial:          u64, // 0: none
++	done:            bool,
++	fbp, fbw, fpsm:  u32,
++	zbp, zpsm:       u32, // NO_DEPTH until a solid triangle
++	w, h:            u32, // GS pixels
++	tris:            []Motion_Tri, // MOTION_CAP
++	n:               int, // solid triangles in tris
++	over:            int, // and those past it
++	drawn:           int, // primitives since the frame's clear
++	split:           bool, // its HUD run has begun, and nothing came over it
++	starts:          int, // runs begun
++	hud_n:           int, // the run's primitives
++	whole:           string, // why the frame is left in one piece
++	stats:           Motion_Stats,
++	// Per output pixel, one row after the other: motion and depth
++	// (shaders/motion.glsl), the picture under the HUD (RGBA8), and the HUD:
++	// what it adds, with 255 less what it lets through as alpha.
++	px, scene, hud:  core.Vk_Buf,
++}
++
++@(private = "file")
++mot: struct {
++	recs:                  [RECS]Motion_Rec,
++	at:                    int, // the last begun
++	live:                  bool, // it takes what is drawn
++	serial:                u64,
++	size:                  [2]u32, // of the picture hw_frame last showed
++	planes:                core.Vk_Buf, // the HUD's two, laid out as local memory
++	hverts, hstates:       [GS_SLOTS]core.Vk_Buf, // Hw_Vert, Hw_State
++	tverts:                [GS_SLOTS]core.Vk_Buf, // Motion_Vert
++	nhv, nhs, ntv:         int, // used of them in the current slot
++	hud_first:             int, // the first of nhv not yet drawn
++	hud_src:               u32, // the state the last two of hstates were made of
++	hud_src_ok:            bool,
++	hud_reads:             Page_Set, // pages of textures the undrawn ones read
++	hud_set:               vk.DescriptorSet, // planes, on a device whose draws take their target so
++	px_layout:             vk.PipelineLayout,
++	hud_pipe, px_pipe:     vk.Pipeline,
++	frame_pipe, view_pipe: vk.Pipeline,
++}
++
++// Read the settings and make what does not depend on the scale (hw_init).
++@(private)
++motion_init :: proc() {
++	view := core.env("MOTION_VIEW")
++	motion_on = core.env("MOTION") == "1" || view != ""
++	motion_log = core.env("MOTION_LOG") == "1"
++	if !motion_on {return}
++	if view != "" {
++		found := false
++		for name, v in motion_view_name {
++			if strings.equal_fold(name, view) {motion_view, found = v, true}
++		}
++		if !found {fmt.eprintfln("gs: no MOTION_VIEW called %q", view)}
++	}
++	for &r in mot.recs {r.tris = make([]Motion_Tri, MOTION_CAP, core.long_allocator())}
++	RING :: vk.MemoryPropertyFlags{.HOST_VISIBLE, .HOST_COHERENT}
++	for i in 0 ..< GS_SLOTS {
++		mot.hverts[i] = core.vk_buf_create(HUD_VERTS * size_of(Hw_Vert), {.STORAGE_BUFFER}, RING)
++		mot.hstates[i] = core.vk_buf_create(HUD_STATES * size_of(Hw_State), {.STORAGE_BUFFER}, RING)
++		mot.tverts[i] = core.vk_buf_create(SOLID_VERTS * size_of(Motion_Vert), {.STORAGE_BUFFER}, RING)
++	}
++	// The HUD is drawn as the picture is, by hw.prim's shader: on NVIDIA one
++	// that has its target by descriptor, so the planes need a set of their own.
++	vals := [2]b32{false, false}
++	entries := [2]vk.SpecializationMapEntry{
++		{constantID = 0, offset = 0, size = size_of(b32)},
++		{constantID = 1, offset = size_of(b32), size = size_of(b32)},
++	}
++	spec := vk.SpecializationInfo{mapEntryCount = 2, pMapEntries = &entries[0], dataSize = size_of(vals), pData = &vals[0]}
++	frag := #load("shaders/prim.frag.spv")
++	if hw.descriptor_vram {
++		frag = #load("shaders/prim_nvidia.frag.spv")
++		size := vk.DescriptorPoolSize{type = .STORAGE_BUFFER, descriptorCount = 1}
++		pinfo := vk.DescriptorPoolCreateInfo {
++			sType         = .DESCRIPTOR_POOL_CREATE_INFO,
++			maxSets       = 1,
++			poolSizeCount = 1,
++			pPoolSizes    = &size,
++		}
++		pool: vk.DescriptorPool
++		core.vk_check(vk.CreateDescriptorPool(core.vkc.device, &pinfo, nil, &pool), "vkCreateDescriptorPool")
++		ainfo := vk.DescriptorSetAllocateInfo {
++			sType              = .DESCRIPTOR_SET_ALLOCATE_INFO,
++			descriptorPool     = pool,
++			descriptorSetCount = 1,
++			pSetLayouts        = &hw.draw_set_layout,
++		}
++		core.vk_check(vk.AllocateDescriptorSets(core.vkc.device, &ainfo, &mot.hud_set), "vkAllocateDescriptorSets")
++	}
++	mot.hud_pipe = core.vk_draw_pipeline(#load("shaders/prim.vert.spv"), frag, hw.draw_layout, spec = &spec)
++	mot.px_layout = core.vk_layout_create({.VERTEX, .FRAGMENT}, size_of(Motion_PC))
++	mot.px_pipe = core.vk_draw_pipeline(#load("shaders/motion.vert.spv"), #load("shaders/motion.frag.spv"), mot.px_layout)
++	mot.frame_pipe = core.vk_compute_pipeline(#load("shaders/motion_frame.comp.spv"), hw.comp_layout)
++	mot.view_pipe = core.vk_compute_pipeline(#load("shaders/motion_view.comp.spv"), hw.comp_layout)
++	fmt.eprintfln("gs: motion vectors on, view %s", motion_view_name[motion_view])
++}
++
++// The buffers that grow with the scale, made at the first frame after it
++// changed. False, and no more motion, when the device has not the memory.
++@(private = "file")
++buffers :: proc() -> bool {
++	if mot.planes.buf != 0 {return true}
++	layers := int(hw.scale * hw.scale)
++	make_buf :: proc(b: ^core.Vk_Buf, size: int, usage: vk.BufferUsageFlags) -> bool {
++		r: vk.Result
++		what: string
++		b^, r, what = core.vk_buf_make(size, usage, {.DEVICE_LOCAL})
++		return core.vk_ok(r, what)
++	}
++	ok := make_buf(&mot.planes, layers * VRAM_WORDS * 4, {.STORAGE_BUFFER, .TRANSFER_DST})
++	n := DISP_W * DISP_H * layers * 4
++	for &r in mot.recs {
++		ok = ok && make_buf(&r.px, 2 * n, {.STORAGE_BUFFER, .TRANSFER_SRC})
++		ok = ok && make_buf(&r.scene, n, {.STORAGE_BUFFER, .TRANSFER_SRC})
++		ok = ok && make_buf(&r.hud, n, {.STORAGE_BUFFER, .TRANSFER_SRC})
++	}
++	if !ok {
++		motion_free()
++		motion_on, motion_view = false, .Off
++		fmt.eprintln("gs: no memory for motion vectors at this scale; they are off")
++	} else if mot.hud_set != 0 {
++		// No submitted work uses it: this is the first frame, or hw_rescale
++		// waited for the device before it freed the planes before these.
++		hw_set_buffer(mot.hud_set, mot.planes)
++	}
++	return ok
++}
++
++// Free them, the device idle (hw_rescale).
++@(private)
++motion_free :: proc() {
++	free :: proc(b: ^core.Vk_Buf) {if b.buf != 0 {hw_buf_free(b)}}
++	free(&mot.planes)
++	for &r in mot.recs {
++		free(&r.px)
++		free(&r.scene)
++		free(&r.hud)
++	}
++	motion_reset()
++}
++
++// Forget the frames so far: what is drawn next does not follow from them (a
++// state was loaded).
++@(private)
++motion_reset :: proc() {
++	mot.live = false
++	for &r in mot.recs {r.done, r.serial = false, 0}
++	hud_drop()
++}
++
++// A new slot (hw_begin_slot): its rings are empty.
++@(private)
++motion_slot :: proc() {
++	mot.nhv, mot.nhs, mot.ntv, mot.hud_first = 0, 0, 0, 0
++	mot.hud_src_ok = false
++	mot.hud_reads = {}
++}
++
++// --------------------------------------------------------------- the frame
++
++// Whether the primitive wipes the whole picture.
++@(private = "file")
++wipes :: proc(c: ^Ctx, kind: u64, r: ^Motion_Rec) -> bool {
++	if kind != 6 || c.tme || c.abe {return false}
++	a, b := &queue[0], &queue[1]
++	w, h := i32(r.w), i32(r.h)
++	if c.sx0 > 0 || c.sy0 > 0 || c.sx1 < w - 1 || c.sy1 < h - 1 {return false}
++	return min(a.x, b.x) <= 0 && min(a.y, b.y) <= 0 && max(a.x, b.x) >= f32(w) && max(a.y, b.y) >= f32(h)
++}
++
++// Every primitive, before any is dropped for lying outside the picture: a
++// triangle there may be inside it in the next frame.
++@(private)
++motion_prim :: proc(c: ^Ctx, kind: u64) {
++	if !c.on_display {
++		// It may draw on a texture the HUD has read.
++		motion_hud_flush()
++		return
++	}
++	r := &mot.recs[mot.at]
++	wipe := (mot.live || r.done) && r.drawn > 0 && wipes(c, kind, r)
++	if !mot.live && r.done && r.fbp == c.fbp && !wipe {
++		// hw_frame took it for done, and the game goes on with it.
++		mot.live, r.done = true, false
++	}
++	if !mot.live || r.fbp != c.fbp || wipe {
++		motion_finish()
++		if !buffers() {return}
++		mot.at = (mot.at + 1) % RECS
++		mot.serial += 1
++		mot.live = true
++		r = &mot.recs[mot.at]
++		r.serial, r.done = mot.serial, false
++		r.fbp, r.fbw, r.fpsm = c.fbp, c.fbw, c.fpsm
++		r.zbp, r.zpsm = 0, NO_DEPTH
++		size := mot.size.x > 0 && mot.size.y > 0 ? mot.size : {u32(c.sx1 + 1), u32(c.sy1 + 1)}
++		r.w, r.h = min(size.x, DISP_W, max(c.fbw, 1) * 64), min(size.y, DISP_H)
++		r.n, r.over, r.drawn, r.stats = 0, 0, 0, {}
++		r.split, r.starts, r.hud_n, r.whole = false, 0, 0, ""
++	}
++	if r.drawn > 0 || !wipes(c, kind, r) {r.drawn += 1}
++	if kind < 3 || kind > 5 || !c.z_write {return}
++	if r.n == MOTION_CAP {
++		r.over += 1
++		return
++	}
++	if r.zpsm == NO_DEPTH {r.zbp, r.zpsm = c.zbp, c.zpsm}
++	t := &r.tris[r.n]
++	r.n += 1
++	tw, th := f32(c.tex.w), f32(c.tex.h)
++	for v, i in queue {
++		t.v[i] = {v.x, v.y, f32(v.z), c.fst || !c.tme ? 1 : v.q}
++		t.uv[i] = !c.tme ? {} : c.fst ? {v.u, v.v} : {v.s / v.q * tw, v.t / v.q * th}
++	}
++	bits := u64(c.iip) | u64(c.tme) << 1 | u64(c.abe) << 2 | u64(c.fst) << 3
++	if c.tme {bits |= u64(c.tex.tcc) << 4 | u64(c.tex.tfx) << 5 | u64(c.tex.psm) << 8 | u64(c.tex.w) << 16 | u64(c.tex.h) << 32}
++	motion_tri_name(t, bits)
++}
++
++// Copy the frame's picture as it is now.
++@(private = "file")
++scene_copy :: proc(r: ^Motion_Rec) {
++	w, h := r.w * hw.scale, r.h * hw.scale
++	pc := Scan_PC{hw.vram.addr, r.scene.addr, 0, 0, r.fpsm, r.fbp, r.fbw, 0, 0, w, h, hw.scale, 0}
++	hw_dispatch(hw.scan, &pc, (w + 7) / 8, (h + 7) / 8)
++}
++
++// The frame is drawn: find its triangles in the one before and work out each
++// pixel's motion and depth.
++@(private = "file")
++motion_finish :: proc() {
++	if !mot.live {return}
++	mot.live = false
++	r, prev := &mot.recs[mot.at], &mot.recs[(mot.at + RECS - 1) % RECS]
++	motion_hud_flush()
++	if !r.split {scene_copy(r)}
++	follows := prev.done && prev.serial + 1 == r.serial && prev.w == r.w && prev.h == r.h
++	t0 := time.tick_now()
++	r.stats = motion_match(r.tris[:r.n], follows ? prev.tris[:prev.n] : nil, {f32(r.w), f32(r.h)})
++	ms := time.duration_milliseconds(time.tick_since(t0))
++
++	first := mot.ntv
++	if r.stats.matched > 0 {solid_verts(r, prev)}
++	n := mot.ntv - first
++	sc := hw.scale
++	w, h := r.w * sc, r.h * sc
++	pc := Motion_Frame_PC{hw.vram.addr, mot.planes.addr, r.px.addr, r.hud.addr, r.zpsm, r.zbp, r.fbw, hud_cover(r), w, h, sc, u32(r.split)}
++	hw_dispatch(mot.frame_pipe, &pc, (w + 7) / 8, (h + 7) / 8)
++	if n > 0 {
++		s := &hw.slots[hw.cur]
++		pcm := Motion_PC{hw.vram.addr, mot.tverts[hw.cur].addr, r.px.addr, r.zpsm, r.zbp, r.fbw, w, sc, 0}
++		pass(s.cmd, mot.px_pipe, mot.px_layout, &pcm, w, h, first, n)
++	}
++	r.done = true
++	if motion_log {
++		fmt.eprintfln(
++			"motion: frame %d at %x %dx%d: solid %d, matched %d, by order %d, lost %d of %d%s%s; HUD %s; matched in %.2f ms",
++			r.serial, r.fbp, r.w, r.h, r.stats.solid, r.stats.matched, r.stats.order, r.stats.lost, r.stats.seen,
++			r.stats.cut ? ", cut" : "", r.over > 0 ? ", too many" : "",
++			r.split ? fmt.tprintf("%d primitives", r.hud_n) : r.whole != "" ? r.whole : "none", ms,
++		)
++	}
++}
++
++// A render pass of n vertices from first on, w x h pixels, with no attachment:
++// its shader writes to buffers alone.
++@(private = "file")
++pass :: proc(cmd: vk.CommandBuffer, pipe: vk.Pipeline, layout: vk.PipelineLayout, pc: ^$T, w, h: u32, first, n: int, set: vk.DescriptorSet = 0) {
++	hw_barrier(cmd)
++	size := 2048 * hw.scale
++	info := vk.RenderingInfo {
++		sType      = .RENDERING_INFO,
++		renderArea = {extent = {size, size}},
++		layerCount = 1,
++	}
++	vk.CmdBeginRendering(cmd, &info)
++	vk.CmdBindPipeline(cmd, .GRAPHICS, pipe)
++	if set != 0 {
++		set := set
++		vk.CmdBindDescriptorSets(cmd, .GRAPHICS, layout, 0, 1, &set, 0, nil)
++	}
++	vp := vk.Viewport{0, 0, f32(size), f32(size), 0, 1}
++	vk.CmdSetViewport(cmd, 0, 1, &vp)
++	sc := vk.Rect2D{{0, 0}, {w, h}}
++	vk.CmdSetScissor(cmd, 0, 1, &sc)
++	vk.CmdPushConstants(cmd, layout, {.VERTEX, .FRAGMENT}, 0, size_of(T), pc)
++	vk.CmdDraw(cmd, u32(n), 1, u32(first), 0)
++	vk.CmdEndRendering(cmd)
++	if gts.on {gts.open.kinds += {.Other}}
++	hw.barrier_due, hw.op_due = true, false
++}
++
++// The frame's matched triangles, those that reach the picture, into the
++// slot's ring for motion.vert.
++@(private = "file")
++solid_verts :: proc(r, prev: ^Motion_Rec) #no_bounds_check {
++	out := ([^]Motion_Vert)(mot.tverts[hw.cur].ptr)
++	w, h := f32(r.w), f32(r.h)
++	for &t in r.tris[:r.n] {
++		if t.was < 0 {continue}
++		a, b, d := t.v[0], t.v[1], t.v[2]
++		if max(a.x, b.x, d.x) < 0 || max(a.y, b.y, d.y) < 0 || min(a.x, b.x, d.x) > w || min(a.y, b.y, d.y) > h {continue}
++		if mot.ntv + 3 > SOLID_VERTS {return} // two frames in one slot: the rest shows no motion
++		p := &prev.tris[t.was]
++		deep := min(a.w, b.w, d.w, p.v[0].w, p.v[1].w, p.v[2].w) > 0
++		for v, i in t.v {
++			k := deep ? v.w / p.v[i].w : 1
++			out[mot.ntv + i] = {x = v.x, y = v.y, z = v.z, was_x = p.v[i].x * k, was_y = p.v[i].y * k, was_w = k}
++		}
++		mot.ntv += 3
++	}
++}
++
++// ----------------------------------------------------------------- the HUD
++
++// The block the second plane starts at: the first holds the picture's pages.
++@(private = "file")
++hud_cover :: proc(r: ^Motion_Rec) -> u32 {return (r.h + 31) / 32 * r.fbw * 32}
++
++// Forget the HUD primitives not yet drawn.
++@(private = "file")
++hud_drop :: proc() {
++	mot.nhv = mot.hud_first
++	mot.hud_reads = {}
++}
++
++// Leave the frame in one piece.
++@(private = "file")
++hud_give_up :: proc(r: ^Motion_Rec, why: string) {
++	r.split, r.starts, r.whole = false, HUD_STARTS, why
++	hud_drop()
++}
++
++// Why the primitive cannot be drawn on a layer of its own, if it cannot: what
++// it leaves of the pixel under it must be a share of that pixel, known from
++// the primitive alone.
++@(private = "file")
++hud_bars :: proc(c: ^Ctx) -> string {
++	if c.date || c.pabe {return "not split, it tests the picture's alpha"}
++	if c.tme && c.tex.tfx > 1 {return "not split, a highlight texture"}
++	if !c.abe {return ""}
++	if !c.colclamp {return "not split, colours wrap"}
++	if c.c == 1 {return "not split, blended by the picture's alpha"}
++	switch c.a << 8 | c.b << 4 | c.d { // (A - B) * C + D: 0 the primitive, 1 the picture, 2 nothing
++	case 0x011, 0x021, 0x022, 0x100, 0x122, 0x211: return ""
++	}
++	return "not split, an odd blend"
++}
++
++// A primitive that reaches the picture: whether it belongs to the HUD
++// (motion_hud_keep then takes its vertices). The first of a run copies the
++// picture under it; anything else drawn after one ends the run.
++@(private)
++motion_hud_prim :: proc(c: ^Ctx, kind: u64) -> bool {
++	r := &mot.recs[mot.at]
++	if !mot.live || !c.on_display || motion_hud_z <= 0 || r.n == 0 || r.starts >= HUD_STARTS && !r.split {return false}
++	vs := queue[:1]
++	switch kind {
++	case 1, 2: vs = queue[:2]
++	case 3, 4, 5: vs = queue[:3]
++	case 6: vs = queue[1:2] // a sprite's z and colour are its second corner's
++	}
++	hud := !c.z_write && !c.fill_ok
++	clear := true // its alpha is 0
++	for &v in vs {
++		hud &&= v.z >= motion_hud_z
++		clear &&= v.c[3] == 0
++	}
++	// Such as a glare faded out: it leaves the picture as it was.
++	if c.abe && !c.pabe && c.d == 1 && (c.c == 2 && c.fix == 0 || c.c == 0 && clear && !(c.tme && c.tex.tcc && c.tex.tfx != 0)) {return false}
++	if !hud {
++		if r.split {
++			r.split = false
++			hud_drop()
++			if r.starts == HUD_STARTS {r.whole = "not split, the scene goes on over it"}
++		}
++		return false
++	}
++	if why := hud_bars(c); why != "" {
++		hud_give_up(r, why)
++		return false
++	}
++	if !r.split {
++		cover := hud_cover(r)
++		if 2 * cover * 64 > VRAM_WORDS {
++			hud_give_up(r, "not split, the picture is too large")
++			return false
++		}
++		r.split, r.hud_n = true, 0
++		r.starts += 1
++		scene_copy(r)
++		cmd := hw.slots[hw.cur].cmd
++		size := vk.DeviceSize(cover * 64 * 4)
++		for l in 0 ..< vk.DeviceSize(hw.scale * hw.scale) {
++			vk.CmdFillBuffer(cmd, mot.planes.buf, l * VRAM_WORDS * 4, size, 0)
++			vk.CmdFillBuffer(cmd, mot.planes.buf, l * VRAM_WORDS * 4 + size, size, 0xffffffff)
++		}
++	}
++	r.hud_n += 1
++	return true
++}
++
++// The pages a HUD texture is read from. Macross leaves mipmaps on for some
++// marks with addresses that mean nothing, one of them inside a picture; their
++// fixed level of detail is below 0, which reads the texture itself alone.
++@(private = "file")
++hud_levels :: proc(t: ^Tex) -> (spans: [7][2]u32, n: int) {
++	spans, n = tex_spans(t)
++	if t.lcm && t.k <= 0 {n = 1}
++	return
++}
++
++// Keep a HUD primitive's vertices, as hw_draw made them, for the two planes.
++@(private)
++motion_hud_keep :: proc(c: ^Ctx, vs: []Hw_Vert) {
++	r := &mot.recs[mot.at]
++	if mot.nhv + 2 * len(vs) > HUD_VERTS || mot.nhs + 2 > HUD_STATES {
++		hud_give_up(r, "not split, too large")
++		return
++	}
++	if !mot.hud_src_ok || mot.hud_src != hw.state_idx {
++		st := hw.state
++		if c.tme {
++			why := st.flags & PACK_MASK != 0 ? "not split, a texture pack" : ""
++			levels, n := hud_levels(&c.tex)
++			for l in levels[:n] {if spans_meet(l, hw.fb_pages) {why = "not split, it reads the picture"}}
++			if why != "" {
++				hud_give_up(r, why)
++				return
++			}
++		}
++		f := transmute(bit_set[Hw_Flag;u32])(st.flags &~ (PACK_MASK | OWN_FLAG))
++		f -= {.ZTE, .DATE, .DATM, .ZFB}
++		f += {.ZMSK}
++		// Textures come from local memory itself, by the way hw.snap is read:
++		// a decoded copy may have been decoded anew before the planes are drawn.
++		if c.tme {f += {.SNAP}}
++		st.dec, st.dec_ls = 0, 0
++		st.fbp, st.fpsm, st.zbp, st.zpsm = 0, PSMCT32, 0, PSMZ32
++		st.flags = transmute(u32)f
++		out := ([^]Hw_State)(mot.hstates[hw.cur].ptr)[mot.nhs:]
++		out[0] = st
++		st.fbp, st.tfx = hud_cover(r), 0
++		st.flags = transmute(u32)(f - {.FGE})
++		out[1] = st
++		mot.nhs += 2
++		mot.hud_src, mot.hud_src_ok = hw.state_idx, true
++	}
++	if c.tme {
++		levels, n := hud_levels(&c.tex)
++		for l in levels[:n] {pages_mark(&mot.hud_reads, l)}
++	}
++	added := u32(mot.nhs - 2)
++	out := ([^]Hw_Vert)(mot.hverts[hw.cur].ptr)[mot.nhv:]
++	for v, i in vs {
++		p := v
++		p.state = added | CONST_Z
++		out[i] = p
++		// Black, with the alpha it has: the texture's alone under DECAL.
++		p.state = added + 1 | CONST_Z
++		p.c = c.tme && c.tex.tcc && c.tex.tfx == 1 ? 0x80000000 : v.c & 0xff000000
++		out[len(vs) + i] = p
++	}
++	mot.nhv += 2 * len(vs)
++}
++
++// Local memory's pages of span are about to be written: draw the HUD
++// primitives that read them first.
++@(private)
++motion_hud_writes :: proc(span: [2]u32) {
++	if mot.nhv > mot.hud_first && pages_hit(&mot.hud_reads, span) {motion_hud_flush()}
++}
++
++// Draw the HUD primitives kept so far into the planes.
++@(private)
++motion_hud_flush :: proc() {
++	first, n := mot.hud_first, mot.nhv - mot.hud_first
++	if n == 0 {return}
++	// First, as the split must not come back here.
++	mot.hud_first, mot.hud_reads = mot.nhv, {}
++	hw_split() // what is drawn so far, and the CLUT loads the kept ones use
++	r := &mot.recs[mot.at]
++	s := &hw.slots[hw.cur]
++	pc := Draw_PC{mot.planes.addr, mot.hstates[hw.cur].addr, s.cluts.addr, mot.hverts[hw.cur].addr, hw.dec.addr, hw.vram.addr, 0, hw.scale}
++	pass(s.cmd, mot.hud_pipe, hw.draw_layout, &pc, r.w * hw.scale, r.h * hw.scale, first, n, mot.hud_set)
++}
++
++// ---------------------------------------------------------------- on show
++
++// hw_frame is about to show the buffer at fbp.
++@(private)
++motion_frame :: proc(fbp, dbx, dby: u32, w, h: int) {
++	motion_hud_flush()
++	if w <= 0 || h <= 0 {return}
++	mot.size = {dbx + u32(w), dby + u32(h)}
++	r := &mot.recs[mot.at]
++	if mot.live && r.fbp == fbp && r.drawn > 0 {motion_finish()}
++}
++
++// Put motion_view's picture of the frame on show in place of the frame, in
++// s.scan. A buffer not drawn since motion was last reset stays as it is.
++@(private)
++motion_show :: proc(s: ^Slot, fbp, dbx, dby: u32) {
++	if motion_view == .Off {return}
++	r, old: ^Motion_Rec
++	for &e in mot.recs {
++		if e.done && e.fbp == fbp && (r == nil || e.serial > r.serial) {r = &e}
++	}
++	if r == nil {return}
++	old = r
++	for &e in mot.recs {
++		if e.done && e.serial + 1 == r.serial {old = &e}
++	}
++	sc := hw.scale
++	pc := Motion_View_PC {
++		s.scan.addr, r.px.addr, r.scene.addr, r.hud.addr, old.scene.addr,
++		u32(motion_view), r.w * sc, r.h * sc, dbx * sc, dby * sc, u32(s.scan_w), u32(s.scan_h), sc,
++	}
++	hw_dispatch(mot.view_pipe, &pc, (pc.w + 7) / 8, (pc.h + 7) / 8)
++	s.pres_on = false // hw.pres is of the game's picture
++}
++
++// ------------------------------------------------------------------- tests
++
++// One frame's results on the host: how many frames before the last done.
++Probe_Motion :: struct {
++	stats:      Motion_Stats,
++	w, h:       int, // output pixels
++	split:      bool,
++	px:         [][2]u32, // the motion (two f16, or max(u32): none) and depth (f32)
++	scene, hud: []u32,
++}
++
++// For tests/gs_motion.
++probe_hw_motion :: proc(allocator := context.allocator) -> (p: Probe_Motion, ok: bool) {
++	r: ^Motion_Rec
++	for &e in mot.recs {
++		if e.done && (r == nil || e.serial > r.serial) {r = &e}
++	}
++	if r == nil {return}
++	p.stats, p.split = r.stats, r.split
++	p.w, p.h = int(r.w * hw.scale), int(r.h * hw.scale)
++	n := p.w * p.h
++	down := core.vk_buf_create(n * 16, {.TRANSFER_DST}, {.HOST_VISIBLE, .HOST_COHERENT, .HOST_CACHED})
++	defer hw_buf_free(&down)
++	hw_flush_upload()
++	hw_close_pass()
++	s := &hw.slots[hw.cur]
++	hw_barrier(s.cmd)
++	size := vk.DeviceSize(n) * 4
++	at: vk.DeviceSize
++	for b, i in ([3]vk.Buffer{r.px.buf, r.scene.buf, r.hud.buf}) {
++		c := vk.BufferCopy{0, at, i == 0 ? 2 * size : size}
++		vk.CmdCopyBuffer(s.cmd, b, down.buf, 1, &c)
++		at += c.size
++	}
++	hw_submit(0, 0)
++	vk.WaitForFences(core.vkc.device, 1, &s.fence, true, max(u64))
++	p.px = make([][2]u32, n, allocator)
++	p.scene, p.hud = make([]u32, n, allocator), make([]u32, n, allocator)
++	copy(p.px, ([^][2]u32)(down.ptr)[:n])
++	copy(p.scene, ([^]u32)(down.ptr)[2 * n:][:n])
++	copy(p.hud, ([^]u32)(down.ptr)[3 * n:][:n])
++	hw_begin_slot()
++	return p, true
++}
+diff --git a/ps2/gs/gpu_overlay.odin b/ps2/gs/gpu_overlay.odin
+index 2b06310..76d71f8 100644
+--- a/ps2/gs/gpu_overlay.odin
++++ b/ps2/gs/gpu_overlay.odin
+@@ -179,0 +180 @@ hw_rescale :: proc(scale: u32) -> bool {
++	motion_free()
+diff --git a/ps2/gs/motion.odin b/ps2/gs/motion.odin
+new file mode 100644
+index 0000000..acaa3a4
+--- /dev/null
++++ b/ps2/gs/motion.odin
+@@ -0,0 +1,515 @@
++// Which triangle of one frame is which of the frame before, for the motion
++// vectors of a temporal upscaler (gpu_motion.odin draws them). The GS is
++// given finished screen positions and no object or camera, but a vertex's
++// texture coordinates name its place on its model: they stay the same from
++// frame to frame while the model moves. So a triangle's name is its texture's
++// format and size with the texel each corner lands on, and where many share a
++// name (copies of a model, a tiled ground) the game's drawing order and the
++// way each was already moving tell them apart.
++//
++// The texture's address is not part of the name: a game may load the same
++// texture elsewhere in local memory in the next frame.
++package ps2_gs
++
++import "base:intrinsics"
++import "core:math"
++import "ps:core"
++
++// Set by hw_init from MOTION=1 (or a MOTION_VIEW): each frame's motion vectors,
++// depth and HUD layer are worked out (gpu_motion.odin). GPU GS only.
++motion_on: bool
++// MOTION_LOG=1: a line for each frame.
++@(private)
++motion_log: bool
++// The z from which on a primitive that writes no depth is the HUD's, which the
++// port knows; 0: no primitive is, and the picture stays in one piece.
++motion_hud_z: f64
++
++// What is shown in place of the game's picture, to check the results by eye:
++// MOTION_VIEW, or set between two frames.
++Motion_View :: enum u32 {
++	Off,
++	Motion, // the way each pixel is going as a colour, its speed as strength; solid but not found: stripes; nothing solid: blue
++	Depth, // near white, far black; nothing solid: blue
++	Scene, // the picture without the HUD
++	Hud, // the HUD alone, over a chequerboard
++	Joined, // both together again: the game's picture
++	Moved, // the frame before, moved by the vectors: this frame's solid parts
++	Error, // four times the difference between the two
++}
++motion_view: Motion_View
++motion_view_name := [Motion_View]string {
++	.Off    = "off",
++	.Motion = "motion",
++	.Depth  = "depth",
++	.Scene  = "scene",
++	.Hud    = "hud",
++	.Joined = "joined",
++	.Moved  = "moved",
++	.Error  = "error",
++}
++
++// One solid triangle of a frame.
++Motion_Tri :: struct {
++	name:   u64, // hash of kind and the corners' texels
++	kind:   u32, // hash of the texture's format and size
++	was:    i32, // the same triangle in the frame before, or -1
++	v:      [3][4]f32, // x, y, z, q of each corner, x and y in GS pixels
++	uv:     [3][2]f32, // texels
++	at:     [2]f32, // the corners' mean
++	moved:  [2]f32, // at, less its place in the frame before (when was >= 0)
++}
++
++// What motion_match found, for a frame.
++Motion_Stats :: struct {
++	solid:   int, // triangles that write depth
++	matched: int, // those found in the frame before
++	order:   int, // of them, by drawing order alone (their texture scrolls)
++	looked:  int, // candidates compared where the drawing order did not settle it
++	seen:    int, // those with their centre in the picture
++	lost:    int, // of them, not found, or found a leap away
++	cut:     bool, // more lost than kept: the camera cut to another place
++}
++
++@(private = "file")
++TEXEL :: 0.25 // the most a corner's texel may drift and still be the same
++@(private = "file")
++LOOK_MAX :: 512 // candidates compared for one triangle
++@(private = "file")
++LOOK_ALL :: 1 << 14 // and for a frame: a tenth of it is usual, more is a cut
++@(private = "file")
++MEET :: 48 // the most, squared, that corners may miss their neighbours' by
++
++@(private = "file")
++mix :: #force_inline proc "contextless" (h, v: u64) -> u64 {
++	x := (h ~ v) * 0x9e3779b97f4a7c15
++	return x ~ x >> 29
++}
++
++// t's kind, name and centre from its corners; bits is what the caller holds
++// fixed about its texture (format, size, filter).
++motion_tri_name :: proc "contextless" (t: ^Motion_Tri, bits: u64) {
++	k := mix(0, bits)
++	t.kind = u32(k ~ k >> 32)
++	// Coordinates that sit on whole fractions of a texel must not sit on the
++	// edge between two buckets, or a last-bit difference would rename them.
++	h := k
++	for uv in t.uv {
++		i := transmute([2]u32)[2]i32{i32(clamp(uv.x, -1e8, 1e8) * 8 + 1000.32), i32(clamp(uv.y, -1e8, 1e8) * 8 + 1000.32)}
++		h = mix(h, u64(i.x) | u64(i.y) << 32)
++	}
++	t.name = h
++	t.at = (t.v[0].xy + t.v[1].xy + t.v[2].xy) / 3
++	t.was, t.moved = -1, {}
++}
++
++@(private = "file")
++same :: #force_inline proc "contextless" (a, b: ^Motion_Tri) -> bool {
++	if a.kind != b.kind {return false}
++	x := transmute(#simd[4]f32)[4]f32{a.uv[0].x, a.uv[0].y, a.uv[1].x, a.uv[1].y}
++	y := transmute(#simd[4]f32)[4]f32{b.uv[0].x, b.uv[0].y, b.uv[1].x, b.uv[1].y}
++	d := intrinsics.simd_reduce_max(intrinsics.simd_abs(x - y))
++	return d < TEXEL && abs(a.uv[2].x - b.uv[2].x) < TEXEL && abs(a.uv[2].y - b.uv[2].y) < TEXEL
++}
++
++// The texture slid over the triangle, as a whole, between the two frames.
++@(private = "file")
++slid :: proc "contextless" (a, b: ^Motion_Tri) -> bool {
++	if a.kind != b.kind {return false}
++	d := a.uv[0] - b.uv[0]
++	for i in 1 ..< 3 {
++		e := a.uv[i] - b.uv[i] - d
++		if abs(e.x) >= TEXEL || abs(e.y) >= TEXEL {return false}
++	}
++	return true
++}
++
++// A run of triangles' names, and where it was seen in each of the two frames.
++@(private = "file")
++Run :: struct {
++	key:        u64,
++	gen:        u32, // of the table's current use; any other: empty
++	na, nb:     u32, // times seen in prev and in cur
++	ia, ib:     i32, // where last
++}
++@(private = "file")
++RUNS :: 1 << 16 // more than the triangles of two frames (MOTION_CAP each)
++
++// The most solid triangles followed in a frame.
++MOTION_CAP :: 1 << 14 + 1 << 13
++
++// Working memory, kept between frames.
++@(private = "file")
++mm: struct {
++	runs:   [RUNS]Run,
++	gen:    u32,
++	ka, kb: [dynamic]u64, // the names of the runs that start at each triangle
++	used:   [dynamic]bool, // the triangles of prev taken
++	head:   [RUNS]i32, // of the untaken ones, by name
++	next:   [dynamic]i32,
++	left:   [dynamic]i32, // the triangles of cur not found yet
++	corner: [RUNS]Corner,
++	group:  [dynamic]i32, // of each triangle of cur: another of its group, itself at the root
++	size:   [dynamic]i32, // of the group, at its root
++	clash:  [dynamic][2]i32, // triangles that meet now and did not before
++}
++
++// A corner of a triangle found in prev, by its exact place: triangles that
++// meet at it now met at one place in the frame before too.
++@(private = "file")
++Corner :: struct {
++	key: u64,
++	gen: u32, // as Run
++	tri: i32, // the triangle of cur that said so
++	was: [2]f32, // its place in prev
++}
++
++@(private = "file")
++corner_find :: #force_inline proc "contextless" (v: [4]f32) -> (c: ^Corner, known: bool) #no_bounds_check {
++	b := transmute([4]u32)v
++	key := mix(mix(0, u64(b.x) | u64(b.y) << 32), u64(b.z))
++	at := u32(key >> 32) & (RUNS - 1)
++	for {
++		c = &mm.corner[at]
++		if c.gen != mm.gen {
++			c.key = key
++			return c, false
++		}
++		if c.key == key {return c, true}
++		at = (at + 1) & (RUNS - 1)
++	}
++}
++
++// Note where c's corners were, for the triangles that meet it. False if
++// another has said otherwise of one of them: tri is that one.
++@(private = "file")
++corners_put :: #force_inline proc "contextless" (c, p: ^Motion_Tri, j: int) -> (tri: i32, ok: bool) {
++	ok = true
++	for v, i in c.v {
++		e, known := corner_find(v)
++		if !known {
++			e.gen, e.tri, e.was = mm.gen, i32(j), p.v[i].xy
++		} else if e.was != p.v[i].xy {
++			tri, ok = e.tri, false
++		} else if ok {
++			tri = e.tri
++			group_join(j, int(tri))
++		}
++	}
++	return
++}
++
++// Whether p met at c's corners what c meets there now, as far as is known.
++@(private = "file")
++corners_agree :: #force_inline proc "contextless" (c, p: ^Motion_Tri) -> bool {
++	for v, i in c.v {
++		if e, known := corner_find(v); known {
++			d := e.was - p.v[i].xy
++			if d.x * d.x + d.y * d.y > MEET {return false}
++		}
++	}
++	return true
++}
++
++@(private = "file")
++group_of :: #force_inline proc "contextless" (j: int) -> i32 #no_bounds_check {
++	j := i32(j)
++	for mm.group[j] != j {
++		mm.group[j] = mm.group[mm.group[j]]
++		j = mm.group[j]
++	}
++	return j
++}
++
++@(private = "file")
++group_join :: #force_inline proc "contextless" (a, b: int) #no_bounds_check {
++	a, b := group_of(a), group_of(b)
++	if a == b {return}
++	if mm.size[a] < mm.size[b] {a, b = b, a}
++	mm.group[b] = a
++	mm.size[a] += mm.size[b]
++}
++
++@(private = "file")
++run_find :: #force_inline proc "contextless" (key: u64) -> ^Run #no_bounds_check {
++	at := u32(key >> 32) & (RUNS - 1)
++	for {
++		r := &mm.runs[at]
++		if r.gen != mm.gen {
++			r^ = {key = key, gen = mm.gen}
++			return r
++		}
++		if r.key == key {return r}
++		at = (at + 1) & (RUNS - 1)
++	}
++}
++
++// Whether c, had it moved from p, went another way than m: further from it
++// than 8 pixels and half of m.
++@(private = "file")
++strays :: #force_inline proc "contextless" (c, p: ^Motion_Tri, m: [2]f32) -> bool {
++	d := c.at - p.at - m
++	return d.x * d.x + d.y * d.y > 64 + (m.x * m.x + m.y * m.y) / 4
++}
++
++// Whether c, had it moved from p, leapt: far more than p did a frame earlier,
++// whichever way (a shaken camera goes back and forth).
++@(private = "file")
++leaps :: #force_inline proc "contextless" (c, p: ^Motion_Tri) -> bool {
++	d := c.at - p.at
++	was := p.was >= 0 ? math.sqrt(p.moved.x * p.moved.x + p.moved.y * p.moved.y) : 16
++	limit := 24 + 2 * was
++	return d.x * d.x + d.y * d.y > limit * limit
++}
++
++// Find each triangle of cur in prev (was and moved). prev's own moved says
++// where its triangles were heading. At most MOTION_CAP each; size is the
++// picture's, in GS pixels.
++motion_match :: proc(cur, prev: []Motion_Tri, size: [2]f32) -> (st: Motion_Stats) #no_bounds_check {
++	st.solid = len(cur)
++	for &c in cur {c.was, c.moved = -1, {}}
++	if len(cur) == 0 {return}
++	if len(prev) == 0 {
++		st.cut = true
++		return
++	}
++	assert(len(cur) <= MOTION_CAP && len(prev) <= MOTION_CAP)
++	if mm.ka == nil {
++		a := core.long_allocator()
++		mm.ka, mm.kb = make([dynamic]u64, a), make([dynamic]u64, a)
++		mm.used, mm.next = make([dynamic]bool, a), make([dynamic]i32, a)
++		mm.left = make([dynamic]i32, a)
++		mm.group, mm.size, mm.clash = make([dynamic]i32, a), make([dynamic]i32, a), make([dynamic][2]i32, a)
++	}
++	resize(&mm.ka, len(prev))
++	resize(&mm.kb, len(cur))
++	resize(&mm.used, len(prev))
++	for &u in mm.used {u = false}
++
++	take :: #force_inline proc "contextless" (cur, prev: []Motion_Tri, j, i: int) #no_bounds_check {
++		mm.used[i] = true
++		cur[j].was, cur[j].moved = i32(i), cur[j].at - prev[i].at
++	}
++
++	// A run of eight names that each frame holds once is the same run, and so
++	// is what goes on from it alike to either side; then runs of four, two
++	// and one. This settles nearly all of a frame, a tiled ground too: its
++	// tiles share names, but not eight in a row.
++	for len_i in ([4]uint{3, 2, 1, 0}) {
++		names :: proc "contextless" (k: []u64, t: []Motion_Tri, len_i: uint) #no_bounds_check {
++			for &h, i in k {h = t[i].name}
++			for d in 0 ..< len_i {
++				n := 1 << d
++				for &h, i in k {h = mix(h, i + n < len(k) ? k[i + n] : u64(i + n - len(k)))}
++			}
++		}
++		names(mm.ka[:], prev, len_i)
++		names(mm.kb[:], cur, len_i)
++		mm.gen += 1
++		for k, i in mm.ka {
++			r := run_find(k)
++			r.na, r.ia = r.na + 1, i32(i)
++		}
++		for k, j in mm.kb {
++			r := run_find(k)
++			r.nb, r.ib = r.nb + 1, i32(j)
++		}
++		for k, j in mm.kb {
++			if cur[j].was >= 0 {continue}
++			r := run_find(k)
++			if r.na != 1 || r.nb != 1 || mm.used[r.ia] || !same(&cur[j], &prev[r.ia]) {continue}
++			i := int(r.ia)
++			take(cur, prev, j, i)
++			// On from it both ways, until the texels differ, or a jump says
++			// that a copy of a model went missing from between two others.
++			for s in ([2]int{1, -1}) {
++				m := cur[j].moved
++				for n := s;; n += s {
++					a, b := i + n, j + n
++					if a < 0 || b < 0 || a >= len(prev) || b >= len(cur) {break}
++					if mm.used[a] || cur[b].was >= 0 || !same(&cur[b], &prev[a]) {break}
++					if abs(n) >= 1 << len_i && strays(&cur[b], &prev[a], m) {break}
++					take(cur, prev, b, a)
++					m = cur[b].moved
++				}
++			}
++		}
++	}
++
++	// A run each frame holds once may still be two different ones, where the
++	// tiles of a ground come and go. Then its triangles do not meet their
++	// neighbours in prev as they do now: the smaller group of those that
++	// agree gives way.
++	resize(&mm.group, len(cur))
++	resize(&mm.size, len(cur))
++	for &g, j in mm.group {g = i32(j)}
++	for &n in mm.size {n = 1}
++	clear(&mm.clash)
++	mm.gen += 1
++	for &c, j in cur {
++		if c.was < 0 {continue}
++		if k, ok := corners_put(&c, &prev[c.was], j); !ok {append(&mm.clash, [2]i32{i32(j), k})}
++	}
++	if len(mm.clash) > 0 {
++		for k in mm.clash {
++			a, b := group_of(int(k[0])), group_of(int(k[1]))
++			if a == b {continue}
++			lose := mm.size[a] < mm.size[b] ? a : b
++			mm.size[lose] = -abs(mm.size[lose])
++		}
++		mm.gen += 1
++		for &c, j in cur {
++			if c.was < 0 {continue}
++			if mm.size[group_of(j)] < 0 {
++				mm.used[c.was] = false
++				c.was, c.moved = -1, {}
++				continue
++			}
++			corners_put(&c, &prev[c.was], j)
++		}
++	}
++
++	// The rest share their names: copies, of which some came or went. First
++	// those next to one that is found: each is the copy that met the same
++	// corners in prev, and tells its own neighbours in turn. Then the one that
++	// was heading for the triangle's place, or that would have moved as the
++	// triangle drawn before it did.
++	clear(&mm.left)
++	for &c, j in cur {
++		if c.was < 0 {append(&mm.left, i32(j))}
++	}
++	left := len(mm.left) > 0
++	if left {
++		resize(&mm.next, len(prev))
++		for &h in mm.head {h = -1}
++		#reverse for &p, i in prev {
++			if mm.used[i] {continue}
++			h := &mm.head[p.name >> 32 & (RUNS - 1)]
++			mm.next[i], h^ = h^, i32(i)
++		}
++		for go := true; go; {
++			go = false
++			for j in mm.left {
++				c := &cur[j]
++				if c.was >= 0 || st.looked >= LOOK_ALL {continue}
++				at: [3][2]f32
++				known: [3]bool
++				for v, k in c.v {
++					if e, ok := corner_find(v); ok {at[k], known[k] = e.was, true}
++				}
++				if known == {} {continue}
++				best, found := f32(MEET), -1
++				n := 0
++				for i := mm.head[c.name >> 32 & (RUNS - 1)]; i >= 0 && n < LOOK_MAX; i = mm.next[i] {
++					p := &prev[i]
++					if mm.used[i] || !same(c, p) {continue}
++					n += 1
++					o: f32
++					for k in 0 ..< 3 {
++						if !known[k] {continue}
++						d := p.v[k].xy - at[k]
++						o += d.x * d.x + d.y * d.y
++					}
++					if o < best {best, found = o, int(i)}
++				}
++				st.looked += n
++				if found < 0 {continue}
++				take(cur, prev, int(j), found)
++				corners_put(c, &prev[found], int(j))
++				go = true
++			}
++			if go {continue}
++			for j in mm.left {
++				c := &cur[j]
++				if c.was >= 0 || st.looked >= LOOK_ALL {continue}
++				last := j > 0 ? cur[j - 1].moved : {}
++				best, found := max(f32), -1
++				n := 0
++				for i := mm.head[c.name >> 32 & (RUNS - 1)]; i >= 0 && n < LOOK_MAX; i = mm.next[i] {
++					p := &prev[i]
++					if mm.used[i] || !same(c, p) {continue}
++					n += 1
++					d := c.at - p.at - (p.was >= 0 ? p.moved : last)
++					if o := d.x * d.x + d.y * d.y; o < best {best, found = o, int(i)}
++				}
++				st.looked += n
++				if found < 0 {continue}
++				// One that meets another where it did not before is a stranger.
++				if !corners_agree(c, &prev[found]) {continue}
++				take(cur, prev, int(j), found)
++				corners_put(c, &prev[found], int(j))
++				go = true
++				break
++			}
++		}
++	}
++
++	// What is left between two matched triangles: a texture that slides over
++	// its model changes every name, but not the order.
++	lo := 0 // the prev triangle after the matched one before the gap
++	for j := 0; left && j < len(cur); {
++		if cur[j].was >= 0 {
++			lo = int(cur[j].was) + 1
++			j += 1
++			continue
++		}
++		e := j
++		for e < len(cur) && cur[e].was < 0 && cur[e].kind == cur[j].kind {e += 1}
++		hi := e < len(cur) && cur[e].was >= 0 ? int(cur[e].was) : len(prev)
++		i := lo
++		for i < hi && (mm.used[i] || prev[i].kind != cur[j].kind) {i += 1}
++		n := 0
++		for i + n < hi && !mm.used[i + n] && prev[i + n].kind == cur[j].kind {n += 1}
++		if n == e - j {
++			for k in 0 ..< n {
++				if !slid(&cur[j + k], &prev[i + k]) {continue}
++				take(cur, prev, j + k, i + k)
++				st.order += 1
++			}
++		}
++		if e < len(cur) && cur[e].was < 0 {lo = i + n} // another kind follows in the same gap
++		j = e
++	}
++
++	for &c in cur {
++		seen := c.at.x >= 0 && c.at.y >= 0 && c.at.x < size.x && c.at.y < size.y
++		st.seen += int(seen)
++		if c.was >= 0 {
++			p := &prev[c.was]
++			qa, qb := c.v[0].w + c.v[1].w + c.v[2].w, p.v[0].w + p.v[1].w + p.v[2].w
++			if qa < 2 * qb && qb < 2 * qa {
++				st.matched += 1
++				st.lost += int(seen && leaps(&c, p))
++				continue
++			}
++			// Twice as far, or as near, a frame later: another object's.
++			c.was, c.moved = -1, {}
++		}
++		st.lost += int(seen)
++	}
++	st.cut = 2 * st.lost > st.seen
++	if st.cut {
++		// What was found is chance, and must not say where things are heading.
++		for &c in cur {c.was, c.moved = -1, {}}
++		st.matched = 0
++	}
++	return
++}
++
++// Where the point of cur that is at (x, y) was in the frame before. For tests
++// and tools: the GPU works it out per pixel (shaders/motion.frag).
++motion_at :: proc(cur, prev: ^Motion_Tri, x, y: f32) -> (was: [2]f32, inside: bool) {
++	a, b, c := cur.v[0], cur.v[1], cur.v[2]
++	area := (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)
++	if area == 0 || math.is_nan(area) {return}
++	l := [3]f32{((b.x - x) * (c.y - y) - (c.x - x) * (b.y - y)) / area, ((c.x - x) * (a.y - y) - (a.x - x) * (c.y - y)) / area, 0}
++	l.z = 1 - l.x - l.y
++	n: [2]f32
++	d: f32
++	for i in 0 ..< 3 {
++		w := l[i] * cur.v[i].w / prev.v[i].w
++		n += w * prev.v[i].xy
++		d += w
++	}
++	return n / d, l.x >= 0 && l.y >= 0 && l.z >= 0
++}
+diff --git a/ps2/gs/shaders/build.sh b/ps2/gs/shaders/build.sh
+index 5cf0f74..79f3959 100755
+--- a/ps2/gs/shaders/build.sh
++++ b/ps2/gs/shaders/build.sh
+@@ -5 +5 @@ cd "$(dirname "$0")"
+-for f in prim.vert prim.frag upload.comp copy.comp scanout.comp clut.comp clut_list.comp decode.comp fsr.comp fill.comp overlay.vert overlay.frag; do
++for f in prim.vert prim.frag upload.comp copy.comp scanout.comp clut.comp clut_list.comp decode.comp fsr.comp fill.comp overlay.vert overlay.frag motion.vert motion.frag motion_frame.comp motion_view.comp; do
+diff --git a/ps2/gs/shaders/motion.frag b/ps2/gs/shaders/motion.frag
+new file mode 100644
+index 0000000..cf793e8
+--- /dev/null
++++ b/ps2/gs/shaders/motion.frag
+@@ -0,0 +1,24 @@
++#version 460
++// The motion of the surface each pixel shows. The GS's own depth buffer says
++// which triangle that is: a fragment at another depth is hidden, or was cut
++// out by its texture's alpha, and says nothing. Triangles that share a depth
++// share a surface, so it does not matter which of them writes last.
++#include "common.glsl"
++#include "motion.glsl"
++#include "motion_draw.glsl"
++
++layout(location = 0) noperspective in float i_z;
++layout(location = 1) noperspective in vec3 i_was;
++
++void main() {
++	VR = pc.vram;
++	uint s = pc.scale;
++	uvec2 p = uvec2(gl_FragCoord.xy);
++	LB = ((p.y % s) * s + p.x % s) * VRAM_WORDS;
++	float z = clamp(i_z, 0.0, depth_max(pc.zpsm));
++	float d = float(read_raw(pc.zpsm, pc.zbp, pc.fbw, p.x / s, p.y / s));
++	// The interpolated depth may differ in a float's last bits.
++	if (abs(z - d) > max(z, d) / 262144.0 + 2.0) discard;
++	vec2 was = i_was.xy / i_was.z * float(s);
++	pc.px.w[2u * (p.y * pc.w + p.x)] = packHalf2x16(was - (gl_FragCoord.xy - 0.5));
++}
+diff --git a/ps2/gs/shaders/motion.frag.spv b/ps2/gs/shaders/motion.frag.spv
+new file mode 100644
+index 0000000000000000000000000000000000000000..2dc1369b14ba16c36024834ce1d4d15c37c45870
+GIT binary patch
+literal 11388
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/ps2/gs/shaders/motion.glsl b/ps2/gs/shaders/motion.glsl
+new file mode 100644
+index 0000000..46651a0
+--- /dev/null
++++ b/ps2/gs/shaders/motion.glsl
+@@ -0,0 +1,9 @@
++// Shared by the motion shaders: what ../gpu_motion.odin keeps of each pixel is
++// two words, its motion and its depth (as a float, 0 far to 1 near).
++// The motion is packHalf2x16 of where the pixel's surface was in the frame
++// before, less where it is, in pixels of the internal resolution.
++#define NO_MOTION 0xffffffffu // two NaNs: nothing solid there, or not found
++
++float depth_max(uint zpsm) {
++	return zpsm == PSMZ24 ? 16777215.0 : (zpsm == PSMZ16 || zpsm == PSMZ16S) ? 65535.0 : 4294967295.0;
++}
+diff --git a/ps2/gs/shaders/motion.vert b/ps2/gs/shaders/motion.vert
+new file mode 100644
+index 0000000..4c4d67c
+--- /dev/null
++++ b/ps2/gs/shaders/motion.vert
+@@ -0,0 +1,17 @@
++#version 460
++// A solid triangle again, for its motion (motion.frag): placed as prim.vert
++// places it, so it covers the same pixels at the same depth.
++#include "common.glsl"
++#include "motion_draw.glsl"
++
++layout(location = 0) noperspective out float o_z;
++layout(location = 1) noperspective out vec3 o_was;
++
++void main() {
++	Vert v = pc.verts.v[gl_VertexIndex];
++	float s = float(pc.scale);
++	vec2 h = vec2(v.x, v.y) * s + 0.5;
++	gl_Position = vec4(h / (2048.0 * s) * 2.0 - 1.0, 0.0, 1.0);
++	o_z = v.z;
++	o_was = vec3(v.was_x, v.was_y, v.was_w);
++}
+diff --git a/ps2/gs/shaders/motion.vert.spv b/ps2/gs/shaders/motion.vert.spv
+new file mode 100644
+index 0000000000000000000000000000000000000000..49c731e82be2cda08cbc772d4a8b83671da1dd69
+GIT binary patch
+literal 2312
+zcmaKsOHY(R5Jj7}ihzhbR2atqf{zfQf+!hzhz=?m6xJptZd_<Ey6`QCAiD5Rs{g@_
+ziRXONl}uRJ$(_D+tGc?oy1r>@9Bxak4XHhKr0=OVx>I9nfI9y?mhiO}c6DWKW#Z+l
+zCli;aCXMV&P3aeYW4qEJrPK_bJ%0LJjw=m<S#Te$gDPt}m>a=zYAHB04g13g&75in
+z>NMA=9jVirvNlksc?RR$JMy(;tz4(IW^JTSYs=a=bCuh4G8<=3&)&scJ9~4%F;hQq
+zAAJt@cBpw)$9^sDXWod5`^BAI8}~b07Z>-7IylGuta;>%`$cVxi~Cs{@7K+2T)D8D
+z(oyEPpWG4a!;ZVS-aPH#9I!rDnQQA?3XWO$ojsR+@9rAs&|IVDeM6J0MeXe&d&hm{
+zCE##hdn<f$edh1sH0C}{jQQk!u(<OW+|K<?;pFZo?`02bUIva5QRX++7-#+aF+>h~
+zM!f{LC$!7ti+$A0=X-dL|G|8|k+J6U4YbV{XI0bgVLk{v=WMpQN}+k5UU(Tafb-ez
+z%eL$7W7nHE{3qZJ{U@1SYaa7!`~GVBt+}=Htg(IsZqMl-Wj4RH>Bm0H?A?76<K>qC
+zV^04xM9uft@473%{RXjTnDwibVD?t5(I?#Z8nbV&-*apGpQIN1R^W`AVK3I~`LLG?
+zdvh-AYRzBdzY8~)d%NGgY<o8M)3#rY@m>#^^=TWwmbtp|+Ur@nz&B%^Hh{Gep}l~6
+zF5$VX&uic??;B>{!@a`)5gzq6ehWk$w7-C65b<B({<lo?>pFc7*Ze`zx4^HxGXU&2
+zd#XaDeRLeCYuh(Nz@Ay)RQAg$V2pjH&s?7SEzswED#Ut+cR<~9*kcj<9&W6C5V0TN
+z>T%|X{e)($b%@waxVo|a_eShzxUtqKVz=Sy`}6Lg8EgF_b{DR0Z2funu#L605&I3U
+zUY~aq`wXzABfuK^Mq@yI1KYZcXKj_**(;O4T3Lf1S-Y5ZW4E$41y{GXcF@c<2P(k0
+z$TtsH7khc_0^IfUAojQcS6>9%Iqnu*-Cli=_gIFjJ3_k+S8D*P{A2hn-2ukx^LtwY
+rzK!483h*1YZ?4mg+Q!TM);7T^H}ac$1bnw$V4aQe`%?eQjx*pN1hZ`d
+
+literal 0
+HcmV?d00001
+
+diff --git a/ps2/gs/shaders/motion_draw.glsl b/ps2/gs/shaders/motion_draw.glsl
+new file mode 100644
+index 0000000..ee01ae5
+--- /dev/null
++++ b/ps2/gs/shaders/motion_draw.glsl
+@@ -0,0 +1,20 @@
++// Shared by motion.vert and motion.frag (../gpu_motion.odin Motion_Vert and
++// Motion_PC).
++struct Vert {
++	float x, y, z; // as draw.glsl's: GS pixels, and z as a float
++	// Where the corner was in the frame before, times r = q / its q then, and
++	// r. Interpolated over the screen like q, the quotient is where the
++	// surface under the pixel was, perspective and all.
++	float was_x, was_y, was_w;
++	float pad0, pad1;
++};
++layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer Verts {
++	Vert v[];
++};
++layout(push_constant) uniform PC {
++	Words vram;
++	Verts verts;
++	Words px;
++	uint zpsm, zbp, fbw;
++	uint w, scale;
++} pc;
+diff --git a/ps2/gs/shaders/motion_frame.comp b/ps2/gs/shaders/motion_frame.comp
+new file mode 100644
+index 0000000..a8ac7ab
+--- /dev/null
++++ b/ps2/gs/shaders/motion_frame.comp
+@@ -0,0 +1,38 @@
++#version 460
++// A finished frame as an upscaler takes it (../gpu_motion.odin): each pixel's
++// depth from the GS's depth buffer, no motion yet (motion.frag adds it), and
++// the HUD as one layer from the two planes it was drawn into again.
++#include "common.glsl"
++#include "motion.glsl"
++
++layout(local_size_x = 8, local_size_y = 8) in;
++
++layout(push_constant) uniform PC {
++	Words vram;
++	Words planes; // the HUD over black, then its cover: black over white
++	Words px;
++	Words hud;
++	uint zpsm, zbp, fbw;
++	uint cover; // the second plane's block
++	uint w, h, scale;
++	uint split; // 0: this frame has no HUD of its own
++} pc;
++
++void main() {
++	uvec2 p = gl_GlobalInvocationID.xy;
++	if (p.x >= pc.w || p.y >= pc.h) return;
++	uint s = pc.scale;
++	uvec2 g = p / s;
++	LB = ((p.y % s) * s + p.x % s) * VRAM_WORDS;
++	uint i = p.y * pc.w + p.x;
++	VR = pc.vram;
++	pc.px.w[2u * i] = NO_MOTION;
++	pc.px.w[2u * i + 1u] = floatBitsToUint(float(read_raw(pc.zpsm, pc.zbp, pc.fbw, g.x, g.y)) / depth_max(pc.zpsm));
++	uint c = 0u;
++	if (pc.split != 0u) {
++		VR = pc.planes;
++		c = read_raw(PSMCT32, 0u, pc.fbw, g.x, g.y) & 0xffffffu;
++		c |= (255u - (read_raw(PSMCT32, pc.cover, pc.fbw, g.x, g.y) & 0xffu)) << 24;
++	}
++	pc.hud.w[i] = c;
++}
+diff --git a/ps2/gs/shaders/motion_frame.comp.spv b/ps2/gs/shaders/motion_frame.comp.spv
+new file mode 100644
+index 0000000000000000000000000000000000000000..fe8078ed693daeeae162619062eefcb9d43f796e
+GIT binary patch
+literal 12240
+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
+GT>k+TLZ@5+
+
+literal 0
+HcmV?d00001
+
+diff --git a/ps2/gs/shaders/motion_view.comp b/ps2/gs/shaders/motion_view.comp
+new file mode 100644
+index 0000000..99c5494
+--- /dev/null
++++ b/ps2/gs/shaders/motion_view.comp
+@@ -0,0 +1,83 @@
++#version 460
++// What the motion pass made of the frame on show, as a picture in its place
++// (../motion.odin Motion_View).
++#include "common.glsl"
++#include "motion.glsl"
++
++layout(local_size_x = 8, local_size_y = 8) in;
++
++layout(push_constant) uniform PC {
++	Words outp;
++	Words px;
++	Words scene;
++	Words hud;
++	Words old; // the scene of the frame before
++	uint view;
++	uint fw, fh; // the frame's size in memory, in output pixels
++	uint x, y; // where the picture starts in it
++	uint w, h; // the picture's size
++	uint scale;
++} pc;
++
++#define V_MOTION 1u
++#define V_DEPTH 2u
++#define V_SCENE 3u
++#define V_HUD 4u
++#define V_JOINED 5u
++#define V_MOVED 6u
++#define V_ERROR 7u
++
++vec3 rgb(uint c) { return vec3(c & 0xffu, (c >> 8) & 0xffu, (c >> 16) & 0xffu); }
++
++vec3 old_at(vec2 p) {
++	p = clamp(p, vec2(0.0), vec2(pc.fw - 1u, pc.fh - 1u));
++	uvec2 a = uvec2(p), b = min(a + 1u, uvec2(pc.fw - 1u, pc.fh - 1u));
++	vec2 f = p - vec2(a);
++	return mix(mix(rgb(pc.old.w[a.y * pc.fw + a.x]), rgb(pc.old.w[a.y * pc.fw + b.x]), f.x),
++		mix(rgb(pc.old.w[b.y * pc.fw + a.x]), rgb(pc.old.w[b.y * pc.fw + b.x]), f.x), f.y);
++}
++
++vec3 over(vec3 under, uint hud) { return min(under * float(255u - (hud >> 24)) / 255.0 + rgb(hud), vec3(255.0)); }
++
++void main() {
++	uvec2 o = gl_GlobalInvocationID.xy;
++	if (o.x >= pc.w || o.y >= pc.h) return;
++	uvec2 p = min(o + uvec2(pc.x, pc.y), uvec2(pc.fw - 1u, pc.fh - 1u));
++	uint i = p.y * pc.fw + p.x;
++	vec3 scene = rgb(pc.scene.w[i]);
++	uint hud = pc.hud.w[i];
++	uint m = pc.px.w[2u * i];
++	float depth = uintBitsToFloat(pc.px.w[2u * i + 1u]);
++	vec2 mv = m == NO_MOTION ? vec2(0.0) : unpackHalf2x16(m);
++	// Outside the last frame's picture there is nothing to compare with.
++	vec2 q = vec2(p) + mv;
++	bool known = m != NO_MOTION && q.x >= 0.0 && q.y >= 0.0 && q.x <= float(pc.fw - 1u) && q.y <= float(pc.fh - 1u);
++	vec3 c = vec3(0.0);
++	switch (pc.view) {
++	case V_MOTION:
++		if (m == NO_MOTION) {
++			c = depth > 0.0 ? vec3((((p.x + p.y) / pc.scale) & 4u) != 0u ? 255.0 : 0.0) : vec3(0.0, 0.0, 80.0);
++		} else {
++			// The way the surface is going (against mv) as a hue: right red, down
++			// yellow to green, left cyan, up violet. Its speed as strength, full
++			// at 16 GS pixels.
++			vec2 v = -mv / float(pc.scale);
++			float a = atan(v.y, v.x) / 6.2831853 + 1.0;
++			vec3 hue = clamp(abs(fract(a + vec3(0.0, 2.0, 1.0) / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
++			float grey = dot(scene, vec3(0.3, 0.6, 0.1)) * 0.35 + 24.0;
++			c = mix(vec3(grey), hue * 255.0, sqrt(min(length(v) / 16.0, 1.0)));
++		}
++		break;
++	case V_DEPTH:
++		// Each doubling of the distance the same step darker.
++		c = depth > 0.0 ? vec3(clamp((log2(depth) + 20.0) / 20.0, 0.0, 1.0) * 255.0) : vec3(0.0, 0.0, 80.0);
++		break;
++	case V_SCENE: c = scene; break;
++	case V_HUD: c = over(vec3((((p.x / pc.scale) ^ (p.y / pc.scale)) & 8u) != 0u ? 56.0 : 40.0), hud); break;
++	case V_JOINED: c = over(scene, hud); break;
++	case V_MOVED: c = known ? old_at(q) : vec3(255.0, 0.0, 255.0); break;
++	case V_ERROR: c = known ? min(abs(old_at(q) - scene) * 4.0, vec3(255.0)) : vec3(0.0, 0.0, 80.0); break;
++	}
++	uvec3 r = uvec3(c + 0.5);
++	pc.outp.w[o.y * pc.w + o.x] = r.x | r.y << 8 | r.z << 16 | 0xff000000u;
++}
+diff --git a/ps2/gs/shaders/motion_view.comp.spv b/ps2/gs/shaders/motion_view.comp.spv
+new file mode 100644
+index 0000000000000000000000000000000000000000..f0c528761311ce888d1717755a5990689bc0eb6c
+GIT binary patch
+literal 9856
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/tests/gs_motion/main.odin b/tests/gs_motion/main.odin
+new file mode 100644
+index 0000000..fa3b52d
+--- /dev/null
++++ b/tests/gs_motion/main.odin
+@@ -0,0 +1,619 @@
++// Motion vectors, depth and the HUD layer (ps2/gs/motion.odin and
++// gpu_motion.odin).
++//
++// First motion_match alone, on a ground of tiles drawn from a moving camera.
++// Each tile has one of twelve patches of one texture, so most share their
++// names; they come into the picture and leave it, some are culled for a frame
++// or two, one strip's texture slides, and the camera shakes. The test knows
++// which tile each triangle is of. A cut to another place must be called one.
++//
++// Then the GPU GS, a child for each scale: frames of the same ground, with
++// objects over it going their own way, drawn into two buffers in turn as a
++// game does. Every pixel's motion must be what the reference (motion_at) gives
++// for the triangle in front there, and its depth that triangle's; through an
++// alpha-tested triangle's holes the ones behind must show. A HUD over the
++// frame must come off it: the picture under it bit for bit the frame drawn
++// without one, and the two together the picture the game made. The HUD's
++// sprites are blended each way it can take, one by a palette, one with stray
++// mipmap addresses, and two read a texture uploaded anew between them. Needs a
++// Vulkan device: without one the GPU part is skipped, which it says on stderr.
++package main
++
++import "core:fmt"
++import "core:math"
++import "core:os"
++import "core:slice"
++import "core:strconv"
++import "ps:core"
++import "ps:ps2/gs"
++import mem "ps:ps2/mem"
++import "ps:tests/capture"
++
++@(private = "file")
++W, H :: 320, 224
++
++@(private = "file")
++failed := 0
++
++@(private = "file")
++fail :: proc(msg: string, args: ..any) {
++	fmt.eprintfln(msg, ..args)
++	failed += 1
++}
++
++@(private = "file")
++seed: u64 = 0x2545f4914f6cdd1d
++
++// xorshift64*, fixed seed: the same scenes every run.
++@(private = "file")
++rnd :: proc() -> u64 {
++	seed ~= seed >> 12
++	seed ~= seed << 25
++	seed ~= seed >> 27
++	return seed * 0x2545f4914f6cdd1d >> 8
++}
++
++// ---------------------------------------------------------------- the world
++
++@(private = "file")
++Camera :: struct {
++	at:         [3]f64,
++	turn, roll: f64, // radians
++	shake:      [2]f64, // pixels
++}
++
++// A corner of a triangle in the world, with its texel.
++@(private = "file")
++Point :: struct {
++	at: [3]f64,
++	uv: [2]f32,
++}
++
++@(private = "file")
++World_Tri :: struct {
++	id:    int,
++	v:     [3]Point,
++	slide: f32, // texels its texture has slid by
++	holes: bool, // drawn with the alpha test, from the texture with holes
++}
++
++// A triangle as the game's own transform leaves it for the GS: 1/16 pixels,
++// q = 1/distance, z a line in q. False for one that reaches behind the camera.
++@(private = "file")
++project :: proc(t: ^World_Tri, c: Camera) -> (out: gs.Motion_Tri, ok: bool) {
++	st, ct := math.sincos(c.turn)
++	sr, cr := math.sincos(c.roll)
++	for p, i in t.v {
++		d := p.at - c.at
++		x, z := d.x * ct - d.z * st, d.x * st + d.z * ct
++		x, d.y = x * cr - d.y * sr, x * sr + d.y * cr
++		if z < 1 {return}
++		sx, sy := W / 2 + c.shake.x + 260 * x / z, H / 2 + c.shake.y - 260 * d.y / z
++		out.v[i] = {f32(math.round(sx * 16) / 16), f32(math.round(sy * 16) / 16), f32(math.floor(1e8 / z)), f32(1 / z)}
++		if abs(sx - 1024) > 1000 || abs(sy) > 1000 || sx < 0 && sx > -0 {return}
++		out.uv[i] = {p.uv.x + t.slide, p.uv.y}
++	}
++	gs.motion_tri_name(&out, t.holes ? 2 : 1)
++	return out, true
++}
++
++@(private = "file")
++TILES :: 48 // a side
++
++// Which of the texture's twelve patches of 16 x 16 texels each tile has.
++@(private = "file")
++patches: [TILES][TILES][2]f32
++
++// The ground, two triangles a tile, and objects over it at frame t, in front
++// of the camera and going their own way: some drawn before it, some after.
++@(private = "file")
++world :: proc(t: int, c: Camera) -> []World_Tri {
++	out := make([dynamic]World_Tri, context.temp_allocator)
++	objects(&out, t, c, 0, 3)
++	for z in 0 ..< TILES {
++		for x in 0 ..< TILES {
++			p := patches[z][x]
++			c: [4]Point
++			for &q, i in c {
++				dx, dz := i & 1, i >> 1
++				q = {{f64(x + dx - TILES / 2) * 10, 0, f64(z + dz) * 10}, p + {f32(dx) * 15.5, f32(dz) * 15.5} + 0.25}
++			}
++			slide := x == TILES / 2 + 2 ? f32(t) * 1.75 : 0
++			append(&out, World_Tri{id = len(out), v = {c[0], c[1], c[2]}, slide = slide})
++			append(&out, World_Tri{id = len(out), v = {c[1], c[2], c[3]}, slide = slide})
++		}
++	}
++	objects(&out, t, c, 3, 5)
++	return out[:]
++}
++
++// Objects i0 to i1 of five.
++@(private = "file")
++objects :: proc(out: ^[dynamic]World_Tri, t: int, cam: Camera, i0, i1: int) {
++	st, ct := math.sincos(cam.turn)
++	for i in i0 ..< i1 {
++		// Each goes its own way, two of them with holes.
++		f := f64(t)
++		x, z := f64(i) * 12 - 24 + math.sin(f * 0.3 + f64(i)) * 5, 55 + f64(i) * 7 + math.sin(f * 0.2) * 4
++		at := cam.at + {x * ct + z * st, f64(i % 3) * 5 - 12 + math.sin(f * 0.4) * 3, z * ct - x * st}
++		s, c := math.sincos(f * 0.05 * f64(i + 1))
++		p := [2]f32{f32(i) * 8 + 0.25, 48.25}
++		corners := [4]Point {
++			{at + {-8 * c, -6, -8 * s}, p},
++			{at + {8 * c, -6, 8 * s}, p + {7, 0}},
++			{at + {-8 * c, 6, -8 * s}, p + {0, 7}},
++			{at + {8 * c, 6, 8 * s}, p + {7, 7}},
++		}
++		append(out, World_Tri{id = -2 * i - 1, v = {corners[0], corners[1], corners[2]}, holes = i % 2 == 1})
++		append(out, World_Tri{id = -2 * i - 2, v = {corners[1], corners[2], corners[3]}, holes = i % 2 == 1})
++	}
++}
++
++// The frame the camera cuts to another place at.
++@(private = "file")
++CUT :: 90
++
++@(private = "file")
++camera :: proc(t: int) -> Camera {
++	f := f64(t)
++	c := Camera{at = {math.sin(f * 0.07) * 20 + f * 0.9, 16 + math.sin(f * 0.11) * 3, 100 + f * 1.3}, turn = math.sin(f * 0.05) * 0.5, roll = math.sin(f * 0.08) * 0.4}
++	if t >= CUT {c.at.x -= 90; c.turn += 0.9}
++	return c
++}
++
++// ------------------------------------------------------------- the matcher
++
++@(private = "file")
++match_tests :: proc() {
++	Seen :: struct {
++		tris: [dynamic]gs.Motion_Tri,
++		ids:  [dynamic]int,
++	}
++	frames: [2]Seen
++	gone := make(map[int]int)
++	defer delete(gone)
++	seen, wrong, lost, cuts := 0, 0, 0, 0
++	FRAMES :: 160
++	for t in 0 ..< FRAMES {
++		free_all(context.temp_allocator)
++		cur, prev := &frames[t & 1], &frames[t & 1 ~ 1]
++		clear(&cur.tris)
++		clear(&cur.ids)
++		c := camera(t)
++		if t >= 40 && t < 60 {c.shake = t & 1 == 0 ? {9, 6} : {-9, -6}}
++		for &w in world(t, c) {
++			if rnd() % 400 == 0 {gone[w.id] = t + 1 + int(rnd() % 3)}
++			if gone[w.id] > t {continue}
++			m, ok := project(&w, c)
++			if !ok {continue}
++			// The game leaves out what is well outside the picture.
++			lo, hi := min(m.v[0].x, m.v[1].x, m.v[2].x), max(m.v[0].x, m.v[1].x, m.v[2].x)
++			if hi < -40 || lo > W + 40 || max(m.v[0].y, m.v[1].y, m.v[2].y) < -40 || min(m.v[0].y, m.v[1].y, m.v[2].y) > H + 40 {continue}
++			append(&cur.tris, m)
++			append(&cur.ids, w.id)
++		}
++		st := gs.motion_match(cur.tris[:], prev.tris[:], {W, H})
++		if st.cut != (t == 0 || t == CUT) {fail("FAIL gs_motion: frame %d: cut %v (%v)", t, st.cut, st)}
++		cuts += int(st.cut)
++		if st.cut {
++			for m in cur.tris {if m.was >= 0 {fail("FAIL gs_motion: frame %d: a cut left a triangle matched", t); break}}
++			continue
++		}
++		was := make(map[int]int, context.temp_allocator)
++		for id, i in prev.ids {was[id] = i}
++		for m, j in cur.tris {
++			if m.at.x < 0 || m.at.y < 0 || m.at.x >= W || m.at.y >= H {continue}
++			seen += 1
++			i, there := was[cur.ids[j]]
++			if !there {
++				wrong += int(m.was >= 0)
++			} else if m.was < 0 {
++				lost += 1
++			} else {
++				wrong += int(int(m.was) != i)
++			}
++		}
++	}
++	// A tile that only just came where a copy just went may be taken for it.
++	if wrong * 200 > seen || lost * 200 > seen {fail("FAIL gs_motion: of %d triangles %d wrongly matched, %d not found", seen, wrong, lost)}
++	fmt.printfln("gs_motion: %d frames, %d triangles, %d wrongly matched, %d not found, %d cuts", FRAMES, seen, wrong, lost, cuts)
++}
++
++// ----------------------------------------------------------------- the GPU
++
++@(private = "file")
++FBW :: W / 64
++@(private = "file")
++FB_PAGES :: FBW * (H / 32)
++@(private = "file")
++Z_PAGE :: 2 * FB_PAGES
++@(private = "file")
++TEX :: 3 * FB_PAGES * 32 // blocks: the ground's texture, at one of two places
++@(private = "file")
++TEX_B :: TEX + 64
++@(private = "file")
++HOLES :: TEX + 128
++@(private = "file")
++HUD_TEX :: TEX + 192
++@(private = "file")
++HUD_T8 :: TEX + 224
++@(private = "file")
++HUD_CLUT :: TEX + 256
++@(private = "file")
++HUD_Z :: 0x7fffffff
++
++@(private = "file")
++reg :: proc(r: u8, v: u64) {gs.gs_write(r, v)}
++
++@(private = "file")
++set_priv :: proc(off: u32, v: u64) {(^u64)(&mem.gsregs[off])^ = v}
++
++@(private = "file")
++upload :: proc(bp, w, h: u64, px: []u8, psm: u64 = 0) {
++	reg(0x50, bp << 32 | max(w / 64, 1) << 48 | psm << 56) // BITBLTBUF
++	reg(0x51, 0) // TRXPOS
++	reg(0x52, w | h << 32) // TRXREG
++	reg(0x53, 0) // TRXDIR: host to local
++	gs.gs_image(px)
++}
++
++// A w x h picture, alpha 0 on every fourth 4 x 4 square with holes.
++@(private = "file")
++picture :: proc(w, h: int, salt: u32, holes := false) -> []u8 {
++	px := make([]u32, w * h, context.temp_allocator)
++	for &p, i in px {
++		x, y := i % w, i / w
++		s := (u32(i) + salt) * 0x9e3779b1
++		p = s & 0xffffff | 0x80 << 24
++		if holes && (x / 2 + y / 2) & 1 == 0 {p &= 0xffffff}
++	}
++	return slice.to_bytes(px)
++}
++
++@(private = "file")
++tex0 :: proc(bp: u64, w, h: uint, tfx: u64 = 0, psm: u64 = 0, cbp: u64 = 0) -> u64 {
++	lw, lh := u64(6), u64(6)
++	for 1 << lw > w {lw -= 1}
++	for 1 << lh > h {lh -= 1}
++	return bp | u64(max(w / 64, 1)) << 14 | psm << 20 | lw << 26 | lh << 30 | 1 << 34 | tfx << 35 | cbp << 37 | u64(psm != 0 ? 1 : 0) << 61
++}
++
++@(private = "file")
++xyz :: proc(x, y: f32, z: u64) {reg(0x05, u64(x * 16) | u64(y * 16) << 16 | z << 32)}
++
++@(private = "file")
++sprite :: proc(flags: u64, x0, y0, x1, y1: f32, rgba: u64, z: u64, u, v: u64) {
++	reg(0x00, 6 | flags | 1 << 8) // PRIM: SPRITE, FST
++	reg(0x01, rgba)
++	reg(0x03, 8 | 8 << 16) // UV
++	xyz(x0, y0, z)
++	reg(0x03, (u << 4 + 8) | (v << 4 + 8) << 16)
++	xyz(x1, y1, z)
++}
++
++@(private = "file")
++TME, ABE :: 1 << 4, 1 << 6
++@(private = "file")
++LERP, ADD :: 1 << 2 | 1 << 6, 2 << 2 | 1 << 6 // ALPHA_1: (Cs - Cd) * As + Cd, Cs * As + Cd
++
++@(private = "file")
++Hud :: enum {None, Plain, Twice, Date}
++
++// Draw frame t of the world into buffer t & 1 and show it. what is the HUD's:
++// Twice has the scene go on once over what looked like it; Date ends it with
++// a sprite no layer can hold.
++@(private = "file")
++frame :: proc(t: int, c: Camera, hud: Hud, tris: ^[dynamic]gs.Motion_Tri, holes: ^[dynamic]bool) {
++	free_all(context.temp_allocator)
++	fbp := u64(t & 1) * FB_PAGES
++	zbuf := u64(Z_PAGE) // PSMZ32
++	reg(0x4c, fbp | FBW << 16) // FRAME_1
++	reg(0x40, (W - 1) << 16 | (H - 1) << 48) // SCISSOR_1
++	reg(0x18, 0) // XYOFFSET_1
++	reg(0x1a, 1) // PRMODECONT
++	reg(0x46, 1) // COLCLAMP
++	reg(0x14, 0) // TEX1_1: nearest
++	reg(0x08, 0) // CLAMP_1: repeat
++	reg(0x4e, zbuf)
++	reg(0x47, 1 << 16 | 1 << 17) // TEST_1: Z always
++	reg(0x42, LERP)
++	sprite(0, 0, 0, W, H, 0x80203010, 0, 0, 0)
++
++	// The ground's texture moves about local memory from frame to frame.
++	bp := u64(t & 1 == 0 ? TEX : TEX_B)
++	upload(bp, 64, 64, picture(64, 64, 1))
++	upload(HOLES, 64, 64, picture(64, 64, 2, true))
++	clear(tris)
++	clear(holes)
++	reg(0x3b, 0) // TEXA
++	for &w in world(t, c) {
++		m, ok := project(&w, c)
++		if !ok {continue}
++		out := false
++		for v in m.v {out ||= v.x < 0 || v.y < 0}
++		if out {continue} // this test's XYOFFSET is 0
++		// Atest: NOTEQUAL 0, else KEEP; Z: GEQUAL
++		reg(0x47, 1 | 7 << 1 | 1 << 16 | 2 << 17)
++		reg(0x06, tex0(w.holes ? HOLES : bp, 64, 64))
++		reg(0x00, 3 | TME) // PRIM: TRIANGLE
++		for v, i in m.v {
++			reg(0x01, 0x80808080 | u64(transmute(u32)v.w) << 32) // RGBAQ
++			st := m.uv[i] / 64 * v.w
++			reg(0x02, u64(transmute(u32)st.x) | u64(transmute(u32)st.y) << 32) // ST
++			xyz(v.x, v.y, u64(v.z))
++		}
++		append(tris, m)
++		append(holes, w.holes)
++	}
++	// What the game blends over the solid scene, and a glare faded to nothing
++	// where the HUD is drawn.
++	reg(0x4e, zbuf | 1 << 32) // ZMSK
++	reg(0x47, 1 << 16 | 2 << 17)
++	sprite(ABE, 30, 40, 130, 120, 0x40ff8020, 100, 0, 0)
++	reg(0x42, ADD)
++	sprite(ABE, 0, 0, W, H, 0x00ffffff, HUD_Z, 0, 0)
++	if hud == .Twice {
++		sprite(ABE, 10, 10, 90, 90, 0x60404040, HUD_Z, 0, 0)
++		sprite(ABE, 60, 60, 160, 160, 0x30204060, 100, 0, 0)
++	} else if hud == .None && t & 2 != 0 {
++		// The same two, as the frame drawn without a HUD to compare Twice with.
++		sprite(ABE, 10, 10, 90, 90, 0x60404040, 100, 0, 0)
++		sprite(ABE, 60, 60, 160, 160, 0x30204060, 100, 0, 0)
++	}
++	if hud != .None {
++		reg(0x42, LERP)
++		upload(HUD_TEX, 32, 32, picture(32, 32, 3))
++		reg(0x06, tex0(HUD_TEX, 32, 32))
++		// Mipmaps on, in both pictures' own memory, but the level of detail is
++		// fixed below 0: it reads the texture alone.
++		reg(0x14, 1 | 3 << 2 | 4 << 6 | 0xf8f << 32) // TEX1_1: LCM, MXL 3, MMIN 4, K -113
++		reg(0x34, 1 << 14 | FB_PAGES * 32 << 20 | 1 << 34 | 1 << 54) // MIPTBP1_1
++		sprite(TME | ABE, 20, 20, 84, 52, 0x50a0c0ff, HUD_Z, 32, 32)
++		reg(0x14, 0)
++		upload(HUD_TEX, 32, 32, picture(32, 32, 4))
++		sprite(TME | ABE, 60, 40, 124, 72, 0x80808080, HUD_Z, 32, 32)
++		reg(0x42, ADD)
++		sprite(ABE, 100, 30, 180, 80, 0x40206080, HUD_Z, 0, 0)
++		reg(0x42, LERP)
++		sprite(0, 150, 100, 170, 110, 0x80f0e010, HUD_Z, 0, 0)
++		reg(0x06, tex0(HUD_TEX, 32, 32, 1)) // DECAL: the texture's own alpha
++		sprite(TME | ABE, 150, 105, 182, 137, 0x10101010, HUD_Z, 32, 32)
++		clut := make([]u32, 256, context.temp_allocator)
++		for &e, i in clut {e = u32(i) * 0x030507 & 0xffffff | u32(i & 0x7f) << 24}
++		upload(HUD_CLUT, 16, 16, slice.to_bytes(clut))
++		index := make([]u8, 32 * 32, context.temp_allocator)
++		for &e, i in index {e = u8(i * 7)}
++		upload(HUD_T8, 32, 32, index, 0x13)
++		reg(0x06, tex0(HUD_T8, 32, 32, 0, 0x13, HUD_CLUT))
++		sprite(TME | ABE, 200, 150, 264, 214, 0x80808080, HUD_Z, 32, 32)
++		if hud == .Date {
++			reg(0x47, 1 << 14 | 1 << 16 | 2 << 17) // DATE
++			sprite(ABE, 0, 200, 40, 220, 0x40ffffff, HUD_Z, 0, 0)
++			reg(0x47, 1 << 16 | 2 << 17)
++		}
++	}
++	set_priv(0x70, fbp | FBW << 9) // DISPFB1
++	gs.gst_join(.Probe)
++	gs.scanout()
++	gs.gst_join(.Probe)
++}
++
++@(private = "file")
++half :: proc(h: u32) -> f32 {return f32(transmute(f16)u16(h))}
++
++// The frame's motion and depth against the triangle in front at each pixel.
++@(private = "file")
++check_pixels :: proc(name: string, scale: int, p: ^gs.Probe_Motion, cur, prev: []gs.Motion_Tri, holes: []bool) {
++	bad, checked, open := 0, 0, 0
++	for y in 0 ..< p.h {
++		for x in 0 ..< p.w {
++			at := [2]f32{f32(x), f32(y)} / f32(scale)
++			// The nearest triangle, and whether the pixel is clear of every edge
++			// and every hole's, where rounding may decide.
++			best := -1
++			near, second: f32
++			through: [4]f32 // the depths of the holes here: two objects have them
++			seen := 0
++			sure := true
++			for &t, i in cur {
++				a, b, c := t.v[0], t.v[1], t.v[2]
++				area := (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)
++				if area == 0 {continue}
++				u := ((b.x - at.x) * (c.y - at.y) - (c.x - at.x) * (b.y - at.y)) / area
++				v := ((c.x - at.x) * (a.y - at.y) - (a.x - at.x) * (c.y - at.y)) / area
++				w := 1 - u - v
++				e := 0.05 / math.sqrt(abs(area)) + 0.002
++				m := min(u, v, w)
++				if m < -e {continue}
++				z := u * a.z + v * b.z + w * c.z
++				if m < e {
++					sure &&= z < near // hidden, it may do as it likes
++					if z > second {second = z}
++					continue
++				}
++				if holes[i] {
++					q := u * a.w + v * b.w + w * c.w
++					uv := (u * a.w * t.uv[0] + v * b.w * t.uv[1] + w * c.w * t.uv[2]) / q
++					f := [2]f32{math.mod(uv.x, 2), math.mod(uv.y, 2)}
++					if min(f.x, f.y, 2 - f.x, 2 - f.y) < 0.1 {
++						if z > second {second = z}
++						continue
++					}
++					if (int(uv.x) / 2 + int(uv.y) / 2) & 1 == 0 {
++						through[seen] = z
++						seen += 1
++						continue
++					}
++				}
++				if z > near {near, z, best = z, near, i}
++				if z > second {second = z}
++			}
++			// Where two surfaces cross, motion.frag takes either.
++			same := near / 131072 + 4
++			either := second >= near - same && second > 0 || !sure && best < 0
++			for z in through[:seen] {either ||= abs(z - near) <= same}
++			if either {
++				open += 1
++				continue
++			}
++			got := p.px[y * p.w + x]
++			depth := transmute(f32)got[1] * 4294967295
++			checked += 1
++			ok := true
++			want: [2]f32
++			if best < 0 {
++				ok = got[0] == 0xffffffff && depth == 0
++			} else {
++				ok = abs(depth - near) <= near * 1e-3 + 4
++				if was := cur[best].was; was < 0 {
++					ok &&= got[0] == 0xffffffff
++				} else {
++					w, _ := gs.motion_at(&cur[best], &prev[was], at.x, at.y)
++					want = (w - at) * f32(scale)
++					d := [2]f32{half(got[0] & 0xffff), half(got[0] >> 16)} - want
++					ok &&= got[0] != 0xffffffff && max(abs(d.x), abs(d.y)) <= 0.04 * f32(scale) + 0.002 * max(abs(want.x), abs(want.y))
++				}
++			}
++			if !ok {
++				if bad == 0 {
++					fail("FAIL gs_motion %s scale %d: at %d,%d motion %v,%v depth %v, want %v depth %v (triangle %d)",
++						name, scale, x, y, half(got[0] & 0xffff), half(got[0] >> 16), depth, want, near, best)
++				}
++				bad += 1
++			}
++		}
++	}
++	if bad > 0 {fmt.eprintfln("FAIL gs_motion %s scale %d: %d of %d pixels", name, scale, bad, checked)}
++	if open * 4 > p.w * p.h {fail("FAIL gs_motion %s scale %d: %d of %d pixels too near an edge to tell", name, scale, open, p.w * p.h)}
++}
++
++// The scene and the HUD's layer put together are the picture shown.
++@(private = "file")
++check_joined :: proc(name: string, scale: int, p: ^gs.Probe_Motion) {
++	px, w, h := gs.hw_screen()
++	if w != p.w || h != p.h {
++		fail("FAIL gs_motion %s scale %d: %dx%d shown, %dx%d kept", name, scale, w, h, p.w, p.h)
++		return
++	}
++	bad := 0
++	for c, i in px {
++		for sh in ([3]uint{0, 8, 16}) {
++			v := f32(p.scene[i] >> sh & 0xff) * f32(255 - p.hud[i] >> 24) / 255 + f32(p.hud[i] >> sh & 0xff)
++			if abs(min(v, 255) - f32(c >> sh & 0xff)) <= 4 {continue}
++			if bad == 0 {fail("FAIL gs_motion %s scale %d: at %d,%d %8x under %8x, shown %8x", name, scale, i % w, i / w, p.scene[i], p.hud[i], c)}
++			bad += 1
++			break
++		}
++	}
++	if bad > 0 {fmt.eprintfln("FAIL gs_motion %s scale %d: %d pixels do not join", name, scale, bad)}
++}
++
++@(private = "file")
++child :: proc(scale: u32) -> ! {
++	os.set_env(core.env_name("MOTION"), "1")
++	gs.state.write = gs.write
++	gs.state.transfer = gs.transfer
++	if !gs.hw_init(nil, scale) {
++		fmt.eprintln("gs_motion: skip, no Vulkan device")
++		os.exit(2)
++	}
++	gs.motion_hud_z = HUD_Z
++	set_priv(0x00, 1) // PMODE: circuit 1
++	set_priv(0x80, (W - 1) << 32 | (H - 1) << 44) // DISPLAY1
++	// The display must have shown both buffers before draws into them count.
++	for i in u64(0) ..< 4 {
++		set_priv(0x70, (i & 1) * FB_PAGES | FBW << 9)
++		gs.scanout()
++	}
++	tris: [2][dynamic]gs.Motion_Tri
++	holes: [dynamic]bool
++	Step :: struct {
++		name: string,
++		t:    int, // of the world; its parity is the buffer's
++		cam:  int,
++		hud:  Hud,
++		cut:  bool,
++	}
++	steps := [?]Step {
++		{"first", 0, CUT - 4, .None, true},
++		{"moving", 1, CUT - 3, .None, false},
++		{"still", 4, CUT - 3, .Plain, false},
++		{"moving on", 5, CUT - 1, .Plain, false},
++		{"cut", 8, CUT, .None, true},
++		{"after it", 9, CUT + 1, .None, false},
++		{"hud", 8, CUT + 1, .Plain, false},
++		{"twice", 9, CUT + 2, .Twice, false},
++		{"no hud", 10, CUT + 2, .None, false},
++		{"date", 11, CUT + 2, .Date, false},
++	}
++	for s, n in steps {
++		cur, prev := &tris[n & 1], &tris[n & 1 ~ 1]
++		frame(s.t, camera(s.cam), s.hud, cur, &holes)
++		p, ok := gs.probe_hw_motion()
++		if !ok {
++			fail("FAIL gs_motion %s scale %d: no frame", s.name, scale)
++			continue
++		}
++		// What the renderer kept of the draws is what was drawn.
++		st := gs.motion_match(cur[:], prev[:], {W, H})
++		if p.stats.solid != st.solid || p.stats.matched != st.matched || p.stats.cut != st.cut || st.cut != s.cut {
++			fail("FAIL gs_motion %s scale %d: %v, want %v, cut %v", s.name, scale, p.stats, st, s.cut)
++		}
++		if p.split != (s.hud == .Plain || s.hud == .Twice) {fail("FAIL gs_motion %s scale %d: HUD split %v", s.name, scale, p.split)}
++		check_pixels(s.name, int(scale), &p, cur[:], prev[:], holes[:])
++		check_joined(s.name, int(scale), &p)
++		delete(p.px)
++		delete(p.scene)
++		delete(p.hud)
++	}
++	// The scene under a HUD, bit for bit the same frame without one.
++	same :: proc(name: string, scale: u32, t, cam: int, hud: Hud, tris: ^[dynamic]gs.Motion_Tri, holes: ^[dynamic]bool) {
++		scenes: [2][]u32
++		for h, i in ([2]Hud{hud, .None}) {
++			// The buffers take turns; t's own bit 1 picks None's sprites.
++			frame(t, camera(cam), h, tris, holes)
++			p, ok := gs.probe_hw_motion()
++			if !ok {continue}
++			scenes[i] = p.scene
++		}
++		if len(scenes[0]) == 0 || !slice.equal(scenes[0], scenes[1]) {fail("FAIL gs_motion %s scale %d: the picture under the HUD is not the one without", name, scale)}
++	}
++	same("under a hud", scale, 5, 20, .Plain, &tris[0], &holes)
++	same("under a hud again", scale, 7, 24, .Twice, &tris[0], &holes)
++	os.exit(failed != 0 ? 1 : 0)
++}
++
++main :: proc() {
++	for &row in patches {
++		for &p in row {p = {f32(rnd() % 4) * 16, f32(rnd() % 3) * 16}}
++	}
++	if len(os.args) >= 2 {
++		scale, _ := strconv.parse_uint(os.args[1])
++		child(u32(scale))
++	}
++	match_tests()
++	self, err := os.get_executable_path(context.temp_allocator)
++	if err != nil {
++		fmt.eprintfln("FAIL gs_motion: cannot find the test: %v", err)
++		os.exit(1)
++	}
++	runs: [3]capture.Run
++	started: [3]os.Error
++	for &r, i in runs {r, started[i] = capture.start({command = {self, fmt.aprint(i + 1)}})}
++	for &r, i in runs {
++		if started[i] != nil {
++			fail("FAIL gs_motion scale %d: cannot run the child: %v", i + 1, started[i])
++			continue
++		}
++		state, out, errs, perr := capture.finish(&r, context.allocator)
++		os.write(os.stdout, out)
++		os.write(os.stderr, errs)
++		if perr != nil {
++			fail("FAIL gs_motion scale %d: %v", i + 1, perr)
++		} else if !state.exited || state.exit_code != 0 && state.exit_code != 2 {
++			fail("FAIL gs_motion scale %d: status %d (run the test with %d for that scale alone)", i + 1, state.exit_code, i + 1)
++		}
++	}
++	if failed != 0 {os.exit(1)}
++	fmt.println("ok gs_motion")
++}
