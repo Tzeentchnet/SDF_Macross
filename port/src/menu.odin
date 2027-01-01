@@ -197,7 +197,10 @@ menu_page :: proc(m: ^Menu_State) {
 menu_status :: proc(o: gs.Output, vulkan: bool) -> string {
 	if o.from.x == 0 || o.from.y == 0 {return "Paused"}
 	how := vulkan ? "linear" : "software renderer"
-	if o.fsr {how = "FSR 1"}
+	#partial switch o.by {
+	case .Fsr1: how = "FSR 1"
+	case .Fsr3: how = "FSR 3"
+	}
 	return fmt.tprintf("Paused. Picture: %dx%d, shown at %dx%d (%s)", o.from.x, o.from.y, o.to.x, o.to.y, how)
 }
 
@@ -236,7 +239,8 @@ menu_press :: proc(m: ^Menu_State, a: Ui_Action) -> Menu_Event {
 menu_apply :: proc() {
 	c, run := &menu.cfg, &menu.running
 	if menu.vulkan && (c.upscaler != run.upscaler || c.sharpness != run.sharpness) {
-		host.output_scaling(c.upscaler == .Fsr1, c.sharpness)
+		by := [Upscaler]gs.Upscaler{.Linear = .Linear, .Fsr1 = .Fsr1, .Fsr3 = .Fsr3}
+		host.output_scaling(by[c.upscaler], c.sharpness)
 		run.upscaler, run.sharpness = c.upscaler, c.sharpness
 	}
 	if c.fullscreen != run.fullscreen {

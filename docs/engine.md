@@ -345,7 +345,7 @@ know where each pixel was in the frame before and how far away it is, and they
 must not touch the HUD. The GS is told none of this: it gets finished
 triangles in screen positions. Framework patch `0010` works it out, `0012`
 adds the sub-pixel shift below and `0013` the see-through mask. All are off by
-default and nothing uses them yet, so no option of the game turns them on.
+default, and [FSR 3](#fsr-3) turns on what it needs.
 
 - **Motion.** A triangle's corners keep their places on its texture from frame
   to frame, so those places name it. Where many triangles share a name, such
@@ -380,10 +380,10 @@ surfaces not found in the frame before, and blue means nothing solid.
 `docs/settings.md`, and `MACROSS_MOTION_LOG=1` logs a line for each frame.
 
 `MACROSS_MOTION_JITTER=40` turns on the shift, with 40 places to go through.
-Nothing takes it out again yet, so the picture shakes: it is for testing only. AMD
-advises 8 places times the square of the enlargement, which is 40 from 1x to
-1440x1080. Two numbers, such as `0.5,0`, move every frame by that many pixels
-right and down instead.
+Only FSR 3 takes it out again, so without FSR 3 the picture shakes: it is for
+testing only. FSR 3 chooses the number itself, as AMD advises: 8 places times the
+square of the enlargement, which is 40 from 1x to 1440x1080. Two numbers, such as
+`0.5,0`, move every frame by that many pixels right and down instead.
 
 Cost per frame in first-mission flight, on the
 [profiling route](performance-audit.md), two runs each. A frame has 16.7 ms:
@@ -435,12 +435,88 @@ Known limits:
 - Texture packs, and anything after the first mission, are untested. A HUD
   drawn from a pack stays in the picture.
 
+### FSR 3
+
+AMD's FSR 3.1.4 can enlarge the picture in place of FSR 1, as framework patch
+`0014`. It is an experiment and off by default. The options window and the menu in
+the game do not offer it unless the run was started with it:
+
+```powershell
+.\tools\run.ps1 -Renderer Vulkan -Scale 1 -Upscaler FSR3
+```
+
+`MACROSS_UPSCALER=fsr3`, or `fsr3` as the upscaler in the settings file, does the
+same. The menu in the game can then switch between FSR 3, FSR 1 and linear at any
+moment, which is the easiest way to compare them.
+
+- **AMD's own shaders.** They come from the FidelityFX SDK 1.1.4 and are compiled
+  into the renderer, so there is no library to ship, and any card that can run them
+  may. The framework does what AMD's library does around them.
+- **The HUD stays out of it.** FSR 3 gets the scene without the HUD. The HUD is
+  enlarged as FSR 1 would and laid over the result, and FSR 1's sharpening goes over
+  both, so the sharpness option works as before.
+- **FSR 1 fills in.** Menus, films and loading screens have no 3D to follow, so
+  FSR 1 enlarges them. It also does all the work on a card that cannot run FSR 3.
+- **It has to be chosen before the start**, because the motion vectors need memory
+  that is set aside then.
+
+Ten frames of the launch and the flight, enlarged from 1x to 1440x1080 and compared
+with an 8x picture, without the HUD and with the least sharpening (higher is
+closer):
+
+| Part of the picture | FSR 3 | FSR 1 | Plain bicubic |
+|---|---:|---:|---:|
+| Everything | 37.0 dB | 34.9 dB | 34.6 dB |
+| Solid things | 36.5 dB | 33.4 dB | 33.2 dB |
+| Smoke, glow and the like | 37.2 dB | 37.7 dB | 37.5 dB |
+
+The sea loses its speckle, and the coast and the jet's outline get smoother. On
+average the two cards agreed within 0.1 dB, and so did AMD's own 3.1.6 library on
+nine of those frames.
+
+Known limits:
+
+- Edges seen through an engine's flame stay as stepped as with FSR 1. AMD's library
+  does the same there: the mask tells it to rely on the newest frame.
+- On NVIDIA, the same frames can give a picture that differs in the last digit of
+  its 16-bit colours from one run to the next. It cannot be seen.
+- Only the first mission was tried, without texture packs.
+
+#### What FSR 3 costs
+
+GPU time in first-mission flight at 1x on the integrated Radeon, drawn off screen.
+A frame has 16.7 ms. FSR 3's own time includes the HUD, the sharpening and the copy
+to the window; the whole frame also includes the motion vectors, which take 2.0 ms:
+
+| Picture | FSR 3 | Whole frame with FSR 3 | Whole frame with FSR 1 | Full speed with FSR 3 |
+|---|---:|---:|---:|---|
+| 960x720 | 4.9 ms | 13.4 ms | 7.5 ms | Yes |
+| 1280x960 | 7.1 ms | 15.6 ms | 8.1 ms | Yes, with little to spare |
+| 1440x1080 | 8.5 ms | 16.9 ms | 8.5 ms | No, about 59 FPS |
+| 1920x1440 | 13.6 ms | 22.2 ms | 10.0 ms | No, about 45 FPS |
+
+- In a real 1280x960 window the Radeon held 59.7 to 59.9 FPS for two and a half
+  minutes, flight included, with no late frame.
+- **The window the game opens by itself can be too large for it.** It grows with the
+  display's scaling: on the test PC it opened at 1728x1296, and there the Radeon
+  averaged 53 FPS over the second minute, flight included.
+- **On a faster card it is cheap.** On the RTX 5070 FSR 3 took 0.3 ms at 1440x1080,
+  0.4 ms at 1920x1440 and 0.8 ms at 2880x2160, and the motion vectors 0.2 ms.
+- At 2x internal resolution the Radeon is over budget before any upscaler.
+
+Before this was built, AMD's signed libraries were timed on the same chip:
+
+- FSR 3.1.6 took 7.6 ms at 1280x960 and 9.0 ms at 1440x1080, without the mask. The
+  shaders of 3.1.4 were faster, and the two gave nearly the same picture.
+- FSR 2.3.4 took 7.5 ms at 1440x1080.
+- FSR 4 is not an option on this chip: AMD's library (SDK 2.4.0) offers only those
+  two versions for it.
+
 ### Limits on temporal upscaling
 
-FSR 2 and 3, DLSS and frame generation are still not offered. Everything FSR 3
-takes from the game is now there, as described above, but the upscaler itself is not
-part of the port. Frame generation also needs presentation pacing and latency work,
-and would be the wrong substitute for making every mission run at full speed.
+DLSS and frame generation are still not offered, and FSR 3 only as the experiment
+above. Frame generation also needs presentation pacing and latency work, and would
+be the wrong substitute for making every mission run at full speed.
 
 What other projects do:
 
@@ -457,37 +533,6 @@ What other projects do:
 Adding DLSS through Streamline would also require a separate compatibility,
 redistribution, and GPL review before any implementation decision. Source
 links and revisions are recorded in [Research sources](sources.md).
-
-#### What FSR 3 would cost
-
-AMD's own FSR 3.1.6 library was run on the game's frames, inside its GPU work, in
-first-mission flight at 1x on the integrated Radeon. The times include preparing
-its inputs, putting the HUD back and copying the result, and the whole frame
-includes the motion vectors:
-
-| Picture | FSR 3.1.6 | Whole frame with FSR 3 | Whole frame with FSR 1 | Full speed with FSR 3 |
-|---|---:|---:|---:|---|
-| 960x720 | 4.9 ms | 13.1 ms | 7.8 ms | Yes |
-| 1280x960 | 7.6 ms | 15.8 ms | 8.5 ms | Only just |
-| 1440x1080 | 9.0 ms | 17.3 ms | 9.3 ms | No, about 58 FPS |
-| 1920x1440 | 14.7 ms | 22.9 ms | 10.6 ms | No, about 44 FPS |
-| 2880x2160 | 31.2 ms* | about 39 ms | 14.8 ms | No, about 25 FPS |
-
-\* Measured outside the game. At the sizes measured both ways, the two agreed
-within 0.1 ms.
-
-- **On a faster card it is cheap.** The RTX 5070 took 0.3 ms at 1440x1080, 0.5 ms
-  at 1920x1440 and 0.9 ms at 2880x2160.
-- **FSR 2 costs a little less.** Version 2.3.4 took 7.5 ms at 1440x1080, which
-  makes the whole frame 15.7 ms. At 1920x1440 its own 12.7 ms leave too little for
-  the game.
-- **FSR 4 is not an option on this chip.** AMD's library (SDK 2.4.0) offers only
-  the two versions above for it.
-- At 2x internal resolution the Radeon is over budget before any upscaler.
-
-These times were taken without the sub-pixel shift, which costs next to nothing, and
-without the see-through mask. The mask adds 0.5 ms on the Radeon at 1x, which puts
-1280x960 at about 16.3 ms, right at the limit. Only the first mission was measured.
 
 ### Widescreen
 

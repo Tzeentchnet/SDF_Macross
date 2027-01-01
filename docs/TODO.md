@@ -52,15 +52,12 @@ The measurements are in
 - [ ] Test on Intel graphics, and on more than one driver version.
 - [ ] Look for slow scenes in the remaining missions, and repeat the
   second-mission transformation route.
-- [ ] **Decide on FSR 3.** The renderer can now supply
-  [everything it takes from the game](engine.md#motion-vectors-and-the-hud-layer),
-  and [its cost is known](engine.md#what-fsr-3-would-cost): integrated graphics
-  hold full speed only up to about 1280x960, while a faster card has plenty of
-  room. So it could be a choice for faster cards, not the default. What is missing is
-  the upscaler itself, inside the port. Leave DLSS and frame generation until then.
-- [ ] Check the motion vectors, the HUD layer, the sub-pixel shift and the
-  see-through mask past the first mission: menus over the 3D view, Battroid, space,
-  and boss fights.
+- [ ] **Offer FSR 3 in the settings.** [It works](engine.md#fsr-3) as an experiment
+  that a run has to be started with. Play more of the game with it first: menus
+  over the 3D view, Battroid, space and boss fights. Then add it to the options
+  window, the menu in the game and RecompLauncher, with a note that it must be chosen
+  before the start. [Its cost](engine.md#what-fsr-3-costs) makes it a choice for
+  faster cards, not the default. Leave DLSS and frame generation until then.
 
 ## 3. Other usability work
 

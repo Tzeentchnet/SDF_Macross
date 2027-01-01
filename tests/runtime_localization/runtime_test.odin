@@ -153,6 +153,29 @@ settings_parser_and_non_destructive_save :: proc(t: ^testing.T) {
 	testing.expect(t, !strings.contains(saved, "LOC\t"))
 }
 
+// Every upscaler survives being saved and read again, in both files, and a
+// name nobody knows leaves the default.
+@(test)
+upscaler_names_round_trip :: proc(t: ^testing.T) {
+	context.allocator = context.temp_allocator
+	for u in port.Upscaler {
+		c := port.CONFIG_DEFAULT
+		c.upscaler, c.dirty = u, {.Upscaler}
+		rows := port.config_parse(port.config_serialize("", c, context.temp_allocator), context.temp_allocator)
+		testing.expect_value(t, port.config_resolve(rows, {}, {}, {}, false).upscaler, u)
+		text, ok := port.config_serialize_json("", c, context.temp_allocator)
+		testing.expect(t, ok)
+		rows, ok = port.config_parse_json(text, context.temp_allocator)
+		testing.expect(t, ok)
+		testing.expect_value(t, port.config_resolve(rows, {}, {}, {}, false).upscaler, u)
+	}
+	for text, i in ([3]string{"UPSCALER\tFSR3\n", "UPSCALER\tfsr4\n", "UPSCALER\t\n"}) {
+		rows := port.config_parse(text, context.temp_allocator)
+		want := i == 0 ? port.Upscaler.Fsr3 : port.CONFIG_DEFAULT.upscaler
+		testing.expect_value(t, port.config_resolve(rows, {}, {}, {}, false).upscaler, want)
+	}
+}
+
 @(test)
 settings_json_parse_and_non_destructive_save :: proc(t: ^testing.T) {
 	context.allocator = context.temp_allocator

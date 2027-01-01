@@ -50,20 +50,23 @@ foreach ($Test in "runlog", "menu", "runtime_localization") {
 The framework's `gs_hw` compares the Vulkan renderer with the software one,
 including a change of resolution while running, `gs_overlay` checks the picture
 a menu draws over the game, `gs_fsr` checks [FSR 1](engine.md#fsr-1) against
-AMD's formulas worked out on the processor, and `gs_motion` checks the
+AMD's formulas worked out on the processor, `gs_motion` checks the
 [motion vectors, HUD layer, sub-pixel shift and see-through
-mask](engine.md#motion-vectors-and-the-hud-layer).
+mask](engine.md#motion-vectors-and-the-hud-layer), and `gs_fsr3` checks
+[FSR 3](engine.md#fsr-3) on a scene of its own: closer to a much larger picture than
+FSR 1, no trails, nothing left after a cut, and the HUD untouched.
 They need a graphics card but no disc. Run them after a change to a framework
 patch:
 
 ```powershell
 $Odin = ".tools\dev-2026-12\dist\odin.exe"
 $env:PATH += ";$PWD\port"
-foreach ($Test in "gs_overlay", "gs_fsr", "gs_motion", "gs_hw") {
-    & $Odin build .deps\ps-recomp\tests\$Test -collection:ps=.deps\ps-recomp "-out:.build\$Test.exe"
+foreach ($Test in "gs_overlay", "gs_fsr", "gs_fsr3", "gs_motion", "gs_hw") {
+    & $Odin build .deps\ps-recomp\tests\$Test -collection:ps=.deps\ps-recomp -o:speed "-out:.build\$Test.exe"
 }
 .build\gs_overlay.exe
 .build\gs_fsr.exe
+.build\gs_fsr3.exe
 foreach ($Scale in 1, 2, 3) { .build\gs_motion.exe $Scale }
 foreach ($Scale in 1, 2, 3) { .build\gs_hw.exe $Scale; .build\gs_hw.exe $Scale gst }
 ```

@@ -1,5 +1,5 @@
-// The renderer's motion vectors, depth and HUD layer, groundwork for a
-// temporal upscaler such as FSR 3 (docs/engine.md). Off, and free, unless
+// The renderer's motion vectors, depth and HUD layer, which FSR 3 builds on
+// (docs/engine.md). Off, and free, unless MACROSS_UPSCALER=fsr3 or
 // MACROSS_MOTION=1 is set; then F7 goes through the pictures that show them.
 package main
 

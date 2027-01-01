@@ -36,12 +36,13 @@ Options :: struct {
 	cfg:     ^Config,
 	choices: []Text_Choice,
 	text:    int, // index into choices
+	fsr3:    bool, // offer FSR 3: this run began with it, and only then can the renderer do it
 }
 
 SHARPNESS_STEP :: 10
 
 options_make :: proc(cfg: ^Config, mods: []Loc_Mod) -> (o: Options) {
-	o = {cfg = cfg, choices = text_choices(mods)}
+	o = {cfg = cfg, choices = text_choices(mods), fsr3 = cfg.upscaler == .Fsr3}
 	options_sync(&o)
 	return
 }
@@ -80,7 +81,12 @@ option_value :: proc(o: ^Options, r: Option_Row) -> string {
 	case .Renderer: return c.software ? "Software (compatibility)" : "Vulkan (recommended)"
 	case .Preset: return render_preset_label(render_preset(c))
 	case .Scale: return fmt.tprintf("%dx (%dx%d)", c.scale, 640 * c.scale, 448 * c.scale)
-	case .Upscaler: return c.upscaler == .Fsr1 ? "FSR 1 (EASU + RCAS)" : "Linear"
+	case .Upscaler:
+		switch c.upscaler {
+		case .Linear: return "Linear"
+		case .Fsr1: return "FSR 1 (EASU + RCAS)"
+		case .Fsr3: return "FSR 3 (experimental)"
+		}
 	case .Sharpness: return fmt.tprintf("%d%%", c.sharpness)
 	case .Aspect: return c.aspect == .Wide ? "16:9 (game's widescreen)" : "4:3 (original)"
 	case .Display: return c.fullscreen ? "Fullscreen" : "Windowed"
@@ -97,8 +103,12 @@ option_help :: proc(o: ^Options, r: Option_Row) -> string {
 	case .Renderer: return "Vulkan holds full speed on the animated main menu. Software is a slower compatibility fallback."
 	case .Preset: return o.cfg.software ? "Saved for Vulkan; software ignores resolution and upscaling." : "Sets resolution and upscaler together. Other combinations appear as Custom."
 	case .Scale: return o.cfg.software ? "Applies to the Vulkan renderer only." : "Higher is sharper but slower. Use 1x or 2x when full speed matters."
-	case .Upscaler: return "Vulkan only. FSR 1 spatially upscales when the output is larger than the internal image."
-	case .Sharpness: return "How far FSR 1 sharpens the picture it enlarges. Linear output is never sharpened."
+	case .Upscaler:
+		if o.cfg.upscaler == .Fsr3 {return "Experimental: builds each picture from several frames. Slower, and FSR 1 takes over in menus and films."}
+		return "Vulkan only. FSR 1 spatially upscales when the output is larger than the internal image."
+	case .Sharpness:
+		if o.cfg.upscaler == .Fsr3 {return "How far FSR 1 or FSR 3 sharpens the picture it enlarges. Linear output is never sharpened."}
+		return "How far FSR 1 sharpens the picture it enlarges. Linear output is never sharpened."
 	case .Aspect: return "16:9 turns on the game's own widescreen mode: a wider 3D view. Menus and HUD panels are stretched."
 	case .Display: return "Borderless fullscreen. F11 switches too, for that run only."
 	case .Launcher: return "Off starts the game directly. Run with --launcher to see the window again."
@@ -185,7 +195,8 @@ option_change :: proc(o: ^Options, r: Option_Row, dir: int) {
 		next := clamp(c.scale + dir, 1, 8)
 		if next != c.scale {c.scale = next; c.dirty += {.Scale}}
 	case .Upscaler:
-		c.upscaler = c.upscaler == .Fsr1 ? .Linear : .Fsr1
+		n := o.fsr3 ? len(Upscaler) : len(Upscaler) - 1
+		c.upscaler = Upscaler((int(c.upscaler) + dir + n) % n)
 		c.dirty += {.Upscaler}
 	case .Sharpness:
 		// A value typed into the settings file may lie between two steps.

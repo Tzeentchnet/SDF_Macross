@@ -3,6 +3,26 @@
 This file is the archive for finished tasks. Active work belongs in
 [`TODO.md`](TODO.md).
 
+## 2027-01-01 - FSR 3, as an experiment
+
+- [x] Built [AMD's FSR 3.1.4](engine.md#fsr-3) into the Vulkan renderer from AMD's
+  published shaders, as framework patch `0014`. It is off by default. A run
+  started with `MACROSS_UPSCALER=fsr3` uses it in flight, and FSR 1 in menus and
+  films. The menu in the game can then switch between the two.
+- [x] Checked it in the first mission on NVIDIA and AMD against an 8x picture: 37.0 dB,
+  where FSR 1 reaches 34.9 dB. AMD's own library gives the same result.
+- [x] Measured [the cost](engine.md#what-fsr-3-costs). The integrated Radeon holds full
+  speed at 1280x960 and misses it just barely at 1440x1080. The GeForce needs 0.3
+  to 0.8 ms.
+- [x] Fixed what only the real game showed: every other picture went through FSR 1,
+  because the game sends palettes to the end of memory and the renderer took one for a
+  write to the picture.
+- [x] Added the framework test `gs_fsr3`. It passed at 1x, 2x and 4x on both cards, and
+  it failed as it should on 20 of 21 faults put in on purpose. The one it missed, a
+  wrong place for the frame before, hardly changes the picture.
+- [x] Made sure that nothing changes without it: the game's memory was the same as with
+  the build before in each of 6,610 frames, and so were the 13 pictures compared.
+
 ## 2027-01-01 - See-through mask for FSR 3
 
 - [x] Made the Vulkan renderer able to tell
@@ -42,7 +62,7 @@ This file is the archive for finished tasks. Active work belongs in
   Each picked its own neighbouring pixel there before.
 - [x] Ran FSR 1 in real windows of four sizes on NVIDIA and AMD, and one too small
   for it, with Vulkan's validation layer, which reported nothing.
-- [x] Measured [AMD's FSR 3 and FSR 2 libraries](engine.md#what-fsr-3-would-cost)
+- [x] Measured [AMD's FSR 3 and FSR 2 libraries](engine.md#what-fsr-3-costs)
   on the game's frames. The integrated Radeon holds full speed with FSR 3 only up
   to about 1280x960.
 
