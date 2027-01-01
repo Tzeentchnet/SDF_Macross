@@ -3,6 +3,21 @@
 This file is the archive for finished tasks. Active work belongs in
 [`TODO.md`](TODO.md).
 
+## 2027-01-01 - See-through mask for FSR 3
+
+- [x] Made the Vulkan renderer able to tell
+  [how much of each pixel is smoke, glow and the like](engine.md#motion-vectors-and-the-hud-layer),
+  as framework patch `0013`. This was the last thing FSR 2 and 3 need from the game.
+  Off by default; no upscaler uses it yet.
+- [x] Checked it in the first mission on NVIDIA and AMD, and with AMD's own FSR 3
+  library: with the mask, smoke trails lost their speckles and broken edges, and the
+  picture came closer to an 8x one.
+- [x] Measured the cost: 0.5 ms of GPU time a frame at 1x on the Radeon in flight,
+  3.0 ms at 2x, too little to measure on the GeForce, and nothing when off.
+- [x] Widened the framework test `gs_motion` to cover it. It passed at 1x to 3x on
+  both cards, and it failed as it should on each of 28 faults put in on purpose,
+  one of them on the Radeon alone.
+
 ## 2027-01-01 - Sub-pixel shift for FSR 3
 
 - [x] Made the Vulkan renderer able to

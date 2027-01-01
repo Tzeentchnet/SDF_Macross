@@ -343,9 +343,9 @@ thrusters red in the window while screenshots stayed correct.
 FSR 2 and 3 build a sharper picture from several frames. For that they must
 know where each pixel was in the frame before and how far away it is, and they
 must not touch the HUD. The GS is told none of this: it gets finished
-triangles in screen positions. Framework patch `0010` works it out, and `0012`
-adds the sub-pixel shift below. Both are off by default and nothing uses them yet,
-so no option of the game turns them on.
+triangles in screen positions. Framework patch `0010` works it out, `0012`
+adds the sub-pixel shift below and `0013` the see-through mask. All are off by
+default and nothing uses them yet, so no option of the game turns them on.
 
 - **Motion.** A triangle's corners keep their places on its texture from frame
   to frame, so those places name it. Where many triangles share a name, such
@@ -361,10 +361,18 @@ so no option of the game turns them on.
   moved by the same part of a pixel, in the order of places that AMD uses. The HUD,
   movies, fades and menus have no perspective and stay where they are. The motion
   leaves the shift out, as FSR expects.
+- **See-through mask.** Smoke, engine glow and explosions have no motion of their
+  own here: the vectors are those of the solid thing behind them, and FSR would
+  smear them. The mask gives, for every pixel, the share of its colour that comes
+  from such things, so that FSR can rely less on earlier frames there. It is
+  worked out as the game draws, so things hidden behind the jet do not count.
+  Markings that lie on a surface move with it and do not count either. Movies and
+  menus are all mask, and the HUD that is taken off is not in it.
 
 `MACROSS_MOTION=1` turns it on for a run. F7 then changes what the window
 shows: the motion, the depth, the scene without its HUD, the HUD alone, both
-joined again, the last frame moved by the vectors, and what that gets wrong.
+joined again, the last frame moved by the vectors, what that gets wrong, and the
+see-through mask in orange.
 In the motion picture the colour is the direction (right red, down yellow to
 green, left cyan, up violet) and its strength the speed. Stripes mark solid
 surfaces not found in the frame before, and blue means nothing solid.
@@ -392,8 +400,11 @@ times are the same as without the patch. On a route of
 10,830 frames through the first mission, with firing and transforming, the HUD
 came off all 6,306 frames that had one.
 
-The shift adds no time that could be measured. How it was checked, in the first
-mission and its briefings:
+These times are from before the see-through mask. On the Radeon the mask adds
+0.5 ms of GPU time at 1x and 3.0 ms at 2x, and on the GeForce too little to measure.
+The sub-pixel shift adds no time that could be measured on either.
+
+How the shift and the mask were checked, in the first mission and its briefings:
 
 - Shifted by exactly one pixel, the 3D was the unshifted picture one pixel over in
   all 12 scenes, on the GeForce and the Radeon. The HUD had not changed.
@@ -403,12 +414,20 @@ mission and its briefings:
 - AMD's FSR 3.1.6, run outside the game from 1x to 1440x1080, came closer to an 8x
   picture with the shift (36.4 dB) than without it (35.9 dB). Plain bicubic
   enlargement reached 34.4 dB. The jet's stepped edges became smooth.
+- The mask was tried the same way, on ten frames of the launch and the flight, all
+  with the shift. FSR reached 36.4 dB with it, 34.6 dB without it, and bicubic
+  enlargement 34.1 dB. Where the mask covers more than a quarter of the pixel, the
+  three were 36.5, 32.7 and 37.0 dB: FSR adds nothing to smoke, but no longer spoils
+  it. Missile trails lost their speckles and broken edges. Giving FSR twice the
+  mask's value, up to 0.9, was slightly better still: 36.6 and 37.1 dB.
+- The mask was the same from run to run. Between the two cards it differed in at
+  most 0.03% of the pixels.
 
 Known limits:
 
-- See-through things, such as engine glow, smoke and explosions, take the
-  motion of whatever solid thing is behind them. A temporal upscaler would need
-  a mask for them.
+- See-through things still have no motion of their own. The mask only tells an
+  upscaler to rely on them less, so smoke and glow gain less detail than solid
+  things do.
 - Glowing marks that pass behind the radar join again slightly brighter than
   the game draws them.
 - A flat picture that the scene is drawn over, such as the portrait in a briefing,
@@ -418,10 +437,10 @@ Known limits:
 
 ### Limits on temporal upscaling
 
-FSR 2 and 3, DLSS and frame generation are still not offered. Besides the
-inputs above, FSR 3 needs a mask for see-through things. Frame generation also
-needs presentation pacing and latency work, and would be the wrong substitute for
-making every mission run at full speed.
+FSR 2 and 3, DLSS and frame generation are still not offered. Everything FSR 3
+takes from the game is now there, as described above, but the upscaler itself is not
+part of the port. Frame generation also needs presentation pacing and latency work,
+and would be the wrong substitute for making every mission run at full speed.
 
 What other projects do:
 
@@ -467,7 +486,8 @@ within 0.1 ms.
 - At 2x internal resolution the Radeon is over budget before any upscaler.
 
 These times were taken without the sub-pixel shift, which costs next to nothing, and
-without the mask, which does not exist yet. Only the first mission was measured.
+without the see-through mask. The mask adds 0.5 ms on the Radeon at 1x, which puts
+1280x960 at about 16.3 ms, right at the limit. Only the first mission was measured.
 
 ### Widescreen
 
