@@ -60,6 +60,10 @@ upscaling from temporal reconstruction and frame interpolation:
   provide spatial FSR 1 precedents.
 - [RT64's frame-interpolation description](https://github.com/rt64/rt64/blob/d9817c68ffd7328cd0af383af124971489366e18/README.md#frame-interpolation)
   says matched calls receive interpolated transforms and are processed again.
+- [AMD FidelityFX SDK 2.4.0 and 1.1.4](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/releases):
+  the signed Windows libraries used to
+  [time FSR 3.1.6, 3.1.4 and 2.3.4](engine.md#what-fsr-3-would-cost). The project
+  ships nothing from them.
 - [AMD's FSR 3 integration documentation](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/main/Kits/FidelityFX/docs/techniques/super-resolution-upscaler.md)
   documents motion vectors, depth-related inputs, temporal data, and reactive
   masks.

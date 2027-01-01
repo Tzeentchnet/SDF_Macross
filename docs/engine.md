@@ -300,13 +300,43 @@ current color image, so it fits the PS2 GS output available here. When either
 internal dimension exceeds the centered 4:3 presentation target, the renderer
 uses the existing linear downscale instead.
 
-FSR writes its final pixels through a buffer-to-swapchain copy. Windows
-commonly exposes a `B8G8R8A8` swapchain, so packing that buffer as RGBA swaps
-red and blue only in the presented window even though GS screenshots and the
-software/Vulkan frame data remain correct. The RCAS output now packs BGRA for
-that surface and RGBA for `R8G8B8A8`; unrecognized swapchain formats fall back
-to the image-blit path. This corrects blue character art and red ship
-thrusters without changing texture, CLUT, or GS framebuffer interpretation.
+Framework patch `0011` made it more than twice as fast at 1x. The formulas are still
+AMD's, but the old shader read the picture from a plain buffer, and a small
+graphics chip spent more time finding and unpacking the pixels than on the
+filter. Now:
+
+1. The picture is copied to a texture, where the card's own hardware does that
+   work.
+2. A first pass finds the edges, once for each pixel the game drew. AMD's shader
+   finds them again for each pixel of the window.
+3. EASU enlarges the picture, with 16-bit arithmetic if the card has it.
+4. RCAS sharpens it, and the result is copied to the window.
+
+GPU time in first-mission flight at 1x. A frame has 16.7 ms, and the last two
+columns are the game and FSR 1 together:
+
+| Picture | Radeon integrated, old | Radeon integrated, new | Whole frame, old | Whole frame, new |
+|---|---:|---:|---:|---:|
+| 960x720 | 1.7 ms | 0.5 ms | 8.8 ms | 7.8 ms |
+| 1280x960 | 3.4 ms | 1.4 ms | 10.2 ms | 8.5 ms |
+| 1440x1080 | 4.3 ms | 1.8 ms | 11.2 ms | 9.3 ms |
+| 1920x1440 | 7.8 ms | 2.9 ms | 15.0 ms | 10.6 ms |
+| 2880x2160 (4K, 4:3) | 17.8 ms | 7.0 ms | 25.2 ms | 14.8 ms |
+
+So at 4K that chip went from about 40 frames a second to within the limit, with
+little to spare. Enlarging from 2x instead costs 0.6 to 1.2 ms more. On the RTX
+5070 it went from 0.65 to 0.32 ms at 4K. These pictures were drawn off screen, so
+showing them on a 4K display is not included.
+
+Between 5% and 8% of the colour values differ from the old shader's, most of them
+by one step of 255, and the two look the same side by side. The framework test
+[`gs_fsr`](testing.md#renderer-tests) compares the result with AMD's formulas.
+
+Windows commonly exposes a `B8G8R8A8` swapchain, and the copy to it does not
+reorder colours. RCAS therefore writes blue first for that format and red first
+for `R8G8B8A8`; unrecognized swapchain formats fall back to the image-blit path.
+An earlier version always wrote red first, which made character art blue and ship
+thrusters red in the window while screenshots stayed correct.
 
 ### Motion vectors and the HUD layer
 
@@ -364,11 +394,9 @@ Known limits:
 
 FSR 2 and 3, DLSS and frame generation are still not offered. Besides the
 inputs above, FSR 3 needs each frame drawn a fraction of a pixel aside from the
-last, a mask for see-through things, and its own passes, whose cost on
-integrated graphics has not been measured. At 2x the tested Radeon is over
-budget before any of it, so there it would have to work from 1x. Frame
-generation also needs presentation pacing and latency work, and would be the
-wrong substitute for making every mission run at full speed.
+last and a mask for see-through things. Frame generation also needs presentation
+pacing and latency work, and would be the wrong substitute for making every
+mission run at full speed.
 
 What other projects do:
 
@@ -385,6 +413,36 @@ What other projects do:
 Adding DLSS through Streamline would also require a separate compatibility,
 redistribution, and GPL review before any implementation decision. Source
 links and revisions are recorded in [Research sources](sources.md).
+
+#### What FSR 3 would cost
+
+AMD's own FSR 3.1.6 library was run on the game's frames, inside its GPU work, in
+first-mission flight at 1x on the integrated Radeon. The times include preparing
+its inputs, putting the HUD back and copying the result, and the whole frame
+includes the motion vectors:
+
+| Picture | FSR 3.1.6 | Whole frame with FSR 3 | Whole frame with FSR 1 | Full speed with FSR 3 |
+|---|---:|---:|---:|---|
+| 960x720 | 4.9 ms | 13.1 ms | 7.8 ms | Yes |
+| 1280x960 | 7.6 ms | 15.8 ms | 8.5 ms | Only just |
+| 1440x1080 | 9.0 ms | 17.3 ms | 9.3 ms | No, about 58 FPS |
+| 1920x1440 | 14.7 ms | 22.9 ms | 10.6 ms | No, about 44 FPS |
+| 2880x2160 | 31.2 ms* | about 39 ms | 14.8 ms | No, about 25 FPS |
+
+\* Measured outside the game. At the sizes measured both ways, the two agreed
+within 0.1 ms.
+
+- **On a faster card it is cheap.** The RTX 5070 took 0.3 ms at 1440x1080, 0.5 ms
+  at 1920x1440 and 0.9 ms at 2880x2160.
+- **FSR 2 costs a little less.** Version 2.3.4 took 7.5 ms at 1440x1080, which
+  makes the whole frame 15.7 ms. At 1920x1440 its own 12.7 ms leave too little for
+  the game.
+- **FSR 4 is not an option on this chip.** AMD's library (SDK 2.4.0) offers only
+  the two versions above for it.
+- At 2x internal resolution the Radeon is over budget before any upscaler.
+
+These times say nothing about how good the picture is: the sub-pixel shift and
+the mask do not exist yet. Only the first mission was measured.
 
 ### Widescreen
 

@@ -3,6 +3,23 @@
 This file is the archive for finished tasks. Active work belongs in
 [`TODO.md`](TODO.md).
 
+## 2027-01-01 - Faster FSR 1, and what FSR 3 would cost
+
+- [x] Made [FSR 1](engine.md#fsr-1) more than twice as fast at 1x, as framework
+  patch `0011`. On the integrated Radeon it went from 4.3 to 1.8 ms at 1440x1080 and
+  from 17.8 to 7.0 ms at 2880x2160, where the whole frame now fits in the time it
+  has.
+- [x] Added the framework test `gs_fsr`, the first that covers what FSR draws. It
+  passed on NVIDIA and AMD, and it failed as it should on each of 24 faults put in
+  on purpose.
+- [x] Made the cards agree where the window is a whole multiple of the picture.
+  Each picked its own neighbouring pixel there before.
+- [x] Ran FSR 1 in real windows of four sizes on NVIDIA and AMD, and one too small
+  for it, with Vulkan's validation layer, which reported nothing.
+- [x] Measured [AMD's FSR 3 and FSR 2 libraries](engine.md#what-fsr-3-would-cost)
+  on the game's frames. The integrated Radeon holds full speed with FSR 3 only up
+  to about 1280x960.
+
 ## 2026-12-31 - Motion vectors and the HUD layer
 
 - [x] Added [motion vectors, depth and a separate HUD](engine.md#motion-vectors-and-the-hud-layer)

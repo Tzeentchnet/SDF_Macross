@@ -40,11 +40,8 @@ The measurements are in
   Offer this upstream.
 - [ ] Try smoothing edges before FSR at 1x and 2x. The renderer has no
   antialiasing, and FSR sharpens the jagged edges it is given.
-- [ ] Check FSR in a real window: fullscreen, resizing, 16:9 and an ultrawide
-  screen. So far it has been checked in a 4:3 window on NVIDIA. On AMD only the
-  shader itself has been compared.
-- [ ] Add an automatic test of the FSR pass. Screenshots are taken before it,
-  so no test covers what it draws.
+- [ ] Check FSR in fullscreen, on an ultrawide screen and on a 4K one. Windows of
+  several sizes work on NVIDIA and AMD, and 16:9 has been compared off screen.
 - [ ] **Fix the 16:9 menus and HUD.** They are stretched by a third. Draw the 2D
   layer at 3/4 width, and fix the title screen, whose backdrop leaves a black
   strip 80 pixels wide at the left. See [Widescreen](engine.md#widescreen).
@@ -56,10 +53,12 @@ The measurements are in
 - [ ] Look for slow scenes in the remaining missions, and repeat the
   second-mission transformation route.
 - [ ] **Decide on FSR 3.** The renderer can now supply
-  [motion vectors, depth and a separate HUD](engine.md#motion-vectors-and-the-hud-layer).
-  Measure FSR 3's own passes on integrated graphics first. If it fits there at
-  1x, it also needs the picture shifted by part of a pixel each frame and a mask
-  for see-through things. Leave DLSS and frame generation until then.
+  [motion vectors, depth and a separate HUD](engine.md#motion-vectors-and-the-hud-layer),
+  and [its cost is known](engine.md#what-fsr-3-would-cost): integrated graphics
+  hold full speed only up to about 1280x960, while a faster card has plenty of
+  room. So it could be a choice for faster cards, not the default. It still needs
+  the picture shifted by part of a pixel each frame and a mask for see-through
+  things. Leave DLSS and frame generation until then.
 - [ ] Check the motion vectors and the HUD layer past the first mission: menus
   over the 3D view, Battroid, space, and boss fights.
 
@@ -102,6 +101,8 @@ The port uses the newest commit of `ps-recomp`'s `main` branch, checked on
   but #17 and #21 conflict with that branch.
 - [ ] Make the movie patch (`0001`) general enough to offer. It is tied to the
   one texture address that this game's movies use.
+- [ ] Offer the faster FSR 1 and its test (`0011`) once #18, which changes the
+  same code, is in `main`.
 - [ ] Offer the timing patch (`0004`) once `claude/one-version`, which changes
   the same code, is in `main`.
 - [ ] Find out why two framework tests fail on the test PC, with and without our
