@@ -3,6 +3,14 @@
 This file is the archive for finished tasks. Active work belongs in
 [`TODO.md`](TODO.md).
 
+## 2027-01-01 - FSR 3 in the settings
+
+- [x] Offered [FSR 3](settings.md#output-upscaler) as an experimental output upscaler in
+  the options window, the menu in the game and RecompLauncher. FSR 1 stays the default.
+- [x] Made the menu say when FSR 3 waits for the next start, which it does in a game that
+  was not started with it. The running game keeps its upscaler until then.
+- [x] Renamed "FSR 1 sharpness" to "FSR sharpness", as it sharpens FSR 3's picture too.
+
 ## 2027-01-01 - FSR 3 in the later missions
 
 - [x] Flew the start of all 35 story phases and the 9 special missions with

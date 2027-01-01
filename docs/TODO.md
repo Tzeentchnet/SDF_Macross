@@ -52,13 +52,11 @@ The measurements are in
 - [ ] Test on Intel graphics, and on more than one driver version.
 - [ ] Look for slow scenes in the remaining missions, and repeat the
   second-mission transformation route.
-- [ ] **Offer FSR 3 in the settings.** [It works](engine.md#fsr-3) as an experiment
-  that a run has to be started with. A script has flown the start of every story
-  phase with it. First play whole missions by hand, with boss fights and the pause
-  menu over the 3D view. Then add it to the options
-  window, the menu in the game and RecompLauncher, with a note that it must be chosen
-  before the start. [Its cost](engine.md#what-fsr-3-costs) makes it a choice for
-  faster cards, not the default. Leave DLSS and frame generation until then.
+- [ ] **Play the game with FSR 3.** The settings offer it as
+  [an experiment](engine.md#fsr-3), and a script has flown the start of every story
+  phase with it. Play whole missions by hand, with boss fights and the menu over the 3D
+  view, before it loses that label. [Its cost](engine.md#what-fsr-3-costs) makes it a
+  choice for faster cards, not the default. Leave DLSS and frame generation until then.
 
 ## 3. Other usability work
 

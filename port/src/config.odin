@@ -30,8 +30,8 @@ import "core:strconv"
 import "core:strings"
 import "ps:core"
 
-// FSR 3 is an experiment: the settings file and MACROSS_UPSCALER can ask for
-// it, and the two pages offer it only to a run that did (Options.fsr3).
+// FSR 3 is an experiment, and the options say so. Only a run that begins with it
+// has the memory for it, so another gets it at its next start (menu_applies).
 Upscaler :: enum {
 	Linear,
 	Fsr1,

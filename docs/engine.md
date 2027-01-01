@@ -444,16 +444,17 @@ Known limits:
 ### FSR 3
 
 AMD's FSR 3.1.4 can enlarge the picture in place of FSR 1, as framework patches
-`0014` and `0015`. It is an experiment and off by default. The options window and the
-menu in the game do not offer it unless the run was started with it:
+`0014` and `0015`. It is an experiment and off by default. The options window, the
+menu in the game and RecompLauncher offer it as
+[an output upscaler](settings.md#output-upscaler). For a single run:
 
 ```powershell
 .\tools\run.ps1 -Renderer Vulkan -Scale 1 -Upscaler FSR3
 ```
 
-`MACROSS_UPSCALER=fsr3`, or `fsr3` as the upscaler in the settings file, does the
-same. The menu in the game can then switch between FSR 3, FSR 1 and linear at any
-moment, which is the easiest way to compare them.
+`MACROSS_UPSCALER=fsr3` does the same. In a game that started with FSR 3, the menu can
+switch between FSR 3, FSR 1 and linear at any moment, which is the easiest way to
+compare them.
 
 - **AMD's own shaders.** They come from the FidelityFX SDK 1.1.4 and are compiled
   into the renderer, so there is no library to ship, and any card that can run them
@@ -464,8 +465,9 @@ moment, which is the easiest way to compare them.
   both, so the sharpness option works as before.
 - **FSR 1 fills in.** Menus, films and loading screens have no 3D to follow, so
   FSR 1 enlarges them. It also does all the work on a card that cannot run FSR 3.
-- **It has to be chosen before the start**, because the motion vectors need memory
-  that is set aside then.
+- **The game has to start with it**, because the motion vectors need memory that is set
+  aside then. Chosen in the menu of a game that did not, it waits for the next start,
+  and the game keeps the upscaler it has until then.
 
 Pictures from 15 missions, from the briefing and the launch to 30 seconds of flight,
 enlarged from 1x to 1440x1080 and compared with an 8x picture, without the HUD and
