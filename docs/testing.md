@@ -8,7 +8,7 @@ Run synthetic parser, patched-image trust, disassembler, and localization tool
 tests without a game image:
 
 ```powershell
-python -m unittest tests.test_disc_image tests.test_inspect_game tests.test_mrg tests.test_disasm_elf tests.test_localization_tools tests.test_vu1_static tests.test_profile_game
+python -m unittest tests.test_disc_image tests.test_inspect_game tests.test_mrg tests.test_disasm_elf tests.test_cricmp tests.test_localization_tools tests.test_vu1_static tests.test_profile_game
 .\tests\test_setup_verify.ps1
 .\tests\test_smoke_contract.ps1
 .\tests\test_framework_patches.ps1

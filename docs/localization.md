@@ -47,10 +47,14 @@ No native speaker has reviewed any of the nine languages, so expect mistakes.
 - Orders during missions, objectives and menu notes are the roughest part in
   most languages.
 
-Unit descriptions, free-battle notes and records are Japanese in every
-language, because they are pictures. So are the stage title cards: redrawn
-ones contain the publisher's art and are not included in releases. You can
-[make them yourself](localization-tools.md#stage-title-cards).
+The main menu, the stage selection with its summaries, the stage title cards,
+the memory-card screen and the yes/no prompts are pictures. Setup
+[redraws them](localization-tools.md#pictures-of-the-included-languages)
+for all nine languages from your own disc image.
+
+Some pictures are [not translated yet](TODO.md#6-translation) and still Japanese
+in every language: unit descriptions, the free-battle note under Coloring, the
+stage names in the records, and the button labels and two notes in the options.
 
 ## Settings and migration
 
@@ -103,6 +107,11 @@ localization\<mod>\languages\<tag>\font.bin
 localization\<mod>\languages\<tag>\files\...
 localization\<mod>\files\...
 ```
+
+`multilingual-mt` also has `ui.tsv`, `languages\<tag>\ui.bin` and
+`ui-files.json`. Setup uses them to make the files under `files`; the game does
+not read them. Their format is described in `build_ui_pack` of
+[tools/loc_art.py](../tools/loc_art.py).
 
 A mod needs `strings.csv`, `files`, or both. The rest is optional. Folders
 whose name starts with `_` or `.` are ignored.
@@ -174,7 +183,8 @@ not supported. `languages\<tag>\files` works the same way for one language, and
 wins over `files`.
 
 - A file directly on the disc must keep its size. One in a container may grow
-  if there is free space in or right after the container.
+  if there is free space in or right after the container. The space of other
+  files that had to move counts as free.
 - It takes an `.iso` with sectors of 2,048 bytes.
 - The game checks the disc's structure, every name and all sizes before it
   uses any file. If one does not fit, it uses none.
@@ -183,8 +193,8 @@ wins over `files`.
 
 ## What may be shared
 
-`strings.csv`, `mod.tsv` and font packs made from a font that allows it can be
-shared. The Japanese export, imported fan text, and every file under `files`
+`strings.csv`, `mod.tsv`, `ui.tsv`, and font packs and `ui.bin` files made from
+a font that allows it can be shared. The Japanese export, imported fan text, and every file under `files`
 hold other people's work and stay on your PC. The included packs are drawn
 from Noto Sans and Noto Sans SC, whose licenses are in
 [NotoSans-OFL.txt](../localization/multilingual-mt/NotoSans-OFL.txt) and

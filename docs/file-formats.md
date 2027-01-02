@@ -87,13 +87,13 @@ The [runtime overlay](localization.md) can replace existing root-level files
 inside a CVM without editing the image. It validates container and extent
 boundaries, prepares all replacements before installing the read hook, and
 serves updated directory/volume metadata in both byte orders. A larger file
-can move only to verified, unallocated zero sectors in or immediately after
-the CVM; insufficient safe space causes the overlay to fail rather than
-overwrite another extent.
+can move only to sectors that other replaced files leave, or to verified,
+unallocated zero sectors in or immediately after the CVM; insufficient safe
+space causes the overlay to fail rather than overwrite another extent.
 
 ## CRICMP
 
-**Confidence: confirmed; codec externally supplied.**
+**Confidence: confirmed.**
 
 Observed header:
 
@@ -111,10 +111,32 @@ All 374 compressed assets found across `BIN.CVM` and `JPN.CVM` decompress to
 the exact `uncompressed size` recorded in their headers.
 
 CRICMP is a custom LZ-family stream. Literal bytes can make fragments of text
-visible inside compressed data; those fragments are not stable file offsets.
-Use the pinned LGPL-2.1
-[`zeesworth/cricmp`](https://github.com/zeesworth/cricmp) codec rather than
-editing compressed bytes directly.
+visible inside compressed data; those fragments are not stable file offsets, so
+don't edit compressed bytes directly.
+
+```text
+Offset      Size  Type     Meaning
+0x20        2     u16 LE   tokens in a block, observed 16
+0x22        4     u32 BE   number of whole blocks
+0x26        34n   blocks   u16 BE mask, then 16 tokens of u16 BE
+...         1     u8       bytes to drop from the end of the output
+...         1     u8       tokens left over, 0 to 15
+...         ...   block    u16 BE mask and those tokens, if there are any
+```
+
+Bit N of a mask, counted from the lowest, belongs to token N:
+
+| Bit | Token | Output |
+|---|---|---|
+| 1 | any | Its two bytes |
+| 0 | `0nnn` | The last byte again, `nnn + 3` times |
+| 0 | `looo`, `l` from 1 | `l + 2` bytes from `ooo` bytes back, which may run into its own output |
+
+Two codecs read and write it: [`tools/cricmp.py`](../tools/cricmp.py), which
+setup uses for the pictures, and the pinned LGPL-2.1
+[`zeesworth/cricmp`](https://github.com/zeesworth/cricmp), which the asset tools
+call. Both give the same contents for all 374 files, also for each file packed
+again by the first.
 
 ## MRG offset-table archives
 

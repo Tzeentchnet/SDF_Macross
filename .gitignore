@@ -19,8 +19,11 @@ __pycache__/
 *.pyc
 *.iso
 *.bin
-# The font packs ship; the files/ overlays beside them hold game data.
+# The font packs and drawn menu texts ship; the files/ overlays beside them hold
+# game data, and ui-files.json lists those that setup made.
 !/localization/multilingual-mt/languages/*/font.bin
+!/localization/multilingual-mt/languages/*/ui.bin
+/localization/multilingual-mt/ui-files.json
 *.elf
 *.map
 /SDF_Macross.exe

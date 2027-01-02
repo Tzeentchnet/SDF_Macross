@@ -100,7 +100,7 @@ Invoke-Case "build inputs list every release file the build is made from" {
     $ast = [System.Management.Automation.Language.Parser]::ParseFile(
         (Join-Path $Root "tools\setup.ps1"), [ref]$null, [ref]$null
     )
-    foreach ($name in "Get-PortSourceFiles", "Write-BuildInputs") {
+    foreach ($name in "Get-PortSourceFiles", "Get-PictureFiles", "Write-BuildInputs") {
         $function = $ast.Find({
             param($node)
             $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
@@ -126,11 +126,19 @@ Invoke-Case "build inputs list every release file the build is made from" {
         "patches/ps-recomp/0002-second.patch",
         "port/src/main.odin",
         "port/src/record.odin",
-        "port/src/sub/nested.odin"
+        "port/src/sub/nested.odin",
+        "tools/loc_art.py",
+        "tools/cricmp.py",
+        "tools/mrg.py",
+        "localization/ui-layout.json",
+        "localization/multilingual-mt/languages/de/ui.bin",
+        "localization/multilingual-mt/languages/en/ui.bin"
     )
     try {
         New-Item -ItemType Directory -Force -Path $BuildRoot | Out-Null
-        foreach ($file in $listed + "port/src/rec/all.odin") {
+        foreach ($file in $listed + "port/src/rec/all.odin" +
+            "localization/multilingual-mt/languages/de/font.bin" +
+            "localization/multilingual-mt/languages/xx/font.bin") {
             $path = Join-Path $Root $file
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
             [System.IO.File]::WriteAllText($path, "$file`n")
@@ -148,6 +156,49 @@ Invoke-Case "build inputs list every release file the build is made from" {
     }
     finally {
         Remove-Item -LiteralPath $Root -Recurse -Force
+    }
+}
+
+Invoke-Case "setup translates the pictures by default and survives a failure" {
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $Root "tools\setup.ps1"), [ref]$null, [ref]$null
+    )
+    $steps = @($ast.EndBlock.Statements | Where-Object { $_.Extent.Text.Contains('"install-ui"') })
+    if ($steps.Count -ne 1) { throw "Expected one step that runs install-ui." }
+    $early = @($ast.EndBlock.Statements | Where-Object {
+        $_.Extent.Text.Contains('"Already built"') -and $_.Extent.StartOffset -lt $steps[0].Extent.StartOffset
+    })
+    if ($early.Count -ne 0) { throw "An install that is already built would skip the menu pictures." }
+
+    # A block made from text has no $PSScriptRoot.
+    $ToolsRoot = Join-Path $Root "tools"
+    $step = [scriptblock]::Create($steps[0].Extent.Text.Replace('$PSScriptRoot', '$ToolsRoot'))
+    $Python = "python.exe"
+    $ImagePath = $Image
+    function Write-LauncherProgress { }
+    function Invoke-Checked {
+        param([string]$FilePath, [string[]]$ArgumentList)
+        $script:Ran = $ArgumentList
+        throw "python.exe failed with exit code 1"
+    }
+    foreach ($case in @(
+        @{ Skip = $false; Recompile = $false; Runs = $true },
+        @{ Skip = $true; Recompile = $false; Runs = $false },
+        @{ Skip = $false; Recompile = $true; Runs = $false }
+    )) {
+        $SkipPictures = [switch]$case.Skip
+        $RecompileOnly = [switch]$case.Recompile
+        $script:Ran = $null
+        $warning = (. $step 3>&1 | Out-String) -replace '\s+', ' '
+        if (($null -ne $script:Ran) -ne $case.Runs) {
+            throw "With -SkipPictures:$($case.Skip) -RecompileOnly:$($case.Recompile) the step ran: $($null -ne $script:Ran)."
+        }
+        if ($case.Runs -and ($script:Ran[1] -cne "install-ui" -or $script:Ran[2] -cne $Image)) {
+            throw "The step does not pass the disc image on."
+        }
+        if ($case.Runs -ne $warning.Contains("stay as they are (python.exe failed with exit code 1)")) {
+            throw "Unexpected warning: $warning"
+        }
     }
 }
 

@@ -16,7 +16,10 @@ param(
     [string]$Data,
 
     # Rebuild even when the last build is from the same inputs.
-    [switch]$Force
+    [switch]$Force,
+
+    # Leave the menu pictures and title cards of the included languages as they are.
+    [switch]$SkipPictures
 )
 
 Set-StrictMode -Version Latest
@@ -176,6 +179,25 @@ $VerifyArguments = Get-SetupVerificationArguments `
     -AllowPatchedImage:$AllowPatchedImage
 Invoke-Checked $Python $VerifyArguments
 
+# Menu labels, prompts and stage titles that are pictures: redraw them for every included
+# language from the disc's own, which releases must not contain. The game
+# plays without them, so a failure here does not stop setup.
+if (-not $SkipPictures -and -not $RecompileOnly) {
+    Write-LauncherProgress 0.05 "Translating the menu pictures and title cards"
+    try {
+        Invoke-Checked $Python @(
+            (Join-Path $PSScriptRoot "loc_art.py"),
+            "install-ui",
+            $ImagePath,
+            (Join-Path $Root "localization\ui-layout.json"),
+            (Join-Path $Root "localization\multilingual-mt")
+        )
+    }
+    catch {
+        Write-Warning "The menu pictures and title cards could not be translated and stay as they are ($($_.Exception.Message))."
+    }
+}
+
 # The port's own sources: port\src without the generated port\src\rec.
 function Get-PortSourceFiles {
     $source = Join-Path $Root "port\src"
@@ -228,11 +250,26 @@ function Write-LocalTsv {
     [System.IO.File]::WriteAllText((Join-Path $Root "local.tsv"), $localText)
 }
 
-# .build\build.inputs: the SHA-256 of the release files the game was built
+# What the translated pictures are made from, besides the disc.
+function Get-PictureFiles {
+    "tools/loc_art.py"
+    "tools/cricmp.py"
+    "tools/mrg.py"
+    "localization/ui-layout.json"
+    $languages = Join-Path $Root "localization\multilingual-mt\languages"
+    if (Test-Path -LiteralPath $languages -PathType Container) {
+        Get-ChildItem -LiteralPath $languages -Directory | Sort-Object Name |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "ui.bin") -PathType Leaf } |
+            ForEach-Object { "localization/multilingual-mt/languages/$($_.Name)/ui.bin" }
+    }
+}
+
+# .build\build.inputs: the SHA-256 of the release files that setup worked
 # from. SDF_Macross.exe runs setup again when one no longer matches (a
-# release unzipped over another), and setup rebuilds when its fingerprint,
-# which covers these and more, changed. Every release file the fingerprint
-# covers must be listed here, or an update to it alone keeps the old game.
+# release unzipped over another). Setup then rebuilds the game only if its
+# fingerprint changed, and redraws the pictures only if theirs did.
+# Every release file either one covers must be listed here, or an update to
+# it alone keeps the old game or pictures.
 function Write-BuildInputs {
     $files = @(
         "recomp.lock.json",
@@ -249,6 +286,7 @@ function Write-BuildInputs {
     $source = Join-Path $Root "port\src"
     $files += Get-PortSourceFiles |
         ForEach-Object { "port/src" + $_.FullName.Substring($source.Length).Replace("\", "/") }
+    $files += Get-PictureFiles
     $lines = foreach ($file in $files) {
         $path = Join-Path $Root $file
         if (Test-Path -LiteralPath $path -PathType Leaf) {

@@ -16,15 +16,18 @@ commands. How the game reads the results is in [Localization](localization.md).
 | [Draft a language with a local model](#draft-a-language-by-machine) | `loc_mt.py strings`, `loc_mt.py titles` |
 | [Redraw the stage title cards](#stage-title-cards) | `loc_art.py extract`, `loc_art.py render` |
 | [Redraw menus and the memory-card screen](#menu-pictures) | `loc_art.py render-ui` |
+| [Change a picture of an included language](#pictures-of-the-included-languages) | `loc_art.py pack-ui`, `loc_art.py install-ui` |
 
 Run everything from the game's folder, in PowerShell. The scripts need Python
-3; `font` and `loc_art.py` also need Pillow (`python -m pip install Pillow`).
+3; `font` and all of `loc_art.py` but `install-ui` also need Pillow
+(`python -m pip install Pillow`).
 Each one lists all its options with `--help`.
 
 ## What must stay private
 
 The Japanese text, and every picture file that `loc_art.py` reads or writes,
-is the publisher's work. Keep it on your PC. Git ignores
+is the publisher's work. Only the `ui.bin` files of `pack-ui` are not: they
+hold nothing but the drawn words. Keep the rest on your PC. Git ignores
 `localization\_base\strings.csv`, `localization\en-fan\strings.csv`,
 `localization\multilingual-mt\languages\*\files\` and everything under
 `.local\`. Other places are **not** ignored, including the `files` folder of a
@@ -204,7 +207,8 @@ Brazilian on purpose.
 
 ## Before you redraw pictures
 
-`loc_art.py` needs three things besides Pillow.
+`loc_art.py` needs three things besides Pillow. `pack-ui` needs no CRICMP, and
+`install-ui` none of them.
 
 **Your language in its list.** For one that is not included, add its tag to
 `LOCALES` near the top of [tools/loc_art.py](../tools/loc_art.py).
@@ -231,6 +235,9 @@ patch rather than writing a broken file.
 all of them. Add `--variation it=SemiBold` for a file with several weights.
 
 ## Stage title cards
+
+Setup makes these for the included languages, as [described
+below](#pictures-of-the-included-languages). This section is for a mod of your own.
 
 The 21 title cards are `SBTTL_*.CMP` files. Take them from your disc image and
 unpack them:
@@ -278,7 +285,16 @@ it, `STAGE:P-01` and the like keep the original art. A title gets the same
 blue glow as the original, in the card's own 16 colors, and is made smaller
 until it stays 9 pixels clear of the edges.
 
+The cards are often larger than the disc's own and then need free space in
+`JPN.CVM`, which comes from a smaller `MENU_AUTH.CMP`. If the log says
+`needs N unallocated sectors`, [draw the menu pictures](#menu-pictures) too, or
+shorten some titles.
+
 ## Menu pictures
+
+Setup makes these for the included languages, as [described
+below](#pictures-of-the-included-languages). This section is for a mod of your
+own.
 
 `render-ui` redraws the main menu, the stage selection, the memory-card screen
 and the two yes/no prompts. Take the files it needs from your disc image:
@@ -326,8 +342,60 @@ The memory-card screen comes from three files: `CRSDAT.MRG` and `CRSDATAT.MRG`
 in `JPN.CVM`, and a copy of `CRSDAT.MRG` directly on the disc, which the first
 memory-card check at startup reads. The command writes all three.
 
-The rest of the menu pictures, among them the unit descriptions, the
-free-battle notes and the records, have no tool yet.
+`ui-layout.json` does not cover every picture yet. Unit descriptions, the
+free-battle note, the stage names in the records, and the button labels and two
+notes in the options are missing. [TODO.md](TODO.md#6-translation) lists where
+they are.
+
+## Pictures of the included languages
+
+Releases can't contain the finished pictures, because most of each one is the
+publisher's. They contain the words alone, already drawn, and setup paints
+those over the pictures of the player's own disc:
+
+| File in `localization\multilingual-mt\` | What it is |
+|---|---|
+| `ui.tsv` | The 56 texts of the menus and title cards, one column for each language |
+| `languages\<tag>\ui.bin` | The same texts drawn in their sizes, made by `pack-ui` |
+| `languages\<tag>\files\` | The finished pictures, made by `install-ui` on each PC |
+| `ui-files.json` | Which of those files setup made, and from what |
+
+To change a text, edit `ui.tsv` and draw that language again. This needs Pillow
+and [the fonts of the included packs](#font), but no disc:
+
+```powershell
+python .\tools\loc_art.py pack-ui .\localization\multilingual-mt\ui.tsv `
+  .\localization\ui-layout.json `
+  -o .\localization\multilingual-mt `
+  --locales fr `
+  --font all=.\.local\fonts\noto-ofl\NotoSans-VF.ttf --variation all=SemiBold
+```
+
+For Simplified Chinese, use `--font zh-Hans=` with the Noto Sans SC file and
+`--variation zh-Hans=Regular`. Write `\n` in a text to start a new line there.
+Draw all languages again after a change to `ui-layout.json`.
+
+The `titles` in that file say which text each title card shows. Most are also in
+the stage selection, so one row of `ui.tsv` serves both. Write a text that is
+too long for the menu in a row of its own, as `enemy_search_title` does.
+
+Setup then makes the pictures. To make them without the rest of setup:
+
+```powershell
+python .\tools\loc_art.py install-ui "F:\path\to\Macross.iso" `
+  .\localization\ui-layout.json .\localization\multilingual-mt
+```
+
+It takes about 20 seconds for the nine languages, and does nothing if the
+pictures are already made from the same files. It stops before writing anything
+if a file on the disc is not the original release's, or if a language's pictures
+need more room than the disc's own. After a change to the texts, start the game
+once in that language to see that everything fits.
+
+Files that setup did not make, such as your own from `render` or `render-ui`,
+stay as they are. Delete them to get the included ones. If one of them is larger
+than setup's, setup leaves out the title cards that need more room than on the
+disc, because the game does not start without enough room.
 
 ## Add a language to the release
 
@@ -343,9 +411,14 @@ ones:
    [recomplauncher.json](../recomplauncher.json), in the order of the table's
    columns;
 4. a font pack in `localization\multilingual-mt\languages\it\font.bin`, from a
-   font that may be shared, with its license text; and
-5. the tag in `LOCALES` of `loc_mt.py` or `loc_art.py`, if you used them.
+   font that may be shared, with its license text;
+5. a column in `localization\multilingual-mt\ui.tsv`, and the `ui.bin` that
+   [`pack-ui`](#pictures-of-the-included-languages) draws from it with the
+   same font; and
+6. the tag in `LOCALES` of `loc_art.py`, and of `loc_mt.py` if you used it.
 
-Do not add the title cards or menu pictures. Run the
+Do not add anything under `files`: the finished pictures contain the publisher's
+art. Run the
 [localization tests](testing.md) before you send it: they check that the font
-pack matches the table and that RecompLauncher offers every column.
+pack and the pictures match their tables and that RecompLauncher offers
+every column.

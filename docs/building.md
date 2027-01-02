@@ -14,11 +14,21 @@ Generated and downloaded files are kept under ignored paths:
 - `port\src\rec\` - generated native source
 - `port\macross-recomp.exe` - native executable
 - `local.tsv` - local disc and runtime paths
+- `localization\multilingual-mt\languages\<tag>\files\` - translated
+  [menu pictures and title cards](localization-tools.md#pictures-of-the-included-languages),
+  listed in `localization\multilingual-mt\ui-files.json`
 
 After the disc is verified, setup skips the build when the last one was made
 from the same inputs: the framework pin and patch series, the recompiler
 configuration, `setup.ps1`, the port's sources, the disc image and any VU1
 capture (recorded in `.build\build.stamp`). Pass `-Force` to rebuild anyway.
+
+The pictures are checked at each setup, also when the build is skipped, and made
+again if what they are made from changed. `-SkipPictures` leaves them as they
+are, and so does `-RecompileOnly`. Neither deletes them.
+
+`.build\build.inputs` lists the release files that the build and the pictures
+come from. `SDF_Macross.exe` runs setup again when one of them changed.
 
 To regenerate source without linking the final executable:
 

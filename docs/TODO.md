@@ -124,8 +124,24 @@ More translation work is on hold for now.
 - [ ] Have fluent speakers review all nine languages. The Chinese story and
   briefings need it most, then the orders during missions, objectives and menu
   notes in most languages.
-- [ ] Add tools for the remaining art with Japanese text: unit descriptions,
-  free-battle notes, records and logos.
+- [ ] Translate the menu pictures that are still Japanese in every language. All
+  are in `MENU_AUTH.CMP`, which setup already redraws, so most need only a region
+  in `ui-layout.json` and a text in `ui.tsv`
+  ([how](localization-tools.md#pictures-of-the-included-languages)). The numbers
+  are the region's `path`:
+  - [ ] Unit descriptions: for choosing a fighter in Free Battle `[2, 10]` to
+    `[2, 12]`, and for the card collection `[2, 33]`. The first set lacks one of
+    the 16 fighters, which is probably in `[2, 13]`.
+  - [ ] Free-battle note: the line under Coloring in Player Data, which says that
+    it applies only to Free Battle, `[2, 33]`.
+  - [ ] Records: the stage names, `[2, 31]`. Most are already in `ui.tsv`.
+  - [ ] Options: the button labels of the nine controller pictures, `[2, 25]` to
+    `[2, 29]`, and the notes under Control Type and in Sound Config, probably
+    `[2, 24]`.
+- [ ] Make `loc_art.py` read the small textures it refuses, for `[2, 13]` and
+  `[2, 24]` above. See the TIM2 decoder in section 7.
+- [ ] Decide what to do with logos that have Japanese text, such as the title's in
+  `TTL.CMP`.
 - [ ] Find out what subtitle attributes `2` and `3` do.
 
 ## 7. Blender importer and asset formats

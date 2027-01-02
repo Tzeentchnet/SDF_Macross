@@ -227,6 +227,68 @@ disc_hook_in_place_relocation_and_failures :: proc(t: ^testing.T) {
 	os.remove(other_replacement)
 	image = test_image()
 
+	// Files that move leave their own sectors to others: here one takes the
+	// place of both, and the container grows for the second alone.
+	if !testing.expect(t, os.write_entire_file(replacement, large[:2 * TEST_SECTOR]) == nil) {return}
+	if !testing.expect(t, os.write_entire_file(other_replacement, other_data[:2 * TEST_SECTOR]) == nil) {return}
+	if !testing.expect(t, os.write_entire_file(image_path, image) == nil) {return}
+	if !testing.expect(t, port.overlay_install(image_path, []string{mod})) {return}
+	d, opened = disc.open(image_path)
+	if !testing.expect(t, opened) {return}
+	testing.expect(t, disc.read(&d, 55, block[:]))
+	testing.expect(t, test_le32(block[:], 112 + 2) == 60 - 35 && test_le32(block[:], 112 + 10) == 2 * TEST_SECTOR)
+	testing.expect(t, test_le32(block[:], 68 + 2) == 92 - 35 && test_le32(block[:], 68 + 10) == 2 * TEST_SECTOR)
+	testing.expect(t, disc.read(&d, 60, block[:]) && block[0] == 0x6a)
+	testing.expect(t, disc.read(&d, 61, block[:]) && block[0] == 0x6a)
+	testing.expect(t, disc.read(&d, 93, block[:]) && block[0] == 0x5a)
+	testing.expect(t, disc.read(&d, 51, block[:]) && test_le32(block[:], 80) == 59)
+	disc.close(&d)
+	port.overlay_reset()
+
+	// The largest chooses first. By name, OTHER.BIN would take two of the three
+	// sectors that both leave, and TEST.BIN would not fit before ETC.CVM.
+	if !testing.expect(t, os.write_entire_file(replacement, large) == nil) {return}
+	inner_dir = image[55 * TEST_SECTOR:][:TEST_SECTOR]
+	test_both32(inner_dir, 68 + 10, 2 * TEST_SECTOR)
+	test_both32(inner_dir, 112 + 2, 62 - 35)
+	test_both32(image[20 * TEST_SECTOR:][:TEST_SECTOR], 152 + 2, 94)
+	if !testing.expect(t, os.write_entire_file(image_path, image) == nil) {return}
+	if !testing.expect(t, port.overlay_install(image_path, []string{mod})) {return}
+	d, opened = disc.open(image_path)
+	if !testing.expect(t, opened) {return}
+	testing.expect(t, disc.read(&d, 60, block[:]) && block[0] == 0x5a)
+	testing.expect(t, disc.read(&d, 62, block[:]) && block[0] == 0x5a)
+	testing.expect(t, disc.read(&d, 92, block[:]) && block[0] == 0x6a)
+	disc.close(&d)
+	port.overlay_reset()
+	image = test_image()
+
+	// The sector with other data after a file's end is not left to others.
+	image[60 * TEST_SECTOR + 1500] = 0x5b
+	if !testing.expect(t, os.write_entire_file(replacement, small) == nil) {return}
+	if !testing.expect(t, os.write_entire_file(other_replacement, other_data[:2 * TEST_SECTOR]) == nil) {return}
+	if !testing.expect(t, os.write_entire_file(image_path, image) == nil) {return}
+	if !testing.expect(t, port.overlay_install(image_path, []string{mod})) {return}
+	d, opened = disc.open(image_path)
+	if !testing.expect(t, opened) {return}
+	testing.expect(t, disc.read(&d, 55, block[:]))
+	testing.expect(t, test_le32(block[:], 68 + 2) == 61 - 35 && test_le32(block[:], 112 + 2) == 92 - 35)
+	testing.expect(t, disc.read(&d, 60, block[:]) && block[0] == 0x11 && block[1500] == 0x5b)
+	testing.expect(t, disc.read(&d, 61, block[:]) && block[0] == 0xa5)
+	disc.close(&d)
+	port.overlay_reset()
+	os.remove(other_replacement)
+	image = test_image()
+
+	// A failure closes the replacements that were still waiting for a place.
+	if !testing.expect(t, os.write_entire_file(replacement, large) == nil) {return}
+	image[92 * TEST_SECTOR] = 0x55
+	if !testing.expect(t, os.write_entire_file(image_path, image) == nil) {return}
+	testing.expect(t, !port.overlay_install(image_path, []string{mod}))
+	testing.expect(t, os.remove(replacement) == nil)
+	if !testing.expect(t, os.write_entire_file(replacement, small) == nil) {return}
+	image = test_image()
+
 	missing :: files + "\\MISSING.BIN"
 	if !testing.expect(t, os.write_entire_file(missing, small) == nil) {return}
 	testing.expect(t, !port.overlay_install(image_path, []string{mod}))

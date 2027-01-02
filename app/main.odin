@@ -198,8 +198,8 @@ write_built_capture_size :: proc(data: string, size: i64) {
 
 // Whether the game was built by another release: setup writes
 // .build/build.inputs, a "<path>\t<SHA-256>" line for each file of the
-// release it builds from (its build fingerprint covers these and more);
-// true when that file is missing or a file's hash no longer matches.
+// release that it builds the game or redraws pictures from; true
+// when that file is missing or a file's hash no longer matches.
 build_outdated :: proc(root: string) -> bool {
 	text, err := os.read_entire_file(join(root, ".build", "build.inputs"), context.temp_allocator)
 	if err != nil {return true}

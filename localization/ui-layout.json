@@ -4,52 +4,53 @@
     {
       "source": "CRSDAT.MRG",
       "output": "CRSDAT.MRG",
+      "disc_sha256": "7d981530f3ddf2c5cc1882d2bfb2aaba9ada645819b44c8e39bd87fea7875354",
       "compression": "none",
       "regions": [
-        {"path": [0, 0, 3], "id": "memory_card", "box": [69, 41, 143, 27], "background": 66, "foreground": 253, "max_size": 20, "min_size": 7},
-        {"path": [0, 0, 3], "id": "card_slot", "box": [212, 41, 90, 27], "background": 66, "foreground": 253, "max_size": 20, "min_size": 7},
-        {"path": [0, 0, 3], "id": "card_slot", "box": [0, 118, 70, 23], "background": 110, "foreground": 187, "max_size": 17, "min_size": 7},
-        {"path": [0, 0, 3], "id": "free_space", "box": [110, 115, 74, 25], "background": 231, "foreground": 246, "max_size": 17, "min_size": 7},
-        {"path": [0, 0, 3], "id": "card_slot", "box": [332, 94, 77, 24], "background": 78, "foreground": 253, "max_size": 17, "min_size": 7},
-        {"path": [0, 0, 3], "id": "memory_card", "box": [0, 143, 102, 24], "background": 78, "foreground": 253, "max_size": 17, "min_size": 7},
-        {"path": [0, 0, 3], "box": [102, 143, 18, 24], "clear": 78},
-        {"path": [0, 0, 3], "id": "memory_card", "box": [120, 143, 85, 24], "background": 110, "foreground": 187, "max_size": 17, "min_size": 7}
+        {"path": [0, 0, 3], "id": "memory_card", "box": [69, 42, 158, 28], "background": 66, "foreground": 253, "max_size": 20, "min_size": 7},
+        {"path": [0, 0, 3], "id": "card_slot", "box": [228, 42, 66, 28], "background": 66, "foreground": 253, "max_size": 20, "min_size": 7},
+        {"path": [0, 0, 3], "id": "card_slot", "box": [3, 119, 72, 21], "background": 110, "foreground": 187, "max_size": 17, "min_size": 7},
+        {"path": [0, 0, 3], "id": "free_space", "box": [113, 117, 71, 21], "background": 231, "foreground": 246, "max_size": 17, "min_size": 7},
+        {"path": [0, 0, 3], "id": "card_slot", "box": [334, 93, 72, 21], "background": 78, "foreground": 253, "max_size": 17, "min_size": 7},
+        {"path": [0, 0, 3], "id": "memory_card", "box": [0, 143, 112, 18], "background": 78, "foreground": 253, "max_size": 17, "min_size": 7},
+        {"path": [0, 0, 3], "id": "memory_card", "box": [113, 143, 112, 18], "background": 110, "foreground": 187, "max_size": 17, "min_size": 7}
       ]
     },
     {
       "source": "CRSDAT.MRG",
       "output": "CRSDAT.MRG",
+      "disc_sha256": "7d981530f3ddf2c5cc1882d2bfb2aaba9ada645819b44c8e39bd87fea7875354",
       "container": "",
       "compression": "none",
       "regions": [
-        {"path": [0, 0, 3], "id": "memory_card", "box": [69, 41, 143, 27], "background": 66, "foreground": 253, "max_size": 20, "min_size": 7},
-        {"path": [0, 0, 3], "id": "card_slot", "box": [212, 41, 90, 27], "background": 66, "foreground": 253, "max_size": 20, "min_size": 7},
-        {"path": [0, 0, 3], "id": "card_slot", "box": [0, 118, 70, 23], "background": 110, "foreground": 187, "max_size": 17, "min_size": 7},
-        {"path": [0, 0, 3], "id": "free_space", "box": [110, 115, 74, 25], "background": 231, "foreground": 246, "max_size": 17, "min_size": 7},
-        {"path": [0, 0, 3], "id": "card_slot", "box": [332, 94, 77, 24], "background": 78, "foreground": 253, "max_size": 17, "min_size": 7},
-        {"path": [0, 0, 3], "id": "memory_card", "box": [0, 143, 102, 24], "background": 78, "foreground": 253, "max_size": 17, "min_size": 7},
-        {"path": [0, 0, 3], "box": [102, 143, 18, 24], "clear": 78},
-        {"path": [0, 0, 3], "id": "memory_card", "box": [120, 143, 85, 24], "background": 110, "foreground": 187, "max_size": 17, "min_size": 7}
+        {"path": [0, 0, 3], "id": "memory_card", "box": [69, 42, 158, 28], "background": 66, "foreground": 253, "max_size": 20, "min_size": 7},
+        {"path": [0, 0, 3], "id": "card_slot", "box": [228, 42, 66, 28], "background": 66, "foreground": 253, "max_size": 20, "min_size": 7},
+        {"path": [0, 0, 3], "id": "card_slot", "box": [3, 119, 72, 21], "background": 110, "foreground": 187, "max_size": 17, "min_size": 7},
+        {"path": [0, 0, 3], "id": "free_space", "box": [113, 117, 71, 21], "background": 231, "foreground": 246, "max_size": 17, "min_size": 7},
+        {"path": [0, 0, 3], "id": "card_slot", "box": [334, 93, 72, 21], "background": 78, "foreground": 253, "max_size": 17, "min_size": 7},
+        {"path": [0, 0, 3], "id": "memory_card", "box": [0, 143, 112, 18], "background": 78, "foreground": 253, "max_size": 17, "min_size": 7},
+        {"path": [0, 0, 3], "id": "memory_card", "box": [113, 143, 112, 18], "background": 110, "foreground": 187, "max_size": 17, "min_size": 7}
       ]
     },
     {
       "source": "CRSDATAT.MRG",
       "output": "CRSDATAT.MRG",
+      "disc_sha256": "13110de1ff4f4034b9054a4f5d01a42d2bb079f1d26c3b965b94c7243da10a73",
       "compression": "none",
       "regions": [
-        {"path": [0, 0, 3], "id": "memory_card", "box": [69, 41, 143, 27], "background": 66, "foreground": 253, "max_size": 20, "min_size": 7},
-        {"path": [0, 0, 3], "id": "card_slot", "box": [212, 41, 90, 27], "background": 66, "foreground": 253, "max_size": 20, "min_size": 7},
-        {"path": [0, 0, 3], "id": "card_slot", "box": [0, 118, 70, 23], "background": 110, "foreground": 187, "max_size": 17, "min_size": 7},
-        {"path": [0, 0, 3], "id": "free_space", "box": [110, 115, 74, 25], "background": 231, "foreground": 246, "max_size": 17, "min_size": 7},
-        {"path": [0, 0, 3], "id": "card_slot", "box": [332, 94, 77, 24], "background": 78, "foreground": 253, "max_size": 17, "min_size": 7},
-        {"path": [0, 0, 3], "id": "memory_card", "box": [0, 143, 102, 24], "background": 78, "foreground": 253, "max_size": 17, "min_size": 7},
-        {"path": [0, 0, 3], "box": [102, 143, 18, 24], "clear": 78},
-        {"path": [0, 0, 3], "id": "memory_card", "box": [120, 143, 85, 24], "background": 110, "foreground": 187, "max_size": 17, "min_size": 7}
+        {"path": [0, 0, 3], "id": "memory_card", "box": [69, 42, 158, 28], "background": 66, "foreground": 253, "max_size": 20, "min_size": 7},
+        {"path": [0, 0, 3], "id": "card_slot", "box": [228, 42, 66, 28], "background": 66, "foreground": 253, "max_size": 20, "min_size": 7},
+        {"path": [0, 0, 3], "id": "card_slot", "box": [3, 119, 72, 21], "background": 110, "foreground": 187, "max_size": 17, "min_size": 7},
+        {"path": [0, 0, 3], "id": "free_space", "box": [113, 117, 71, 21], "background": 231, "foreground": 246, "max_size": 17, "min_size": 7},
+        {"path": [0, 0, 3], "id": "card_slot", "box": [334, 93, 72, 21], "background": 78, "foreground": 253, "max_size": 17, "min_size": 7},
+        {"path": [0, 0, 3], "id": "memory_card", "box": [0, 143, 112, 18], "background": 78, "foreground": 253, "max_size": 17, "min_size": 7},
+        {"path": [0, 0, 3], "id": "memory_card", "box": [113, 143, 112, 18], "background": 110, "foreground": 187, "max_size": 17, "min_size": 7}
       ]
     },
     {
       "source": "MENU_AUTH.CMP.bin",
       "output": "MENU_AUTH.CMP",
+      "disc_sha256": "c53fe4f946dded7c39561f16c056f9117a80db4d45700f7623cf01c5532874cc",
       "compression": "cricmp",
       "regions": [
         {"path": [2, 15], "id": "love_flows", "box": [0, 0, 256, 40], "background": 1, "foreground": 15, "max_size": 25, "min_size": 8, "padding": 4},
@@ -112,6 +113,7 @@
     {
       "source": "RSLT.MRG",
       "output": "RSLT.MRG",
+      "disc_sha256": "99eb8bef6b350ad58924bc80ae259994cc3efc00fd3ce16d795d61a6d1a12994",
       "compression": "none",
       "regions": [
         {"path": [1], "id": "prompt_save", "box": [8, 113, 241, 21], "background": 217, "foreground": 232, "max_size": 18, "min_size": 8},
@@ -120,5 +122,28 @@
         {"path": [1], "id": "prompt_no", "box": [130, 213, 65, 17], "background": 217, "foreground": 232, "max_size": 15, "min_size": 8}
       ]
     }
+  ],
+  "titles": [
+    {"output": "SBTTL_MV01.CMP", "id": "invasion", "disc_sha256": "678dfc93dabb95d228b417559a7bb3d64b0a4393c71a164b6a116f3bf79b74e8"},
+    {"output": "SBTTL_MV02.CMP", "id": "transformation", "disc_sha256": "9b8ef65ba73250bd57398b411c2a06bf04c20102c0fe70b7b12f5fb4c6fb9ae6"},
+    {"output": "SBTTL_MV03.CMP", "id": "giant", "disc_sha256": "b5a3d95ac4771f5554a4074cc9f13b667e0c9186a422db5f46a8715f80ed60f4"},
+    {"output": "SBTTL_MV04.CMP", "id": "enemy_search_title", "disc_sha256": "0f8680247330faccfbbc3b3ed5eab7c5847d997cb8592707036003af1015bce0"},
+    {"output": "SBTTL_MV05.CMP", "id": "enemy_ship", "disc_sha256": "2066bcd39016f8b35766189b063188678dc3aaab7444ff130f87e16b236220ef"},
+    {"output": "SBTTL_MV06.CMP", "id": "war_god", "disc_sha256": "d36828790ed95a9af86c88e62b9b471495f4edfdd3a0f50e8596e9c4a6ee1f2b"},
+    {"output": "SBTTL_MV07.CMP", "id": "ruins", "disc_sha256": "c3fbf887c6f224e384bd8306d6b483ea878087f1c011372731f001dc61c76f77"},
+    {"output": "SBTTL_MV08.CMP", "id": "remember_love", "disc_sha256": "2c19e287732906bd89f9ec329867541b3afadc8643ef6b22eb77b6801b03a751"},
+    {"output": "SBTTL_TU00.CMP", "id": "training_day", "disc_sha256": "78359ef577cc0215666e2d789f5c2f645000f5b34142317ea67465efd5ef9915"},
+    {"output": "SBTTL_TV01.CMP", "id": "booby_trap", "disc_sha256": "61397a39a4dd0b5fa1531212560aa40bf54051e2e40f7549d764b389a47ec2f3"},
+    {"output": "SBTTL_TV02.CMP", "id": "space_fold", "disc_sha256": "78f09c93007310a6d1dcabb629345b93ab15411f1904e762a5168d7b9e335203"},
+    {"output": "SBTTL_TV03.CMP", "id": "transformation", "disc_sha256": "0c241978491e5cc20bed4925dff31b50e41201acfe2fb7cfaef28a770363f2e4"},
+    {"output": "SBTTL_TV04.CMP", "id": "daedalus_attack", "disc_sha256": "b97d8abf2356dbebd2e7f4489e9d8b7d64ff972926bc57f3507c91f596ac9df4"},
+    {"output": "SBTTL_TV05.CMP", "id": "bye_mars", "disc_sha256": "7b6f42de6d53221d939ec8f310f855b0002770f31d1472dad83822cb1caba235"},
+    {"output": "SBTTL_TV06.CMP", "id": "miss_macross", "disc_sha256": "dc144a4fbd63773e6d59e1d4aa6bb122020181f05c89a47d96953439eea0dfb5"},
+    {"output": "SBTTL_TV07.CMP", "id": "blind_game", "disc_sha256": "c6fbe2ee0eb9d7e7e4eddff616bf211fa50c7eed2958663d9d203949ac4168db"},
+    {"output": "SBTTL_TV08.CMP", "id": "great_escape", "disc_sha256": "73eda8d20e2b214364de7bda91df4f3566498cd11dedcedb7435c1d1d55014b2"},
+    {"output": "SBTTL_TV09.CMP", "id": "pine_salad", "disc_sha256": "fc1460743760bbb54a39be4407fe85f1c0824587d4e44d070b9d76d7a999264b"},
+    {"output": "SBTTL_TV10.CMP", "id": "burst_point", "disc_sha256": "bf241ad386d9c16275711eccf373f25dc32eef98d65834bf47ecb327bfb65971"},
+    {"output": "SBTTL_TV11.CMP", "id": "drop_out", "disc_sha256": "c1c14f2eb8fbae0b34a4e5765af24f67ac312e73db228730266b0321e8f6edd5"},
+    {"output": "SBTTL_TV12.CMP", "id": "love_flows", "disc_sha256": "922f7d3aa3bae547a82cddf0af1ca1072f1ebdda7cae3ef9be9c547bcdb59b65"}
   ]
 }

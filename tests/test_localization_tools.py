@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import contextlib
 import csv
+import hashlib
 import importlib.util
 import io
 import json
 import os
+import random
 import re
 import shutil
 import struct
@@ -20,9 +22,13 @@ from argparse import Namespace
 from pathlib import Path
 from unittest import mock
 
+from tests._fixtures import make_iso
+from tests.test_cricmp import literal_cricmp
+
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "tools"))
 spec = importlib.util.spec_from_file_location("loc_csv", ROOT / "tools" / "loc_csv.py")
 loc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(loc)
@@ -344,6 +350,26 @@ class RuntimeFontTests(unittest.TestCase):
                 self.assertEqual(custom, dict(zip(characters, loc.assign_font_codes(characters))),
                                  "rebuild the pack with tools/loc_csv.py font")
 
+    def test_shipped_drawings_match_the_release_table(self):
+        mod = ROOT / "localization" / "multilingual-mt"
+        columns, _ = loc.read_table(mod / "strings.csv")
+        assets = loc_art.read_ui_manifest(ROOT / "localization" / "ui-layout.json", titles=True)
+        self.assertEqual(sum(asset["output"].startswith("SBTTL_") for asset in assets), 21)
+        self.assertEqual(len({(asset.get("container"), asset["output"]) for asset in assets}), len(assets))
+        self.assertTrue(all(len(asset.get("disc_sha256", "")) == 64 for asset in assets))
+        ui_columns, texts = loc_art.read_ui_table(mod / "ui.tsv")
+        # The Japanese is the publisher's, and must not ship.
+        self.assertEqual(ui_columns, ["id", *loc.languages(columns)])
+        for lang in loc.languages(columns):
+            with self.subTest(lang=lang):
+                drawn = loc_art.read_ui_pack(mod / "languages" / lang / "ui.bin")
+                self.assertEqual([drawing for drawing, _, _ in drawn], loc_art.ui_drawings(assets),
+                                 "redraw the pack with tools/loc_art.py pack-ui")
+                self.assertEqual([text for _, text, _ in drawn],
+                                 [texts[drawing["id"]][lang] for drawing, _, _ in drawn],
+                                 "redraw the pack with tools/loc_art.py pack-ui")
+                self.assertTrue(all(any(mask) for _, _, mask in drawn))
+
     def test_recomplauncher_offers_every_language(self):
         manifest = json.loads((ROOT / "recomplauncher.json").read_text(encoding="utf-8"))
         text = next(item for item in manifest["settings"] if item["id"] == "text")
@@ -617,16 +643,17 @@ class StageTitleTests(unittest.TestCase):
         palette = [(0, 0, 0, 0)] + [(0, 127, 252, 16 * step) for step in range(1, 8)]
         palette += [(32 * step, 127 + 16 * step, 252, 112 + 18 * step) for step in range(1, 8)]
         palette += [(255, 255, 255, 255)]
-        self.assertEqual(loc_art.title_glow_index(palette, 0, 0), 0)
-        self.assertIn(loc_art.title_glow_index(palette, 0, 80), range(1, 8))
-        self.assertEqual(loc_art.title_glow_index(palette, 255, 255), 15)
+        lut = loc_art.title_glow_lut(tuple(palette))
+        self.assertEqual(lut[0x00], 0)  # neither letter nor glow
+        self.assertIn(lut[0x0C], range(1, 8))  # glow alone
+        self.assertEqual([lut[value] for value in (0xF0, 0xFF)], [15, 15])  # letter
         with tempfile.TemporaryDirectory() as temporary_name:
             font_path = Path(temporary_name) / "font.ttf"
             font_path.write_bytes(ImageFont.load_default(20).font_bytes)
             for size in range(24, 53):
                 font, _, bounds = loc_art.fit_title_font("Ping Pong", font_path, 0, size, 14, 0)
-                indices = loc_art.render_title_indices(
-                    source, palette, "Ping Pong", font_path, maximum=size)
+                mask = loc_art.draw_title_mask("Ping Pong", font_path, maximum=size)
+                indices = loc_art.render_title_indices(source, palette, mask)
                 self.assertEqual(len(indices), len(source))
                 # The game draws the title from rows 0-60 and the stage label from the rows below.
                 self.assertEqual(indices[60 * 512:], source[60 * 512:])
@@ -838,6 +865,177 @@ class StageTitleTests(unittest.TestCase):
             loc_art.assignment(["xx=font.ttf"], "--font")
         with self.assertRaises(SystemExit):
             loc_art.assignment(["fr=a.ttf", "fr=b.ttf"], "--font")
+
+
+class InstallUiTests(unittest.TestCase):
+    """install-ui on a small disc: an archive beside JPN.CVM, one packed inside it, and a title card."""
+
+    BOX = [3, 2, 20, 10]
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.mod = self.root / "mod"
+        self.image = self.root / "disc.iso"
+        self.manifest = self.root / "layout.json"
+        self.archive = mrg_archive([bytes(16), indexed_tim2_8()])
+        packed = literal_cricmp(self.archive)
+        self.card = title_tim2()
+        self.packed_card = loc_art.cricmp.repack(literal_cricmp(self.card), self.card)
+        self.image.write_bytes(make_iso({
+            "ROOT.MRG;1": self.archive,
+            "JPN.CVM;1": bytes(0x1800) + make_iso({
+                "MENU.CMP;1": packed, "SBTTL_TV01.CMP;1": self.packed_card,
+            }),
+        }))
+        self.region = {"path": [1], "id": "menu", "box": self.BOX, "background": 1, "foreground": 200}
+        self.write_manifest(hashlib.sha256(packed).hexdigest())
+        self.mask = bytes(255 if x % 3 == 0 else 0 for x in range(200))
+        # Too varied for the card to keep its size.
+        self.title = random.Random(1).randbytes(3000) + bytes(512 * 60 - 3000)
+        self.write_pack("fr", self.mask)
+        self.write_pack("de", self.mask)
+        self.files = [
+            self.mod / "languages" / lang / "files" / name
+            for lang in ("de", "fr") for name in ("ROOT.MRG", "JPN.CVM/MENU.CMP", "JPN.CVM/SBTTL_TV01.CMP")
+        ]
+
+    def write_manifest(self, menu_hash):
+        assets = [
+            {"source": "ROOT.MRG", "output": "ROOT.MRG", "container": "", "regions": [self.region],
+             "disc_sha256": hashlib.sha256(self.archive).hexdigest()},
+            {"source": "MENU.CMP.bin", "output": "MENU.CMP", "compression": "cricmp",
+             "regions": [self.region, {"path": [1], "box": [40, 2, 5, 5], "clear": 9}],
+             "disc_sha256": menu_hash},
+        ]
+        titles = [{"output": "SBTTL_TV01.CMP", "id": "trap",
+                   "disc_sha256": hashlib.sha256(self.packed_card).hexdigest()}]
+        self.manifest.write_text(
+            json.dumps({"version": 1, "assets": assets, "titles": titles}), encoding="utf-8")
+
+    def write_pack(self, lang, mask):
+        path = self.mod / "languages" / lang / "ui.bin"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(loc_art.build_ui_pack([
+            (loc_art.ui_drawing(self.region), "Menü", mask),
+            ({"id": "trap", "size": [512, 60], "title": True}, "Piège", self.title),
+        ]))
+
+    def install(self):
+        output = io.StringIO()
+        # Players have neither Pillow nor the CRICMP program.
+        with mock.patch.dict(sys.modules, {"PIL": None}), contextlib.redirect_stdout(output), \
+                mock.patch.object(loc_art.subprocess, "run", side_effect=AssertionError("ran a program")):
+            self.assertEqual(
+                loc_art.main(["install-ui", str(self.image), str(self.manifest), str(self.mod)]), 0)
+        return output.getvalue()
+
+    def pixels(self, archive):
+        leaf = mrg.member_at(archive, (1,))
+        layout = loc_art.parse_indexed_tim2(leaf)
+        start = layout["image_offset"]
+        return loc_art.decode_indexed_payload(
+            leaf[start:start + layout["image_size"]], 128, 64, loc_art.PSMT8)
+
+    def test_paints_every_language_without_pillow(self):
+        self.assertIn("2 languages: 6 files written", self.install())
+        before = self.pixels(self.archive)
+        x, y, width, height = self.BOX
+        for path in self.files:
+            if path.name.startswith("SBTTL_"):
+                continue
+            with self.subTest(path=path.relative_to(self.mod)):
+                archive = path.read_bytes()
+                if path.suffix == ".CMP":
+                    self.assertLess(len(archive), len(literal_cricmp(self.archive)))
+                    archive = loc_art.cricmp.unpack(archive)
+                self.assertEqual(len(archive), len(self.archive))
+                expected = bytearray(before)
+                for index, covered in enumerate(self.mask):
+                    expected[(y + index // width) * 128 + x + index % width] = 200 if covered else 1
+                if path.suffix == ".CMP":
+                    for row in range(2, 7):
+                        expected[row * 128 + 40:row * 128 + 45] = bytes([9]) * 5
+                self.assertEqual(self.pixels(archive), bytes(expected))
+
+    def test_title_cards_keep_their_stage_label_and_may_grow(self):
+        self.install()
+        layout = loc_art.parse_title_tim2(self.card)
+        start, end = layout["image_offset"], layout["palette_offset"]
+        lut = loc_art.title_glow_lut(tuple(loc_art.title_palette(self.card, layout)))
+        before = loc_art.decode_indices(self.card[start:end])
+        for path in (self.files[2], self.files[5]):
+            with self.subTest(path=path.relative_to(self.mod)):
+                packed = path.read_bytes()
+                self.assertGreater(len(packed), len(self.packed_card))
+                card = loc_art.cricmp.unpack(packed)
+                self.assertEqual(card[:start] + card[end:], self.card[:start] + self.card[end:])
+                self.assertEqual(loc_art.decode_indices(card[start:end]),
+                                 self.title.translate(lut) + before[512 * 60:])
+
+    def test_runs_once_and_replaces_only_its_own_files(self):
+        self.install()
+        self.assertIn("already made", self.install())
+        self.files[0].unlink()
+        self.assertIn("1 files written", self.install())
+
+        # A new release with another drawing, and a file the player made.
+        first = self.files[1].read_bytes()
+        self.files[0].write_bytes(b"the player's own")
+        self.write_pack("de", self.mask[::-1])
+        output = self.install()
+        self.assertIn("1 files written", output)
+        self.assertIn("Kept 1 files that setup did not make", output)
+        self.assertEqual(self.files[0].read_bytes(), b"the player's own")
+        self.assertNotEqual(self.files[1].read_bytes(), first)
+        self.assertIn("already made", self.install())
+
+    def test_keeps_files_that_were_there_before_the_first_run(self):
+        self.files[0].parent.mkdir(parents=True)
+        self.files[0].write_bytes(b"the player's own")
+        self.assertIn("5 files written", self.install())
+        self.assertEqual(self.files[0].read_bytes(), b"the player's own")
+
+    def test_larger_file_of_the_player_leaves_out_title_cards_that_grow(self):
+        self.title = random.Random(1).randbytes(6000) + bytes(512 * 60 - 6000)
+        for lang in ("fr", "de"):
+            self.write_pack(lang, self.mask)
+        self.files[0].parent.mkdir(parents=True)
+        self.files[0].write_bytes(bytes(1 << 16))
+        output = self.install()
+        self.assertIn("4 files written", output)
+        self.assertIn("Left out 1 title cards", output)
+        self.assertFalse(self.files[2].exists())
+        self.assertTrue(self.files[5].exists())
+
+        self.files[0].unlink()
+        output = self.install()
+        self.assertIn("2 files written", output)
+        self.assertNotIn("Left out", output)
+
+    def test_refusals_write_nothing(self):
+        def refused(message):
+            with self.assertRaisesRegex(SystemExit, message):
+                self.install()
+            self.assertFalse(any(path.exists() for path in self.files))
+
+        with mock.patch.object(loc_art.cricmp, "repack", return_value=bytes(1 << 20)):
+            refused("MENU.CMP .* is larger than the disc's own file")
+        title, self.title = self.title, random.Random(2).randbytes(512 * 60)
+        self.write_pack("de", self.mask)
+        refused("need more room than the disc's own")
+        self.title = title
+        self.write_pack("de", self.mask)
+
+        self.write_manifest("0" * 64)
+        refused("MENU.CMP is not the original release's")
+        self.write_manifest(hashlib.sha256(literal_cricmp(self.archive)).hexdigest())
+        self.region["max_size"] = 12
+        self.write_pack("fr", self.mask)
+        refused("another UI layout")
+        (self.mod / "languages" / "fr" / "ui.bin").write_bytes(b"MCUIPK1\0junk")
+        refused("ui.bin")
 
 
 class CsvToolTests(unittest.TestCase):

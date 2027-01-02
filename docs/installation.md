@@ -22,8 +22,8 @@ source.
 1. Download `SDF_Macross-v<version>-Windows-x64.zip` from
    [Releases](https://github.com/Tzeentchnet/SDF_Macross/releases) and unzip
    it.
-2. Drop your disc image on `SDF_Macross.exe`. The first start recompiles and
-   builds the game, which takes a few minutes.
+2. Drop your disc image on `SDF_Macross.exe`. The first start translates the
+   menu pictures and title cards and builds the game, which takes a few minutes.
 3. Double-click `SDF_Macross.exe` from then on.
 
 To update, unzip the new release over the old one. The next start builds the
@@ -52,6 +52,12 @@ archive SHA-256. It uses the framework commit in
 [framework patch series](../patches/ps-recomp/series), builds the recompiler,
 generates native source, and builds the port. Existing tool installations are
 reused.
+
+Setup also makes the translated
+[menu pictures and title cards](localization-tools.md#pictures-of-the-included-languages)
+of the nine included languages from your disc image, about 50 MB in
+`localization\multilingual-mt\languages`. If that fails, it says so and goes
+on, and those pictures stay Japanese. Add `-SkipPictures` to leave them out.
 
 Then start the game:
 
