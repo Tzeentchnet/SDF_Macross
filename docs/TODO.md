@@ -123,6 +123,18 @@ More translation work is on hold for now.
 
 - [ ] Have fluent speakers review all nine languages. In most of them, the orders
   during missions, objectives and menu notes need it most.
+- [ ] Ask a native Chinese speaker about these points, and leave the Chinese text as
+  it is until then:
+  - [ ] The Unified Forces are 联合军 in `t02.0000` and `t02.0039`, but 统合军 in
+    every other line.
+  - [ ] The Grand Cannon is 格兰德加农 in `t04.0130`, but 巨炮 in `t01.0767`,
+    `t01.0775`, `t01.0797` and `t01.0848`.
+  - [ ] The orders (`t03`) have two words for the engine, 发动机 (`t03.0084`,
+    `t03.0085`) and 引擎 (`t03.0086`, `t03.0122`), and two for the aircraft,
+    机体 (`t03.0092` to `t03.0095`) and 飞机 (`t03.0087`, `t03.0090`, `t03.0091`,
+    `t03.0307`).
+  - [ ] Up to about 120 radio lines (`t01`) break a row in the middle of a word,
+    such as 升/空 in `t01.0054` and 部/队 in `t01.0901`.
 - [ ] Translate the menu pictures that are still Japanese in every language. All
   are in `MENU_AUTH.CMP`, which setup already redraws, so most need only a region
   in `ui-layout.json` and a text in `ui.tsv`
