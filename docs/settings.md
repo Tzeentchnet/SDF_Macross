@@ -71,6 +71,11 @@ The language of the story, menus and subtitles: the disc's Japanese, one of
 [your own](translating.md). No native speaker has reviewed the included ones
 yet, so expect mistakes.
 
+It also sets the language of the menu pictures and stage title cards, which
+setup makes for all nine translations. There is no separate option for them. A
+few pictures, such as unit descriptions and the button labels in the game's
+options, are [still Japanese](localization.md#included-mods) in every language.
+
 ![The same tutorial briefing line in all nine languages](images/localization-briefing.png)
 
 ### English system messages

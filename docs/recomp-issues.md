@@ -197,8 +197,10 @@ Open problems:
   and radio lines were corrected with AI help after machine translation.
 - The game breaks text at a fixed number of characters, even inside a word, and
   drops rows that do not fit. The shipped lines are broken by hand to avoid it.
-- Some art still shows Japanese: unit descriptions, free-battle notes, records
-  and logos.
+- Some pictures are still Japanese in every language: unit descriptions, the
+  free-battle note, the stage names in the records, the button labels and two
+  notes in the options, and logos. [TODO.md](TODO.md#6-translation) says where
+  they are.
 - The subtitle option changes attribute `0` to `1` on supported voiced lines.
   What `2` and `3` mean is not known.
 - The external image patch has limits of its own. `JPN.CVM` has no free sectors,

@@ -52,8 +52,9 @@ the memory-card screen and the yes/no prompts are pictures. Setup
 [redraws them](localization-tools.md#pictures-of-the-included-languages)
 for all nine languages from your own disc image.
 
-Unit descriptions, free-battle notes and records are pictures too, and still
-Japanese in every language.
+Some pictures are [not translated yet](TODO.md#6-translation) and still Japanese
+in every language: unit descriptions, the free-battle note under Coloring, the
+stage names in the records, and the button labels and two notes in the options.
 
 ## Settings and migration
 

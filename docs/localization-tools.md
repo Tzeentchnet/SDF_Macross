@@ -342,8 +342,10 @@ The memory-card screen comes from three files: `CRSDAT.MRG` and `CRSDATAT.MRG`
 in `JPN.CVM`, and a copy of `CRSDAT.MRG` directly on the disc, which the first
 memory-card check at startup reads. The command writes all three.
 
-The rest of the menu pictures, among them the unit descriptions, the
-free-battle notes and the records, have no tool yet.
+`ui-layout.json` does not cover every picture yet. Unit descriptions, the
+free-battle note, the stage names in the records, and the button labels and two
+notes in the options are missing. [TODO.md](TODO.md#6-translation) lists where
+they are.
 
 ## Pictures of the included languages
 
