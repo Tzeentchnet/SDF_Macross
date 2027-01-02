@@ -139,7 +139,7 @@ Japanese character takes the room of two letters.
 | `t02` | Scenes between missions | 2 rows of 47 |
 | `t03` | Orders and hints during a mission | The included languages stay within 4 rows of 29 |
 | `t04` | Story pages | 3 rows of 56 |
-| `t05` | Stage names | 1 row. The included names stay within 29 |
+| `t05` | Stage names | You can skip these: the game does not seem to show them. The stage names on screen are [pictures](#titles-and-menus-drawn-as-pictures) |
 | `t06` | Results, saving and unplugged controllers | Short labels, 1 row. The room for `t06.0013` to `t06.0016` has not been measured |
 | `t07` | Help line in the pause menu | 1 row, up to about 65 |
 | `t08` | Help and equipment notes in the main menu | English stays within 4 rows of 35 |
@@ -194,6 +194,7 @@ Japanese, so you can play with a half-finished table.
 - Never change a key.
 - Keep `%s`, `%d` and similar codes, in the same order. The game puts names
   and numbers there.
+- Skip the stage names in `t05` if you like. The game does not seem to show them.
 - Leave out what the table leaves out. The rows without English are labels
   that are already English in the game, and save names (`t06.0017` to
   `t06.0023`) that must not change, or the game would not find its saves.

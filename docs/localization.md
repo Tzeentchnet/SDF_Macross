@@ -39,11 +39,10 @@ No native speaker has reviewed any of the nine languages, so expect mistakes.
 - They started as machine drafts from the Japanese. European Portuguese is an
   AI translation from
   [pull request #1](https://github.com/Tzeentchnet/SDF_Macross/pull/1).
-- In Mexican Spanish, Brazilian Portuguese, French, German, Hungarian and
-  Ukrainian, the story, briefings, scenes and radio lines have since been
+- In Mexican Spanish, Brazilian Portuguese, Chinese, French, German, Hungarian
+  and Ukrainian, the story, briefings, scenes and radio lines have since been
   rewritten against the Japanese, with AI help.
-- In Chinese that is done for the radio lines only. Its story and briefings
-  are still poor.
+- Some Chinese radio lines still break a row in the middle of a word.
 - Orders during missions, objectives and menu notes are the roughest part in
   most languages.
 

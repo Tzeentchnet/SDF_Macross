@@ -121,9 +121,8 @@ The port uses the newest commit of `ps-recomp`'s `main` branch, checked on
 
 More translation work is on hold for now.
 
-- [ ] Have fluent speakers review all nine languages. The Chinese story and
-  briefings need it most, then the orders during missions, objectives and menu
-  notes in most languages.
+- [ ] Have fluent speakers review all nine languages. In most of them, the orders
+  during missions, objectives and menu notes need it most.
 - [ ] Translate the menu pictures that are still Japanese in every language. All
   are in `MENU_AUTH.CMP`, which setup already redraws, so most need only a region
   in `ui-layout.json` and a text in `ui.tsv`
