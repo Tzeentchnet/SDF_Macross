@@ -8,6 +8,7 @@ Do not commit or redistribute:
 
 - the ISO, the executable or a patched image;
 - extracted assets, the publisher script or save data;
+- redrawn pictures (`.CMP` and `.MRG` files), which are mostly the publisher's;
 - generated recompiled source, or a VU1 capture made while playing; or
 - the raw publisher export, the original Japanese source column, or a locally
   imported third-party fan CSV.
@@ -20,6 +21,8 @@ Setup and the tools write these to ignored paths.
 - The project-created multilingual translation CSV, the runtime translation
   functions, and the 47-string `en-system` table.
 - Runtime font packs with glyphs drawn from Noto Sans and Noto Sans SC.
+- The translated words of the menu pictures and title cards, drawn from the same
+  fonts, without any of the pictures. Setup puts the two together on the player's PC.
 
 [Included mods](localization.md#included-mods) says which language tables are
 which.
@@ -30,7 +33,8 @@ which.
   framework; this repository includes the corresponding
   [LICENSE](../LICENSE). It does not grant permission to redistribute
   publisher assets.
-- The font packs are under the SIL Open Font License 1.1, not the GPL. The
+- The font packs and the drawn words (`font.bin` and `ui.bin`) are under the
+  SIL Open Font License 1.1, not the GPL. The
   license is in
   [NotoSans-OFL.txt](../localization/multilingual-mt/NotoSans-OFL.txt) for
   every language but Simplified Chinese, and in

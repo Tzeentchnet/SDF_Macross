@@ -244,14 +244,17 @@ pause menu. Look for `?`, cut-off text, and words that are split between rows.
 ## Titles and menus drawn as pictures
 
 The stage title cards, the main menu, the stage selection and the memory-card
-screen are pictures, not text. The tools can redraw them from your own disc
-image:
+screen are pictures, not text. For the included languages, setup draws them in
+your language. For a language of your own, the tools can redraw them from your
+disc image:
 
 ![The main menu and a stage title card redrawn in Italian](images/ui/new-language-art.png)
 
 This takes more setup than the text does. See
 [Stage title cards](localization-tools.md#stage-title-cards) and
-[Menu pictures](localization-tools.md#menu-pictures).
+[Menu pictures](localization-tools.md#menu-pictures). To correct a picture of an
+included language, see
+[Pictures of the included languages](localization-tools.md#pictures-of-the-included-languages).
 
 ## When something goes wrong
 

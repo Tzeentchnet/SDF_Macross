@@ -3,6 +3,27 @@
 This file is the archive for finished tasks. Active work belongs in
 [`TODO.md`](TODO.md).
 
+## 2027-01-01 - Menu pictures and title cards from setup
+
+- [x] Setup now makes the translated
+  [menu pictures and title cards](localization-tools.md#pictures-of-the-included-languages)
+  of all nine languages from the player's disc: main menu, stage selection, memory-card
+  screen, yes/no prompts and the 21 stage title cards. Releases carry only the drawn
+  words. It needs Python alone, takes about 20 seconds, and a failure does not stop setup.
+- [x] Made the [runtime overlay](file-formats.md#cvm--cvmh-containers) give the sectors of
+  moved files to other replacements, the largest first. Without it, French title cards
+  found no room next to the new menu pictures.
+- [x] Rewrote the 18 stage summaries from the Japanese in seven languages, with AI help.
+  The machine drafts were unusable. No native speaker has reviewed them.
+- [x] Wrote a [CRICMP](file-formats.md#cricmp) packer in Python. It packs all 374 files of
+  the disc so that the external program reads back the same contents, none of them larger
+  than before.
+- [x] Corrected the boxes of the memory-card labels in `ui-layout.json`. They crossed the
+  borders between the texture's pieces, which tore longer words apart ("R anhura"), cut
+  off letters and left marks beside the cross button.
+- [x] Looked at the memory-card screen, the main menu and a stage selection in the running
+  game in all nine languages, and at a title card in five.
+
 ## 2027-01-01 - FSR 3 in the settings
 
 - [x] Offered [FSR 3](settings.md#output-upscaler) as an experimental output upscaler in

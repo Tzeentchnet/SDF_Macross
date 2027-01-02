@@ -12,8 +12,9 @@
 //     recorded size, and extent when moved, in both byte orders).
 //
 // A replacement that fits its extent is served in place. A larger one uses
-// the sectors that smaller replacements in its container leave over, or
-// verified unallocated zero sectors in or immediately after its container.
+// the sectors that other replacements in its container leave over, by being
+// smaller or by moving away themselves, or verified unallocated zero sectors
+// in or immediately after its container.
 // If needed, its volume and outer record grow to cover them. All patched
 // ISO 9660 fields are written in both byte orders.
 package main
@@ -411,6 +412,32 @@ find_inner_run :: proc(base_lba: u32, volume: Volume, entries: []Entry, need: u3
 	return 0, false, true
 }
 
+// A replacement for a file in a CVM.
+@(private = "file")
+Replacement :: struct {
+	name, path: string,
+	entry:      Entry,
+	file:       ^os.File,
+	size:       i64,
+	need:       u32, // sectors
+}
+
+// Serve a replacement at a sector of its CVM's volume, and point its
+// directory record there.
+@(private = "file")
+place_file :: proc(r: Replacement, cvm_name: string, base_lba, at: u32) -> bool {
+	append(&ov.regions, Region{base_lba + at, r.need, r.file, r.size, strings.clone(r.path)})
+	if !patch_record(r.entry.record, at, u32(r.size)) {
+		fmt.eprintfln("overlay: cannot read or patch the directory record for %s/%s", cvm_name, r.name)
+		return false
+	}
+	fmt.eprintfln(
+		"overlay: %s/%s <- %s (%d bytes%s)", cvm_name, r.name, r.path, r.size,
+		at != r.entry.lba ? ", moved to spare sectors" : "",
+	)
+	return true
+}
+
 // Set up atomically: any bad file, read, extent or overlap aborts boot
 // rather than installing a partial overlay.
 overlay_install :: proc(image: string, mod_dirs: []string) -> (success: bool) {
@@ -545,16 +572,13 @@ overlay_install :: proc(image: string, mod_dirs: []string) -> (success: bool) {
 		slice.sort(names[:])
 		new_volume := volume.sectors
 		occupied := make([dynamic]Span, context.temp_allocator)
-		// The ends of the extents whose replacements need fewer sectors.
-		// Nothing reads them: the patched records give the smaller sizes.
+		// What the replaced files no longer need of their extents: the end, if
+		// the replacement is smaller, or all of it, if it has to move. Nothing
+		// reads these sectors: the patched records give the new places and sizes.
 		freed := make([dynamic]Span, context.temp_allocator)
-		for name in names {
-			e, present, _ := find_entry(inner[:], name)
-			info, stat_err := os.stat(wanted[name], context.temp_allocator)
-			if !present || stat_err != nil || info.size <= 0 || info.size >= i64(e.size) {continue} // checked below
-			need := sectors_for(u32(info.size))
-			if left := sectors_for(e.size) - need; left > 0 {append(&freed, Span{e.lba + need, left})}
-		}
+		moves := make([dynamic]Replacement, context.temp_allocator)
+		placed := 0
+		defer for move in moves[placed:] {os.close(move.file)}
 		for name in names {
 			path := wanted[name]
 			e, present, only := find_entry(inner[:], name)
@@ -587,10 +611,10 @@ overlay_install :: proc(image: string, mod_dirs: []string) -> (success: bool) {
 				return false
 			}
 			need := sectors_for(u32(file_size))
-			inner_lba := e.lba
 			original_sectors := sectors_for(e.size)
-			in_place := need <= room
-			if in_place && need >= original_sectors && e.size % SECTOR != 0 {
+			// Bytes after the original's end that are not zero stay readable.
+			tail_clear := true
+			if e.size % SECTOR != 0 && need >= original_sectors {
 				tail: [SECTOR]u8
 				tail_len := SECTOR - int(e.size % SECTOR)
 				if !read_image(base + i64(e.lba) * SECTOR + i64(e.size), tail[:tail_len]) {
@@ -598,8 +622,9 @@ overlay_install :: proc(image: string, mod_dirs: []string) -> (success: bool) {
 					os.close(rf)
 					return false
 				}
-				for b in tail[:tail_len] {if b != 0 {in_place = false; break}}
+				for b in tail[:tail_len] {if b != 0 {tail_clear = false; break}}
 			}
+			in_place := need <= room && tail_clear
 			if in_place && need > original_sectors {
 				start := base_lba + e.lba + original_sectors
 				_, zero_found, read_ok := find_zero_run(start, start + need - original_sectors, need - original_sectors)
@@ -610,55 +635,67 @@ overlay_install :: proc(image: string, mod_dirs: []string) -> (success: bool) {
 				}
 				in_place = zero_found
 			}
-			if !in_place {
-				at, found_inner, read_ok := u32(0), false, true
-				for &span in freed {
-					if span.sectors < need {continue}
-					at, found_inner = span.lba, true
-					span.lba += need
-					span.sectors -= need
-					break
+			replacement := Replacement{name, path, e, rf, file_size, need}
+			if in_place {
+				if original_sectors > need {append(&freed, Span{e.lba + need, original_sectors - need})}
+				if !place_file(replacement, cvm_name, base_lba, e.lba) {return false}
+				replaced += 1
+			} else {
+				if whole := tail_clear ? original_sectors : e.size / SECTOR; whole > 0 {
+					append(&freed, Span{e.lba, whole})
 				}
-				if !found_inner {
-					at, found_inner, read_ok = find_inner_run(base_lba, volume, inner_all[:], need, &occupied)
-				}
-				if !read_ok {
-					fmt.eprintfln("overlay: cannot verify unallocated sectors in %s", cvm_name)
-					os.close(rf)
-					return false
-				}
-				if found_inner {
-					inner_lba = at
-				} else {
-					if need > spare_end - spare_next {
-						fmt.eprintfln("overlay: %s needs %d unallocated sectors in or after %s", path, need, cvm_name)
-						os.close(rf)
-						return false
-					}
-					absolute, zero_found, spare_ok := find_zero_run(spare_next, spare_next + need, need)
-					if !spare_ok {
-						fmt.eprintfln("overlay: cannot read the spare sectors for %s", path)
-						os.close(rf)
-						return false
-					}
-					if !zero_found {
-						fmt.eprintfln("overlay: the unallocated sectors needed for %s are not all zero", path)
-						os.close(rf)
-						return false
-					}
-					inner_lba = absolute - base_lba
-					spare_next = absolute + need
-				}
-				new_volume = max(new_volume, inner_lba + need)
+				append(&moves, replacement)
 			}
-			absolute := base_lba + inner_lba
-			append(&ov.regions, Region{absolute, need, rf, file_size, strings.clone(path)})
-			if !patch_record(e.record, inner_lba, u32(file_size)) {
-				fmt.eprintfln("overlay: cannot read or patch the directory record for %s/%s", cvm_name, name)
+		}
+		// Neighbors make one larger gap, and the largest files choose first.
+		slice.sort_by(freed[:], proc(a, b: Span) -> bool {return a.lba < b.lba})
+		gaps := make([dynamic]Span, context.temp_allocator)
+		for span in freed {
+			if n := len(gaps); n > 0 && gaps[n - 1].lba + gaps[n - 1].sectors == span.lba {
+				gaps[n - 1].sectors += span.sectors
+			} else {
+				append(&gaps, span)
+			}
+		}
+		slice.stable_sort_by(moves[:], proc(a, b: Replacement) -> bool {return a.need > b.need})
+		for move in moves {
+			need := move.need
+			at, found_inner, read_ok := u32(0), false, true
+			for &gap in gaps {
+				if gap.sectors < need {continue}
+				at, found_inner = gap.lba, true
+				gap.lba += need
+				gap.sectors -= need
+				break
+			}
+			if !found_inner {
+				at, found_inner, read_ok = find_inner_run(base_lba, volume, inner_all[:], need, &occupied)
+			}
+			if !read_ok {
+				fmt.eprintfln("overlay: cannot verify unallocated sectors in %s", cvm_name)
 				return false
 			}
+			if !found_inner {
+				if need > spare_end - spare_next {
+					fmt.eprintfln("overlay: %s needs %d unallocated sectors in or after %s", move.path, need, cvm_name)
+					return false
+				}
+				absolute, zero_found, spare_ok := find_zero_run(spare_next, spare_next + need, need)
+				if !spare_ok {
+					fmt.eprintfln("overlay: cannot read the spare sectors for %s", move.path)
+					return false
+				}
+				if !zero_found {
+					fmt.eprintfln("overlay: the unallocated sectors needed for %s are not all zero", move.path)
+					return false
+				}
+				at = absolute - base_lba
+				spare_next = absolute + need
+			}
+			new_volume = max(new_volume, at + need)
+			placed += 1 // the overlay closes it from here on
+			if !place_file(move, cvm_name, base_lba, at) {return false}
 			replaced += 1
-			fmt.eprintfln("overlay: %s/%s <- %s (%d bytes%s)", cvm_name, name, path, file_size, inner_lba != e.lba ? ", moved to spare sectors" : "")
 		}
 		if new_volume != volume.sectors {
 			if (u64(CVM_ISO) + u64(new_volume)) * SECTOR > u64(max(u32)) {

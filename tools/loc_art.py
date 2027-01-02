@@ -5,19 +5,30 @@ Inputs and outputs contain publisher-derived art and must stay in ignored local
 storage. The tool handles the game's pre-swizzled indexed TIM2 layouts and the
 verified 512x128 SBTTL title layout. A user-supplied local CRICMP executable
 performs decompression and recompression; it is never downloaded.
+
+A UI pack (languages/<tag>/ui.bin, from pack-ui) is the exception: it holds only
+the drawn words, no publisher art, so releases include it. setup.ps1 runs
+install-ui, which paints the packs over the pictures of the player's own disc.
+That command needs neither Pillow, nor a font, nor the CRICMP executable.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import functools
+import hashlib
 import json
 import os
 import struct
 import subprocess
 import tempfile
+import zlib
 from pathlib import Path
+from typing import Callable
 
+import cricmp
+import disc_image
 import loc_csv
 import mrg
 
@@ -37,6 +48,11 @@ IMAGE_SIZE = WIDTH * HEIGHT // 2
 PALETTE_COLORS = 16
 PSMT4 = 4
 PSMT8 = 5
+UI_PACK_MAGIC = b"MCUIPK1\0"
+# What decides how a region's text is drawn, besides the text, font and box size.
+UI_DRAWING_FIELDS = ("max_size", "min_size", "padding", "wrap", "max_lines", "align", "valign", "title")
+# In the mod's folder: the files that install-ui made there.
+UI_RECORD = "ui-files.json"
 
 PSMT8_BLOCKS = (
     0, 1, 4, 5, 16, 17, 20, 21,
@@ -151,50 +167,28 @@ def indexed_upload_dimensions(width: int, height: int, image_type: int) -> tuple
     raise ValueError(f"unsupported indexed TIM2 image type {image_type}")
 
 
-def indexed_upload_to_vram(
-    payload: bytes,
-    width: int,
-    height: int,
-    image_type: int,
-) -> bytearray:
-    expected = indexed_image_size(width, height, image_type)
-    if len(payload) != expected:
-        raise ValueError(f"indexed image payload must be {expected} bytes")
+@functools.lru_cache(maxsize=None)
+def indexed_pixel_addresses(width: int, height: int, image_type: int) -> tuple[int, ...]:
+    """Return where the payload holds each pixel: its byte, or its nibble for PSMT4.
+
+    The game uploads the payload as a PSMCT32 image, then reads it as an indexed one.
+    """
     upload_width, upload_height = indexed_upload_dimensions(width, height, image_type)
     if upload_width % 64:
         raise ValueError("indexed TIM2 upload width must be a multiple of 64 pixels")
-    vram = bytearray(expected)
-    buffer_width = upload_width // 64
-    source = 0
+    words = [0] * (upload_width * upload_height)
     for y in range(upload_height):
         for x in range(upload_width):
-            destination = psmct32_word_address(x, y, buffer_width) * 4
-            vram[destination:destination + 4] = payload[source:source + 4]
-            source += 4
-    return vram
-
-
-def indexed_vram_to_upload(
-    vram: bytes,
-    width: int,
-    height: int,
-    image_type: int,
-) -> bytes:
-    expected = indexed_image_size(width, height, image_type)
-    if len(vram) != expected:
-        raise ValueError(f"indexed VRAM image must be {expected} bytes")
-    upload_width, upload_height = indexed_upload_dimensions(width, height, image_type)
-    if upload_width % 64:
-        raise ValueError("indexed TIM2 upload width must be a multiple of 64 pixels")
-    output = bytearray(expected)
-    buffer_width = upload_width // 64
-    destination = 0
-    for y in range(upload_height):
-        for x in range(upload_width):
-            source = psmct32_word_address(x, y, buffer_width) * 4
-            output[destination:destination + 4] = vram[source:source + 4]
-            destination += 4
-    return bytes(output)
+            words[psmct32_word_address(x, y, upload_width // 64)] = y * upload_width + x
+    address, per_word = (
+        (psmt4_nibble_address, 8) if image_type == PSMT4 else (psmt8_byte_address, 4)
+    )
+    output = []
+    for y in range(height):
+        for x in range(width):
+            word, rest = divmod(address(x, y, width // 64), per_word)
+            output.append(words[word] * per_word + rest)
+    return tuple(output)
 
 
 def decode_indexed_payload(
@@ -204,20 +198,16 @@ def decode_indexed_payload(
     image_type: int,
     low_nibble_first: bool = True,
 ) -> bytes:
-    vram = indexed_upload_to_vram(payload, width, height, image_type)
-    output = bytearray(width * height)
-    buffer_width = width // 64
-    for y in range(height):
-        for x in range(width):
-            if image_type == PSMT4:
-                address = psmt4_nibble_address(x, y, buffer_width)
-                nibble = address & 1
-                if not low_nibble_first:
-                    nibble ^= 1
-                output[y * width + x] = vram[address >> 1] >> (nibble * 4) & 0x0F
-            else:
-                output[y * width + x] = vram[psmt8_byte_address(x, y, buffer_width)]
-    return bytes(output)
+    expected = indexed_image_size(width, height, image_type)
+    if len(payload) != expected:
+        raise ValueError(f"indexed image payload must be {expected} bytes")
+    addresses = indexed_pixel_addresses(width, height, image_type)
+    if image_type == PSMT8:
+        return bytes(payload[address] for address in addresses)
+    flip = 0 if low_nibble_first else 1
+    return bytes(
+        payload[address >> 1] >> ((address & 1 ^ flip) * 4) & 0x0F for address in addresses
+    )
 
 
 def encode_indexed_payload(
@@ -228,26 +218,20 @@ def encode_indexed_payload(
     low_nibble_first: bool = True,
 ) -> bytes:
     colors = 16 if image_type == PSMT4 else 256 if image_type == PSMT8 else 0
-    if len(indices) != width * height or not colors or any(value >= colors for value in indices):
+    if len(indices) != width * height or not colors or max(indices) >= colors:
         raise ValueError(
             f"indexed pixels must be {width}x{height} values in the range 0..{colors - 1}"
         )
-    vram = bytearray(indexed_image_size(width, height, image_type))
-    buffer_width = width // 64
-    for y in range(height):
-        for x in range(width):
-            value = indices[y * width + x]
-            if image_type == PSMT4:
-                address = psmt4_nibble_address(x, y, buffer_width)
-                nibble = address & 1
-                if not low_nibble_first:
-                    nibble ^= 1
-                byte = address >> 1
-                shift = nibble * 4
-                vram[byte] = vram[byte] & ~(0x0F << shift) | value << shift
-            else:
-                vram[psmt8_byte_address(x, y, buffer_width)] = value
-    return indexed_vram_to_upload(vram, width, height, image_type)
+    output = bytearray(indexed_image_size(width, height, image_type))
+    addresses = indexed_pixel_addresses(width, height, image_type)
+    if image_type == PSMT8:
+        for address, value in zip(addresses, indices):
+            output[address] = value
+    else:
+        flip = 0 if low_nibble_first else 1
+        for address, value in zip(addresses, indices):
+            output[address >> 1] |= value << ((address & 1 ^ flip) * 4)
+    return bytes(output)
 
 
 def parse_indexed_tim2(data: bytes, source: object = "<TIM2>") -> dict:
@@ -329,15 +313,6 @@ def replace_indexed_image(
     return bytes(output)
 
 
-def upload_to_vram(payload: bytes) -> bytearray:
-    """Recreate the PSMCT32 upload used for this pre-swizzled PSMT4 texture."""
-    return indexed_upload_to_vram(payload, WIDTH, HEIGHT, PSMT4)
-
-
-def vram_to_upload(vram: bytes) -> bytes:
-    return indexed_vram_to_upload(vram, WIDTH, HEIGHT, PSMT4)
-
-
 def parse_title_tim2(data: bytes, source: object = "<TIM2>") -> dict:
     try:
         layout = parse_indexed_tim2(data, source)
@@ -413,26 +388,24 @@ def fit_title_font(
     raise ValueError(f"title does not fit at the minimum font size {minimum}")
 
 
-def title_glow_index(
-    palette: list[tuple[int, int, int, int]], coverage: int, spread: int
-) -> int:
-    """Return the palette entry closest to white text over its own blue glow."""
-    text = coverage / 255
-    glow = (1 - text) * min(TITLE_GLOW_LIMIT, TITLE_GLOW_GAIN * spread / 255)
-    target = [255 * text + channel * glow for channel in TITLE_GLOW_COLOR]
-    target.append(255 * (text + glow))
+@functools.lru_cache(maxsize=None)
+def title_glow_lut(palette: tuple[tuple[int, int, int, int], ...]) -> bytes:
+    """Return the palette entry closest to each value of a title mask."""
+    entries = [[channel * alpha / 255 for channel in color] + [alpha] for *color, alpha in palette]
+    output = []
+    for value in range(256):
+        text = (value >> 4) / 15
+        glow = (1 - text) * TITLE_GLOW_LIMIT * (value & 15) / 15
+        target = [255 * text + channel * glow for channel in TITLE_GLOW_COLOR]
+        target.append(255 * (text + glow))
+        output.append(min(
+            range(len(entries)),
+            key=lambda index: sum((have - want) ** 2 for have, want in zip(entries[index], target)),
+        ))
+    return bytes(output)
 
-    def distance(index: int) -> float:
-        *color, alpha = palette[index]
-        entry = [channel * alpha / 255 for channel in color] + [alpha]
-        return sum((have - want) ** 2 for have, want in zip(entry, target))
 
-    return min(range(len(palette)), key=distance)
-
-
-def render_title_indices(
-    source: bytes,
-    palette: list[tuple[int, int, int, int]],
+def draw_title_mask(
     text: str,
     font_path: Path,
     face_index: int = 0,
@@ -441,7 +414,11 @@ def render_title_indices(
     stroke: int = 0,
     variation: str | None = None,
 ) -> bytes:
-    """Redraw the title cell of the source indices; the stage label below it stays."""
+    """Draw white text over its own blue glow, as wide as a card and TITLE_HEIGHT high.
+
+    Each pixel has how far the letters cover it in its high four bits, and how
+    strongly it glows in its low ones.
+    """
     Image, ImageDraw, _ = require_pillow()
     from PIL import ImageFilter
 
@@ -460,10 +437,24 @@ def render_title_indices(
         align="center", stroke_width=stroke, stroke_fill=255,
     )
     spread = image.filter(ImageFilter.GaussianBlur(TITLE_GLOW_BLUR))
-    pixels = list(zip(image.tobytes(), spread.tobytes()))
-    lookup = {pair: title_glow_index(palette, *pair) for pair in set(pixels)}
-    title = bytes(lookup[pair] for pair in pixels)
-    return title + source[len(title):]
+    covered = [round(value / 17) << 4 for value in range(256)]
+    glow = [
+        min(15, round(15 * TITLE_GLOW_GAIN * value / (255 * TITLE_GLOW_LIMIT)))
+        for value in range(256)
+    ]
+    return bytes(
+        covered[letter] | (glow[around] if covered[letter] < 0xF0 else 0)
+        for letter, around in zip(image.tobytes(), spread.tobytes())
+    )
+
+
+def render_title_indices(
+    source: bytes,
+    palette: list[tuple[int, int, int, int]],
+    mask: bytes,
+) -> bytes:
+    """Redraw the title cell of the source indices; the stage label below it stays."""
+    return mask.translate(title_glow_lut(tuple(palette))) + source[len(mask):]
 
 
 def replace_title_image(data: bytes, indices: bytes, low_nibble_first: bool = True) -> bytes:
@@ -509,6 +500,18 @@ def run_cricmp(executable: Path, mode: str, source: Path, destination: Path) -> 
                     f"CRICMP encoder did not round-trip {source}"
                     + (f": {detail}" if detail else "")
                 )
+
+
+def replace_file(destination: Path, data: bytes) -> None:
+    """Write a file whole or not at all."""
+    staging = destination.with_suffix(destination.suffix + ".tmp")
+    try:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        staging.write_bytes(data)
+        os.replace(staging, destination)
+    except OSError as exc:
+        staging.unlink(missing_ok=True)
+        raise SystemExit(f"{destination}: {exc}") from exc
 
 
 def stage_files(path: Path) -> list[Path]:
@@ -643,7 +646,8 @@ def apply_ui_overrides(
                     target[locale] = override[locale]
 
 
-def read_ui_manifest(path: Path) -> list[dict]:
+def read_ui_manifest(path: Path, titles: bool = False) -> list[dict]:
+    """Return the pictures with text regions, and with titles also the stage title cards."""
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
@@ -660,6 +664,7 @@ def read_ui_manifest(path: Path) -> list[dict]:
             or not isinstance(asset.get("source"), str)
             or not isinstance(asset.get("output"), str)
             or not isinstance(container, str)
+            or not isinstance(asset.get("disc_sha256", ""), str)
             or asset.get("compression", "none") not in ("none", "cricmp")
             or not isinstance(asset.get("regions"), list)
             or not asset["regions"]
@@ -709,7 +714,29 @@ def read_ui_manifest(path: Path) -> list[dict]:
                 raise SystemExit(
                     f"{path}: invalid region {region_index} in asset {asset_index}"
                 )
-    return assets
+    if not titles:
+        return assets
+    cards = document.get("titles", [])
+    if not isinstance(cards, list):
+        raise SystemExit(f"{path}: titles must be an array")
+    for index, card in enumerate(cards):
+        if (
+            not isinstance(card, dict)
+            or not all(isinstance(card.get(key), str) for key in ("output", "id", "disc_sha256"))
+            or Path(card["output"]).name != card["output"]
+        ):
+            raise SystemExit(f"{path}: invalid title card {index}")
+    return assets + [
+        {
+            "output": card["output"],
+            "disc_sha256": card["disc_sha256"],
+            "compression": "cricmp",
+            "regions": [{
+                "path": [], "id": card["id"], "box": [0, 0, WIDTH, TITLE_HEIGHT], "title": True,
+            }],
+        }
+        for card in cards
+    ]
 
 
 def text_width(draw, text: str, font) -> int:
@@ -806,16 +833,19 @@ def fit_region_text(
     )
 
 
+@functools.lru_cache(maxsize=None)
 def palette_blend_lut(
-    palette: list[tuple[int, int, int, int]],
+    palette: tuple[tuple[int, int, int, int], ...],
     background: int,
     foreground: int,
-) -> list[int]:
+) -> bytes:
+    """Return the palette index for each coverage of the background by the letters."""
     if not (0 <= background < len(palette) and 0 <= foreground < len(palette)):
         raise ValueError("text region palette index is outside the TIM2 palette")
     start, end = palette[background], palette[foreground]
-    output = []
-    for coverage in range(256):
+    # The background keeps its own index: another one may have the same color.
+    output = [background]
+    for coverage in range(1, 256):
         target = tuple(
             (start[channel] * (255 - coverage) + end[channel] * coverage + 127) // 255
             for channel in range(4)
@@ -827,7 +857,7 @@ def palette_blend_lut(
                 for channel in range(4)
             ),
         ))
-    return output
+    return bytes(output)
 
 
 def clear_ui_region(
@@ -845,28 +875,17 @@ def clear_ui_region(
         indices[start:start + region_width] = bytes((value,)) * region_width
 
 
-def render_ui_region(
-    indices: bytearray,
-    width: int,
-    height: int,
-    palette: list[tuple[int, int, int, int]],
+def draw_region_mask(
     region: dict,
     text: str,
     font_path: Path,
     face_index: int,
     variation: str | None,
-) -> None:
-    x, y, region_width, region_height = region["box"]
-    if x < 0 or y < 0 or x + region_width > width or y + region_height > height:
-        raise ValueError(f"{region['id']}: text box is outside the {width}x{height} texture")
-    background = region["background"]
-    foreground = region["foreground"]
-    if not (0 <= background < len(palette) and 0 <= foreground < len(palette)):
-        raise ValueError(f"{region['id']}: palette index is outside the texture palette")
-    for row in range(y, y + region_height):
-        start = row * width + x
-        indices[start:start + region_width] = bytes((background,)) * region_width
-
+) -> bytes:
+    """Draw a region's text: how far the letters cover each pixel of its box, 0 to 255."""
+    if region.get("title"):
+        return draw_title_mask(text, font_path, face_index, variation=variation)
+    _, _, region_width, region_height = region["box"]
     maximum = region.get("max_size", max(8, region_height - 4))
     minimum = region.get("min_size", min(8, maximum))
     padding = region.get("padding", 1)
@@ -905,14 +924,130 @@ def render_ui_region(
         spacing=spacing,
         align="left" if align == "left" else "center",
     )
-    lut = palette_blend_lut(palette, background, foreground)
-    mask_bytes = mask.tobytes()
-    for local_y in range(region_height):
-        destination = (y + local_y) * width + x
-        source = local_y * region_width
-        for local_x, coverage in enumerate(mask_bytes[source:source + region_width]):
-            if coverage:
-                indices[destination + local_x] = lut[coverage]
+    return mask.tobytes()
+
+
+def paint_ui_region(
+    indices: bytearray,
+    width: int,
+    height: int,
+    palette: list[tuple[int, int, int, int]],
+    region: dict,
+    mask: bytes,
+) -> None:
+    """Replace a region of the texture with the letters of its mask."""
+    x, y, region_width, region_height = region["box"]
+    if x < 0 or y < 0 or x + region_width > width or y + region_height > height:
+        raise ValueError(f"{region['id']}: text box is outside the {width}x{height} texture")
+    if len(mask) != region_width * region_height:
+        raise ValueError(f"{region['id']}: the drawn text does not have the size of its box")
+    if region.get("title"):
+        lut = title_glow_lut(tuple(palette))
+    else:
+        lut = palette_blend_lut(tuple(palette), region["background"], region["foreground"])
+    painted = mask.translate(lut)
+    for row in range(region_height):
+        start = (y + row) * width + x
+        indices[start:start + region_width] = painted[row * region_width:(row + 1) * region_width]
+
+
+def render_ui_region(
+    indices: bytearray,
+    width: int,
+    height: int,
+    palette: list[tuple[int, int, int, int]],
+    region: dict,
+    text: str,
+    font_path: Path,
+    face_index: int,
+    variation: str | None,
+) -> None:
+    mask = draw_region_mask(region, text, font_path, face_index, variation)
+    paint_ui_region(indices, width, height, palette, region, mask)
+
+
+def localize_ui_container(
+    container: bytes,
+    regions: list[dict],
+    mask_of: Callable[[dict], bytes],
+    preview: Callable[[tuple[int, ...], bytes], None] | None = None,
+) -> bytes:
+    """Repaint regions of a texture, or of those in an MRG archive; its size stays the same."""
+    grouped = {}
+    for region in regions:
+        grouped.setdefault(tuple(region["path"]), []).append(region)
+    for path, group in grouped.items():
+        try:
+            leaf = mrg.member_at(container, path)
+            layout = parse_indexed_tim2(leaf)
+            width, height = layout["width"], layout["height"]
+            payload = leaf[layout["image_offset"]:layout["image_offset"] + layout["image_size"]]
+            indices = bytearray(
+                decode_indexed_payload(payload, width, height, layout["image_type"])
+            )
+            palette = indexed_palette(leaf, layout)
+            for region in group:
+                if "clear" in region:
+                    clear_ui_region(indices, width, height, region)
+                else:
+                    paint_ui_region(indices, width, height, palette, region, mask_of(region))
+            leaf = replace_indexed_image(leaf, bytes(indices))
+            container = mrg.replace_member(container, path, leaf)
+            if preview:
+                preview(path, leaf)
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from exc
+    return container
+
+
+def ui_destination(mod: Path, locale: str, asset: dict) -> Path:
+    return mod / "languages" / locale / "files" / asset.get("container", "JPN.CVM") / asset["output"]
+
+
+def ui_drawing(region: dict) -> dict:
+    drawing = {"id": region["id"], "size": region["box"][2:]}
+    drawing.update((field, region[field]) for field in UI_DRAWING_FIELDS if field in region)
+    return drawing
+
+
+def ui_drawings(assets: list[dict]) -> list[dict]:
+    """List each different drawing the layout needs, once, in the layout's order."""
+    drawings = []
+    for asset in assets:
+        for region in asset["regions"]:
+            if "clear" not in region and ui_drawing(region) not in drawings:
+                drawings.append(ui_drawing(region))
+    return drawings
+
+
+def build_ui_pack(drawn: list[tuple[dict, str, bytes]]) -> bytes:
+    """Pack drawings, each with its text and its mask."""
+    listing = json.dumps(
+        [{**drawing, "text": text} for drawing, text, _ in drawn],
+        ensure_ascii=False, separators=(",", ":"),
+    ).encode("utf-8")
+    body = struct.pack("<I", len(listing)) + listing + b"".join(mask for _, _, mask in drawn)
+    return UI_PACK_MAGIC + zlib.compress(body, 9)
+
+
+def read_ui_pack(path: Path) -> list[tuple[dict, str, bytes]]:
+    try:
+        packed = path.read_bytes()
+        if not packed.startswith(UI_PACK_MAGIC):
+            raise ValueError("not a UI pack")
+        body = zlib.decompress(packed[len(UI_PACK_MAGIC):])
+        offset = 4 + struct.unpack_from("<I", body)[0]
+        drawn = []
+        for drawing in json.loads(body[4:offset].decode("utf-8")):
+            text = drawing.pop("text")
+            width, height = drawing["size"]
+            drawn.append((drawing, text, body[offset:offset + width * height]))
+            offset += width * height
+        if offset != len(body):
+            raise ValueError("the drawings do not fill the UI pack")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, struct.error, zlib.error) as exc:
+        raise SystemExit(f"{path}: {exc}") from exc
+    return drawn
 
 
 def indexed_reference_image(data: bytes):
@@ -930,16 +1065,28 @@ def indexed_reference_image(data: bytes):
     return Image.frombytes("RGBA", (layout["width"], layout["height"]), rgba)
 
 
-def cmd_render_ui(args: argparse.Namespace) -> int:
+def ui_texts(args: argparse.Namespace, assets: list[dict]) -> tuple[list[str], dict]:
+    """Return the locales to draw and the table, which has every text they need."""
     columns, translations = read_ui_table(args.translations)
     apply_ui_overrides(translations, args.override_table)
-    assets = read_ui_manifest(args.manifest)
     locales = args.locales or [locale for locale in LOCALES if locale in columns]
     if not locales:
         raise SystemExit(f"{args.translations}: no requested locale columns")
     for locale in locales:
         if locale not in columns:
             raise SystemExit(f"{args.translations}: no locale column {locale!r}")
+    for drawing in ui_drawings(assets):
+        identifier = drawing["id"]
+        if identifier not in translations:
+            raise SystemExit(f"{args.translations}: no row for UI id {identifier!r}")
+        for locale in locales:
+            if not (translations[identifier].get(locale) or "").strip():
+                raise SystemExit(f"{args.translations}: {identifier}: no {locale} UI translation")
+    return locales, translations
+
+
+def ui_fonts(args: argparse.Namespace, locales: list[str]) -> dict[str, tuple[Path, int, str | None]]:
+    """Return the font file, face index and variation of each locale."""
     fonts = assignment(args.font, "--font")
     faces = {
         key: nonnegative_int(value)
@@ -949,87 +1096,57 @@ def cmd_render_ui(args: argparse.Namespace) -> int:
     for locale in locales:
         if locale not in fonts and "all" not in fonts:
             raise SystemExit(f"--font: no font assigned for {locale}")
+    return {
+        locale: (
+            Path(fonts.get(locale, fonts.get("all", ""))),
+            faces.get(locale, faces.get("all", 0)),
+            variations.get(locale, variations.get("all")),
+        )
+        for locale in locales
+    }
+
+
+def cmd_render_ui(args: argparse.Namespace) -> int:
+    assets = read_ui_manifest(args.manifest)
+    locales, translations = ui_texts(args, assets)
+    fonts = ui_fonts(args, locales)
     for asset in assets:
         source = args.source / asset["source"]
         if not source.is_file():
             raise SystemExit(f"{source}: UI source file does not exist")
-        for region in asset["regions"]:
-            if "clear" not in region and region["id"] not in translations:
-                raise SystemExit(f"{args.translations}: no row for UI id {region['id']!r}")
 
     rendered = 0
     with tempfile.TemporaryDirectory(prefix="macross-ui-") as temporary_name:
         temporary = Path(temporary_name)
         for locale in locales:
-            font_path = Path(fonts.get(locale, fonts.get("all", "")))
-            face = faces.get(locale, faces.get("all", 0))
-            variation = variations.get(locale, variations.get("all"))
             for asset_index, asset in enumerate(assets):
-                source = args.source / asset["source"]
-                try:
-                    container = source.read_bytes()
-                except OSError as exc:
-                    raise SystemExit(f"{source}: {exc}") from exc
-                grouped = {}
-                for region in asset["regions"]:
-                    grouped.setdefault(tuple(region["path"]), []).append(region)
-                for path, regions in grouped.items():
-                    try:
-                        leaf = mrg.member_at(container, path)
-                        layout = parse_indexed_tim2(leaf, f"{source}:{path}")
-                        payload = leaf[
-                            layout["image_offset"]:layout["image_offset"] + layout["image_size"]
-                        ]
-                        indices = bytearray(decode_indexed_payload(
-                            payload,
-                            layout["width"],
-                            layout["height"],
-                            layout["image_type"],
-                        ))
-                        palette = indexed_palette(leaf, layout)
-                        for region in regions:
-                            if "clear" in region:
-                                clear_ui_region(
-                                    indices,
-                                    layout["width"],
-                                    layout["height"],
-                                    region,
-                                )
-                                continue
-                            text = translations[region["id"]].get(locale, "").strip()
-                            if not text:
-                                raise ValueError(
-                                    f"{region['id']}: no {locale} UI translation"
-                                )
-                            render_ui_region(
-                                indices,
-                                layout["width"],
-                                layout["height"],
-                                palette,
-                                region,
-                                text,
-                                font_path,
-                                face,
-                                variation,
-                            )
-                        localized_leaf = replace_indexed_image(leaf, bytes(indices))
-                        container = mrg.replace_member(container, path, localized_leaf)
-                        if args.preview_dir:
-                            preview = (
-                                args.preview_dir / locale
-                                / f"{asset_index}-{'-'.join(map(str, path))}.png"
-                            )
-                            preview.parent.mkdir(parents=True, exist_ok=True)
-                            indexed_reference_image(localized_leaf).save(preview)
-                    except (OSError, ValueError, mrg.MrgFormatError) as exc:
-                        raise SystemExit(f"{asset['source']} [{locale}] {path}: {exc}") from exc
+                def mask_of(region: dict) -> bytes:
+                    text = translations[region["id"]][locale].strip()
+                    return draw_region_mask(region, text, *fonts[locale])
 
-                output_bytes = container
+                def save_preview(path: tuple[int, ...], leaf: bytes) -> None:
+                    preview = (
+                        args.preview_dir / locale
+                        / f"{asset_index}-{'-'.join(map(str, path))}.png"
+                    )
+                    preview.parent.mkdir(parents=True, exist_ok=True)
+                    indexed_reference_image(leaf).save(preview)
+
+                try:
+                    output_bytes = localize_ui_container(
+                        (args.source / asset["source"]).read_bytes(),
+                        asset["regions"],
+                        mask_of,
+                        save_preview if args.preview_dir else None,
+                    )
+                except (OSError, ValueError) as exc:
+                    raise SystemExit(f"{asset['source']} [{locale}] {exc}") from exc
+
                 if asset.get("compression", "none") == "cricmp":
                     unpacked = temporary / f"{locale}-{asset_index}.bin"
                     packed = temporary / f"{locale}-{asset_index}.cmp"
                     try:
-                        unpacked.write_bytes(container)
+                        unpacked.write_bytes(output_bytes)
                     except OSError as exc:
                         raise SystemExit(f"{unpacked}: {exc}") from exc
                     run_cricmp(args.cricmp, "enc", unpacked, packed)
@@ -1040,20 +1157,165 @@ def cmd_render_ui(args: argparse.Namespace) -> int:
                     if not output_bytes.startswith(b"CRICMP"):
                         raise SystemExit(f"{packed}: compressor output has no CRICMP header")
 
-                destination = args.out / "languages" / locale / "files"
-                if container := asset.get("container", "JPN.CVM"):
-                    destination /= container
-                destination /= asset["output"]
-                staging = destination.with_suffix(destination.suffix + ".tmp")
-                try:
-                    destination.parent.mkdir(parents=True, exist_ok=True)
-                    staging.write_bytes(output_bytes)
-                    os.replace(staging, destination)
-                except OSError as exc:
-                    staging.unlink(missing_ok=True)
-                    raise SystemExit(f"{destination}: {exc}") from exc
+                replace_file(ui_destination(args.out, locale, asset), output_bytes)
                 rendered += len(asset["regions"])
     print(f"{rendered} localized UI regions -> {args.out}")
+    return 0
+
+
+def cmd_pack_ui(args: argparse.Namespace) -> int:
+    assets = read_ui_manifest(args.manifest, titles=True)
+    locales, translations = ui_texts(args, assets)
+    fonts = ui_fonts(args, locales)
+    for locale in locales:
+        drawn = []
+        for drawing in ui_drawings(assets):
+            text = translations[drawing["id"]][locale].strip()
+            region = {**drawing, "box": [0, 0, *drawing["size"]]}
+            try:
+                mask = draw_region_mask(region, text, *fonts[locale])
+            except (OSError, ValueError) as exc:
+                raise SystemExit(f"{drawing['id']} [{locale}]: {exc}") from exc
+            drawn.append((drawing, text, mask))
+        pack = build_ui_pack(drawn)
+        replace_file(args.out / "languages" / locale / "ui.bin", pack)
+        print(f"{locale}: {len(drawn)} drawings, {len(pack)} bytes")
+    return 0
+
+
+def read_disc_ui(image: Path, assets: list[dict]) -> list[bytes]:
+    """Read each asset's file from the disc, and check that it is the one the layout is for."""
+    stream = None
+    try:
+        stream, outer = disc_image.IsoImage.open(image)
+        volumes = {"": outer}
+        files = []
+        for asset in assets:
+            container = asset.get("container", "JPN.CVM")
+            if container not in volumes:
+                volumes[container] = disc_image.open_embedded_iso(outer, outer.find(container))[1]
+            volume = volumes[container]
+            data = volume.read_entry(volume.find(asset["output"]))
+            if hashlib.sha256(data).hexdigest() != asset.get("disc_sha256"):
+                raise SystemExit(
+                    f"{container or 'the disc'}: {asset['output']} is not the original release's"
+                )
+            files.append(data)
+        return files
+    except (OSError, KeyError, disc_image.DiscFormatError) as exc:
+        raise SystemExit(f"cannot read the pictures of the disc: {exc}") from exc
+    finally:
+        if stream:
+            stream.close()
+
+
+def sectors(*files: bytes) -> int:
+    return sum(-(-len(data) // disc_image.SECTOR_SIZE) for data in files)
+
+
+def cmd_install_ui(args: argparse.Namespace) -> int:
+    assets = read_ui_manifest(args.manifest, titles=True)
+    drawings = ui_drawings(assets)
+    packs = sorted((args.mod / "languages").glob("*/ui.bin"))
+    if not packs:
+        raise SystemExit(f"{args.mod}: no languages with a ui.bin")
+    made_from = hashlib.sha256()
+    for path in (Path(__file__), Path(cricmp.__file__), Path(mrg.__file__), args.manifest, *packs):
+        made_from.update(hashlib.sha256(path.read_bytes()).digest())
+    made_from = made_from.hexdigest()
+
+    record_path = args.mod / UI_RECORD
+    try:
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        made = dict(record["files"])
+        current = record["made_from"] == made_from
+    except (OSError, ValueError, KeyError, TypeError):
+        made, current = {}, False
+    locales = [pack.parent.name for pack in packs]
+    if current and all(
+        ui_destination(args.mod, locale, asset).is_file()
+        for locale in locales for asset in assets
+    ):
+        print(f"The menu pictures and title cards of {len(locales)} languages are already made")
+        return 0
+
+    masks = {}
+    for locale, pack in zip(locales, packs):
+        drawn = read_ui_pack(pack)
+        if [drawing for drawing, _, _ in drawn] != drawings:
+            raise SystemExit(f"{pack}: drawn for another UI layout; run pack-ui again")
+        masks[locale] = [mask for _, _, mask in drawn]
+    sources = read_disc_ui(args.image, assets)
+    try:
+        contents = [
+            cricmp.unpack(data) if asset.get("compression", "none") == "cricmp" else data
+            for asset, data in zip(assets, sources)
+        ]
+    except cricmp.CricmpError as exc:
+        raise SystemExit(f"cannot unpack the pictures of the disc: {exc}") from exc
+
+    written = kept = left_out = 0
+    for locale in locales:
+        files = []
+        for asset, source, content in zip(assets, sources, contents):
+            try:
+                data = localize_ui_container(
+                    content,
+                    asset["regions"],
+                    lambda region: masks[locale][drawings.index(ui_drawing(region))],
+                )
+                if content is not source:
+                    data = cricmp.repack(source, data)
+            except ValueError as exc:
+                raise SystemExit(f"{asset['output']} [{locale}] {exc}") from exc
+            files.append(data)
+        # The game does not start if a replacement finds no room on the disc. Title cards
+        # may grow, into the sectors that the other pictures and cards leave over.
+        for asset, source, data in zip(assets, sources, files):
+            if len(data) > len(source) and not asset["regions"][0].get("title"):
+                raise SystemExit(f"{asset['output']} [{locale}] is larger than the disc's own file")
+        if sectors(*files) > sectors(*sources):
+            raise SystemExit(f"[{locale}] the pictures need more room than the disc's own")
+        paths = [ui_destination(args.mod, locale, asset) for asset in assets]
+        names = [path.relative_to(args.mod).as_posix() for path in paths]
+        present = []
+        for path in paths:
+            try:
+                present.append(path.read_bytes())
+            except FileNotFoundError:
+                present.append(None)
+            except OSError as exc:
+                raise SystemExit(f"{path}: {exc}") from exc
+        own = [
+            old is not None and old != data and hashlib.sha256(old).hexdigest() != made.get(name)
+            for name, old, data in zip(names, present, files)
+        ]
+        # A larger file of the player's own may take the room that title cards grow into.
+        tight = any(
+            mine and sectors(old) > sectors(data) for mine, old, data in zip(own, present, files)
+        )
+        for path, name, old, mine, source, data in zip(
+            paths, names, present, own, sources, files
+        ):
+            if mine:
+                kept += 1
+                continue
+            if tight and sectors(data) > sectors(source if old is None else old):
+                left_out += 1
+                continue
+            if old != data:
+                replace_file(path, data)
+                written += 1
+            made[name] = hashlib.sha256(data).hexdigest()
+    replace_file(
+        record_path,
+        (json.dumps({"made_from": made_from, "files": made}, indent=2) + "\n").encode("utf-8"),
+    )
+    print(f"Menu pictures and title cards of {len(locales)} languages: {written} files written")
+    if kept:
+        print(f"Kept {kept} files that setup did not make. Delete them to get the included ones")
+    if left_out:
+        print(f"Left out {left_out} title cards: one of those files may take their room on the disc")
     return 0
 
 
@@ -1100,17 +1362,10 @@ def cmd_render(args: argparse.Namespace) -> int:
                 face = faces.get(locale, faces.get("all", 0))
                 variation = variations.get(locale, variations.get("all"))
                 try:
-                    indices = render_title_indices(
-                        source,
-                        palette,
-                        text,
-                        font_path,
-                        face,
-                        args.max_size,
-                        args.min_size,
-                        args.stroke,
-                        variation,
+                    mask = draw_title_mask(
+                        text, font_path, face, args.max_size, args.min_size, args.stroke, variation
                     )
+                    indices = render_title_indices(source, palette, mask)
                     localized = replace_title_image(original, indices, not args.high_nibble_first)
                 except (OSError, ValueError) as exc:
                     raise SystemExit(f"{name} [{locale}]: {exc}") from exc
@@ -1121,18 +1376,15 @@ def cmd_render(args: argparse.Namespace) -> int:
                 except OSError as exc:
                     raise SystemExit(f"{unpacked}: {exc}") from exc
                 run_cricmp(args.cricmp, "enc", unpacked, packed)
-                destination = args.out / "languages" / locale / "files" / "JPN.CVM" / name
-                staging = destination.with_suffix(destination.suffix + ".tmp")
                 try:
                     compressed = packed.read_bytes()
-                    if not compressed.startswith(b"CRICMP"):
-                        raise SystemExit(f"{packed}: compressor output has no CRICMP header")
-                    destination.parent.mkdir(parents=True, exist_ok=True)
-                    staging.write_bytes(compressed)
-                    os.replace(staging, destination)
                 except OSError as exc:
-                    staging.unlink(missing_ok=True)
-                    raise SystemExit(f"{destination}: {exc}") from exc
+                    raise SystemExit(f"{packed}: {exc}") from exc
+                if not compressed.startswith(b"CRICMP"):
+                    raise SystemExit(f"{packed}: compressor output has no CRICMP header")
+                replace_file(
+                    args.out / "languages" / locale / "files" / "JPN.CVM" / name, compressed
+                )
                 rendered += 1
     print(f"{rendered} localized stage-title overlays -> {args.out}")
     return 0
@@ -1187,21 +1439,30 @@ def main(argv: list[str] | None = None) -> int:
 
     ui = sub.add_parser("render-ui", help="render fixed UI regions into language overlays")
     ui.add_argument("source", type=Path, help="directory containing decompressed UI source files")
-    ui.add_argument("translations", type=Path, help="local UI translation TSV")
-    ui.add_argument("manifest", type=Path, help="UI texture and text-region JSON manifest")
-    ui.add_argument("-o", "--out", type=Path, required=True, help="localization mod root")
+    pack = sub.add_parser("pack-ui", help="draw the UI texts into the packs that releases include")
+    for command in (ui, pack):
+        command.add_argument("translations", type=Path, help="UI translation TSV")
+        command.add_argument("manifest", type=Path, help="UI texture and text-region JSON manifest")
+        command.add_argument("-o", "--out", type=Path, required=True, help="localization mod root")
+        command.add_argument("--override-table", type=Path, action="append", default=[],
+                             help="replace nonempty locale cells from an id-keyed TSV")
+        command.add_argument("--locales", nargs="+", choices=LOCALES)
+        command.add_argument("--font", action="append", default=[], metavar="LOCALE=PATH",
+                             help="font for one locale, or all=PATH (repeatable)")
+        command.add_argument("--face-index", action="append", default=[], metavar="LOCALE=INDEX",
+                             help="font collection face index (repeatable)")
+        command.add_argument("--variation", action="append", default=[], metavar="LOCALE=NAME",
+                             help="named variable-font instance, such as zh-Hans=Regular")
     ui.add_argument("--cricmp", type=Path, required=True, help="local CRICMP executable")
-    ui.add_argument("--override-table", type=Path, action="append", default=[],
-                    help="replace nonempty locale cells from an id-keyed TSV")
-    ui.add_argument("--locales", nargs="+", choices=LOCALES)
-    ui.add_argument("--font", action="append", default=[], metavar="LOCALE=PATH",
-                    help="font for one locale, or all=PATH (repeatable)")
-    ui.add_argument("--face-index", action="append", default=[], metavar="LOCALE=INDEX",
-                    help="font collection face index (repeatable)")
-    ui.add_argument("--variation", action="append", default=[], metavar="LOCALE=NAME",
-                    help="named variable-font instance, such as zh-Hans=Regular")
     ui.add_argument("--preview-dir", type=Path, help="optional ignored PNG preview directory")
     ui.set_defaults(func=cmd_render_ui)
+    pack.set_defaults(func=cmd_pack_ui)
+
+    install = sub.add_parser("install-ui", help="paint the UI packs over a disc's own pictures")
+    install.add_argument("image", type=Path, help="the original disc image")
+    install.add_argument("manifest", type=Path, help="UI texture and text-region JSON manifest")
+    install.add_argument("mod", type=Path, help="localization mod root with the UI packs")
+    install.set_defaults(func=cmd_install_ui)
 
     args = parser.parse_args(argv)
     if args.command == "render" and args.min_size > args.max_size:

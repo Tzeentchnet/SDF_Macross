@@ -114,7 +114,7 @@
     },
     {
       "id": "text", "label": "Text language", "group": "Text",
-      "help": "The story and menu text. Every translation is an unreviewed draft, and menus drawn as pictures stay as on the disc.",
+      "help": "The story and menu text. Every translation is an unreviewed draft. Unit descriptions, free-battle notes and records are pictures, and stay as on the disc.",
       "choices": [
         { "label": "Japanese (as on the disc)", "set": { "loc": "\"\"", "lang": "\"\"" } },
         { "label": "English", "set": { "loc": "\"multilingual-mt\"", "lang": "\"en\"" } },
